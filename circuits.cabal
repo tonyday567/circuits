@@ -61,6 +61,7 @@ library
     Circuit.Tensor
     Circuit.Trace
     Circuit.Traced
+    Circuit.Uncons
 
   build-depends:
     base >=4.20 && <5,

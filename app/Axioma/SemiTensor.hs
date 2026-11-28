@@ -5,7 +5,7 @@
 -- payload-carrying values with distinct payload types — a leg swap is a
 -- type error here; the 'Assoc' round trip on
 -- a heterogeneously nested payload; and a 'Circuit.Channel.Poles'
--- triple built into a 'Const' machine, where the write leg is the
+-- channel built into a 'Const' machine, where the write leg is the
 -- absorb and the run commits from the input alone.
 --
 -- The negative half cannot be a runtime witness, and none is faked: there
@@ -24,8 +24,8 @@ where
 
 import Axioma.Common (Verbosity (..), checkV)
 import Circuit.Category (id, (.))
-import Circuit.Channel (Poles (..), close)
-import Circuit.Tensor (Const (..), Distributive (..), SemiTensor (..))
+import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
+import Circuit.Tensor (Const (..), Distributive (..), SemiTensor (..), unConst)
 import Circuit.Traced (Assoc (..))
 import Control.Monad (when)
 import Prelude hiding (id, read, (.))
@@ -71,14 +71,17 @@ tryAssocRoundTripConst =
 -- | A 'Poles' write/read pair built into a 'Const' machine:
 -- @tensor j o@ — 'Const' discards its left arrow, so the write leg is
 -- the absorb and the run commits from the input alone: feeding the
--- written channel value through reproduces 'close'.
+-- written channel value through reproduces 'bodyAsStep'.
 tryPolesAbsorbConst :: Bool
 tryPolesAbsorbConst =
   case p of
-    Poles j _ o -> tensor j o (Const (j "abc")) == Const (close p "abc")
+    Channel j o ->
+      unConst (tensor j o (Const (j (Const "abc"))))
+        == case bodyAsStep p of
+          Step f -> f (Const "abc")
   where
     p :: Poles Int (->) String Int
-    p = Poles length length (+ 1)
+    p = Channel (length . unConst) (Const . (+ 1))
 
 -- * Distributivity
 

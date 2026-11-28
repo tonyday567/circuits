@@ -8,7 +8,7 @@ where
 
 import Axioma.Common (Verbosity (..), checkIOV, checkV)
 import Circuit.Category (K (..), runK, (.>))
-import Circuit.Channel (Body, Channel (..), Moore, Step (..), foldM, fuse, scanM)
+import Circuit.Channel (Body, Channel (..), Moore, Step (..), bodyAsStep, foldM, scanM)
 import Circuit.Tensor (Const (..), unConst)
 import Control.Exception (evaluate)
 import Control.Monad (when)
@@ -78,7 +78,7 @@ completion :: Bool
 completion = runDone doneBody [3, 5, 7] == [Left 4, Right 5]
 
 fusion :: Bool
-fusion = case fuse memBody of
+fusion = case bodyAsStep memBody of
   Step f -> f (Const "abcd") == (5, 40)
 
 slideCommit, slideEmit :: Body (,) Const Int Int (->) Int Int
@@ -86,7 +86,7 @@ slideCommit = Channel (uncurry (+) .> (* 10)) (Const . (+ 1))
 slideEmit = Channel (uncurry (+)) ((* 10) .> (Const . (+ 1)))
 
 linkSliding :: Bool
-linkSliding = case (fuse slideCommit, fuse slideEmit) of
+linkSliding = case (bodyAsStep slideCommit, bodyAsStep slideEmit) of
   (Step f, Step g) -> unConst (f (3, 4)) == 71 && unConst (f (3, 4)) == unConst (g (3, 4))
 
 emitFirst :: Channel Either Either Int Int Int Int (->) Int Int

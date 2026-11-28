@@ -1,126 +1,113 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
-{-# LANGUAGE DuplicateRecordFields #-}
 {-# LANGUAGE ExistentialQuantification #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
--- | Channels, transitions, Moore runners, and neutral token streams.
+-- | Channels, transitions, and Moore runners.
 --
 -- 'Channel' keeps commit and emit legs independent. 'Body' identifies their
 -- open-transition boundary, 'Moore' is the recurrent bare-output corner, and
--- 'Step' is one fused transition. The canonical seeded 'scanM' and 'foldM'
--- observe initial and final channels without imposing that schedule on every
--- Channel. 'Uncons', 'Cons', and 'Snoc' are the neutral stream interfaces.
+-- 'Step' is one fused transition. The seeded 'scan' and 'fold' runners observe
+-- initial and final channels without imposing that schedule on every Channel;
+-- 'scanM' and 'foldM' are their list specialisations.
 module Circuit.Channel
   ( -- * Channels and transitions
     Channel (..),
     Body,
+    Lens,
+    Optic (..),
+    Pro (..),
+    Mealy,
     Moore,
     MooreP,
+    moorePAsEval,
+    evalAsMooreP,
     Step (..),
-    fuse,
+    bodyAsStep,
+    glue,
+    lensAsStep,
+    opticAsStep,
+    proAsStep,
+
+    -- * Memoryless channels
+    Poles,
 
     -- * Canonical Moore runners
+    scan,
+    fold,
     scanM,
     foldM,
-
-    -- * Body factorisations
-    Poles (..),
-    FoldBody (..),
-    TheseBody (..),
-    EitherBody (..),
-    LensBody (..),
-    OpticBody (..),
-    ProfunctorBody (..),
-
-    -- * Body assemblies and conversions
-    close,
-    unclose,
-    polesK,
-    pipe,
-    iomap,
-    fuseFoldBody,
-    fuseTheseBody,
-    fuseEitherBody,
-    fuseLensBody,
-    fuseOpticBody,
-    fuseProfunctorBody,
-    unfuseEitherBody,
-    unfuseTheseBody,
-    bodyBiK,
-    bodyAsLens,
-    lensAsBody,
-    lensBodyAsLens,
-    lensAsLensBody,
-    lensBodyToOptic,
-    opticToLensBody,
-    lensAsOptic,
-    opticAsLens,
-    closedToGenerator,
-
-    -- * Streams
-    These (..),
-    Uncons (..),
-    Cons (..),
-    Snoc (..),
   )
 where
 
 import Circuit.Bimonoid (Copy (..))
-import Circuit.Category (BiK (..), Category (..), K (..), StateX, (.>))
-import Circuit.Poly (Dir, Lens, Poly, Pos, applyLens, lens)
-import Circuit.Tensor (Cocartesian (..), Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), Tensor, TheseElim (..), Unit, Unital (..), innerSwap, unConst, unitl)
+import Circuit.Category (Category (..), Co, State, Store, (.>))
+import Circuit.Poly (Dir, Eval, Netlist (..), Poly, Pos)
+import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), Unital (..), innerSwap, unitl)
 import Circuit.Traced (OuterSwap (..))
-import Data.List (foldl', scanl)
-import Data.These (These (..), these)
+import Data.Foldable (foldl', foldr)
 import Prelude hiding (id, init, (.))
 
 -- $setup
+-- >>> :set -XDataKinds
+-- >>> :set -XTypeApplications
+-- >>> import Circuit.Category ((.>))
 -- >>> import Circuit.Channel
--- >>> import Circuit.Poly (applyLens)
--- >>> import Circuit.Tensor (Const (..), unConst)
+-- >>> import Circuit.Poly (Eval (..), Mono, monoDir, monoIn)
+-- >>> import Circuit.Tensor (unConst)
 -- >>> import Circuit.Traced (trace)
--- >>> import Data.These (These (..), these)
+-- >>> import Data.List.NonEmpty (NonEmpty (..))
 
 -- * motivation
+
 --
 -- To start somewhere, consider the state monad:
 --
--- > newtype StateM s o = StateM { run :: s -> (s,o) }
+-- > s -> (s, o)
 --
--- Starting with a state variable, the function updates the variable and computes a result (that is not state).
+-- Starting with a state value, the function consumes and then produces an o (which is is not the state).
 --
--- Now consider a related type where state changes type as part of the computation: the indexed state monad.
+-- Now allow the state to change type as part of the computation, giving 'State':
 --
--- > newtype StateI s s' o = StateI { run :: s -> (s',o) }
+-- > type State s s' o = s -> (s', o)
 --
 -- and then let's add in supplying an input.
 --
--- > i -> StateI s s' o
--- > i -> s -> (s',o)
--- > (s,i) -> (s',o)
+-- > i -> State s s' o
+-- > i -> s -> (s', o)
+-- > (s, i) -> (s', o)
 --
--- and we arrive at what looks like a significant juncture in Haskell data types, which we call step:
+-- and we call this two-lane computational arrow Step.
 --
--- > Step s s' i o ~ (s,i) -> (s',o)
+-- > Step s s' i o ~ (s, i) -> (s', o)
 --
 -- This shape underlies both:
 --
 -- - the traced monoidal category provided in this library: @loop@ for arrows, @unfirst@ for profunctors, where @unfirst f a = b where (b, d) = f (a, d)@, and @unleft@ is the 'Either' version;
--- - a Mealy machine in the state machine literature.
+-- - a Mealy transition in the state machine literature, with a typed change in internal state.
+-- - [Knot]
+-- - [ What else? - effects]
 --
 -- A state is privilege; a channel is a commonality.
 --
--- State is obviously cliche in programming, defined commonly as "extra context" needed by a computation and often shared with other computations. And yet Step @(s,i) -> (s',o)@ is symmetrical about what is state and what is input and output — it is just as valid to regard @i@ and @o@ as the state and @s@ and @s'@ as the arrow.
+-- State is cliché in programming and cliché begets bugs. Is State something that is retained between uses of a computation, shared information piped to and from a global, shared reservoir, configuration or effect management.
 --
--- This is a major reason why we move from using @s@ and @s'@ to, instead, imagining and representing an arrow @i -> o@ that exists tupled to a __channel__ @ch -> ch'@.
+-- An interesting feature of Step is that Step @(s, i) -> (s', o)@ is symmetrical about what is state and what is input and output — it is just as valid to regard @i@ and @o@ as state and @s@ and @s'@ as the arrow.
+--
+-- This is a major reason why we move from using @s@ and @s'@ to, instead, imagining and representing an interface @i -> o@ dependently entwined with a __channel__ @ch -> ch'@.
 --
 -- Tensor tension.
 --
--- @(,)@ is not the only way to mix the @ch -> ch'@ and @i -> o@ arrows. At
+-- @(,)@ is not the only way to entangle the @ch -> ch'@ and @i -> o@ interfaces. At
 --
 -- > Either ch i -> Either ch' o
 --
--- the two lanes are alternatives rather than companions: each step sees a channel or an input, never both at once. 'These' interpolates, admitting each alone or both together; 'Const' deletes a lane entirely, the memoryless corner. Source and target may also mix differently, which is why 'Step' carries both @t@ and @t'@.
+-- the two lanes are alternatives rather than companions: each step sees a channel or an input, never both at once. Taking turns versus the cartesian holding hands.
+--
+-- Both of these are represented by the use of tensors:
+--
+-- Step t t' ch ch' ~ t ch i -> t ch' o
+-- Step (,) (,) ch ch' ~ (ch,i) -> (ch',o)
+-- Step Either Either ch ch' ~ Either ch i -> Either ch' o
 --
 -- The final abstraction is to move from the universe of Haskell functions to abstract arrows or morphisms, giving us our actual Step abstraction:
 --
@@ -130,37 +117,222 @@ import Prelude hiding (id, init, (.))
 --
 -- Comonadic side-quest.
 --
--- Let's now consider a comonadic presentation of state.
+-- Consider also a comonadic presentation of state:
 --
--- > newtype StoreM s o = StoreM { pos :: s, peek :: s -> o }
+-- > (s, s -> o)
 --
--- @StateM@ and @StoreM@ are related via 'Circuit.Category.CoX' continuation-passing:
+-- a held position together with a way of observing from it. Allowing the state to change type gives 'Store', position first:
 --
--- > CoX (StoreM s) o ≅ StateM s o
+-- > type Store s s' o = (s, s' -> o)
 --
--- Again, we can express a change in state type via an indexed comonad:
+-- 'State' and 'Store' are not independent inventions. The product/exponential adjunction, @F o = (o, s)@ and @U o = s -> o@ with @F ⊣ U@, generates both: 'State' is @U . F@, its monad operations the adjunction's unit and @U ε@; 'Store' is @F . U@, its comonad operations the counit and @F η@. The laws are the triangle identities, and the operations themselves are forced by parametricity.
 --
--- > newtype StoreI s s' o = StoreI { pos :: s', peek :: s -> o }
+-- They meet again through 'Co' continuation-passing:
 --
--- The index order is a genuine choice, and @StoreI@ makes it differently to 'Circuit.Category.StoreX' (position first). @StoreI@ holds the position at the second index and takes the supplied position at the first, so that it shares @StateI@'s before-and-after reading: in both, an @s@ is consumed (by @run@, by @peek@) and an @s'@ is produced or held (in the result, in @pos@). The price is that continuation-passing crosses the indices:
+-- > Co (Store ch ch') o
+-- >   = forall k. (ch, ch' -> o -> k) -> k
+-- >   ≅ ch -> (ch', o)
+-- >   = State ch ch' o
 --
--- > CoX (StoreI s' s) o ≅ StateI s s' o
+-- The unit specialisations are already visible directly at the 'Step' level:
 --
--- whereas the position-first order keeps them aligned: @CoX (StoreX ch ch') o ≅ StateX ch ch' o@. Uniform index meaning or uncrossed duality — not both, because @CoX@ is contravariant and flips whatever variance it meets. At the diagonal the choice is invisible, which is why unindexed Store never reveals it.
+-- > State  ch ch' o ≅ (ch, ()) -> (ch', o)  ≅ Step ch ch' () o
+-- > View   ch o     ≅ (ch, ()) -> ((),  o)  ≅ Step ch ()   () o
+-- > Use    ch i     ≅ ((), i)  -> (ch,  ()) ≅ Step () ch   i  ()
+-- > Update ch ch' i ≅ (ch, i)  -> (ch', ()) ≅ Step ch ch' i  ()
+-- > arr    i  o     ≅ ((), i)  -> ((),  o)  ≅ Step () ()   i  o
 --
--- Considering a simple lens type:
+-- Currying and continuation-passing then give the 'State' and 'Co'/'Store'
+-- presentations:
 --
--- > (ch -> o, (ch, i) -> ch')
+-- > Step ch ch' i o
+-- >   ≅ (ch, i) -> (ch', o)
+-- >   ≅ ch -> State i ch' o
+-- >   ≅ ch -> Co (Store i ch') o
 --
--- currying the setter lands in a @StoreI@ coalgebra:
+-- Source and target swaps are independent:
 --
--- > ch -> (o, i -> ch') = ch -> StoreI i o ch'
+-- > Step ch ch' i o
+-- >   ≅ Step i  ch' ch o
+-- >   ≅ Step ch o   i  ch'
+-- >   ≅ Step i  o   ch ch'
 --
--- Lenses are the coalgebras of the store comonad, and the indexed reading keeps the library's input-before-output convention to boot. The same product/exponential adjunction that makes @StateI@ a monad makes @StoreI@ a comonad: a step is a @StateI@ with an input uncurried in, and a lens is a @StoreI@ coalgebra with the setter uncurried out. Both are curried views of the one two-lane morphism, which is why this module can slide between 'Step', 'Channel', 'LensBody' and 'OpticBody' presentations without changing the underlying arrow.
+-- > ch -> State i ch' o
+-- >   ≅ ch -> State i  o   ch'
+-- >   ≅ i  -> State ch ch' o
+-- >   ≅ i  -> State ch o   ch'
+--
+-- Lenses
+--
+-- Call this off-diagonal channel a lens:
+--
+-- > Lens ch ch' i o = Channel (,) (,) ch ch' ch () (->) i o
+--
+-- Its legs are an update and a view:
+--
+-- > update :: (ch, i) -> ch'
+-- > view   :: ch -> ((), o)
+--
+-- Suppressing the unit in @view@, currying the update, swapping the pair, and
+-- fanning out the shared @ch@ give the 'Store' coalgebra presentation:
+--
+-- > ((ch, i) -> ch', ch -> o)
+-- >   ≅ (ch -> i -> ch', ch -> o)
+-- >   ≅ (ch -> o, ch -> i -> ch')
+-- >   ≅ ch -> (o, i -> ch')
+-- >   = ch -> Store o i ch'
+--
+-- Thus @o@ is the held position and @i@ is the domain of the update function.
+--
+-- A lens runner uses both legs on the same old channel:
+--
+-- > lensAsStep = update △ (view . fst)
+--
+-- Here @△@ is fanout: @(f △ g) x = (f x, g x)@. Both functions receive the
+-- same input. In this case @fst@ supplies the old @ch@ to @view@, while
+-- @update@ also receives @i@. Modulo the emit unit, the result is @(ch', o)@.
+--
+-- Bodies
+--
+-- A 'Body' instead identifies the channel produced by commit with the channel
+-- consumed and returned by emit:
+--
+-- > Body (,) (,) ch new (->) i o
+-- >   = Channel (,) (,) ch new new new (->) i o
+--
+-- > commit :: (ch, i) -> new
+-- > emit   :: new -> (new, o)
+--
+-- Its runner composes the legs, so emit observes the fresh channel:
+--
+-- > bodyAsStep = emit . commit
+--
+-- When lens and body channels share their parameters, equality of the two
+-- Steps, @update △ view = emit . commit@, says exactly:
+--
+-- > update (ch, i) = fst (emit (commit (ch, i)))
+-- > view ch        = snd (emit (commit (ch, i)))
+--
+-- The second equation must hold independently of @i@. None of the individual
+-- update, view, commit, and emit legs need be equal.
+--
+-- Lens and body channels need not even share the same channel parameters. If
+-- the body's fresh channel is @new@ and the lens's result channel is @ch'@, a
+-- @toLens :: new -> ch'@ adapter generalises the first equation to:
+--
+-- > toLens (fst (emit (commit (ch, i)))) = update (ch, i)
+--
+-- The observation legs need opposing adapters. Turning a lens view into a
+-- body emit requires observing the old lens channel from the fresh body
+-- channel:
+--
+-- > back :: new -> ch
+-- > emit new = (new, view (back new))
+--
+-- Turning a body emit into a lens view instead requires presenting an old lens
+-- channel to emit:
+--
+-- > forward :: ch -> new
+-- > view ch = snd (emit (forward ch))
+--
+-- Transition legs may likewise need adapters between @ch'@ and @new@. These
+-- maps need not be global inverses. For an emit constructed using @back@, the
+-- observation equation becomes:
+--
+-- > view (back (commit (ch, i))) = view ch
+--
+-- Writing @commit_i ch = commit (ch, i)@, the stronger condition
+-- @back . commit_i = id@ is sufficient but not necessary: only the information
+-- retained by @view@ must survive the round trip.
+--
+-- Factorisations
+--
+-- Bodies and lenses are two ways of busting up a 'Step'. Both preserve its
+-- channel parameters; one substitutes composition for pairing, the other
+-- substitutes fanout for composition:
+--
+-- > bodyAsStep (Channel commit emit) = Step (commit .> emit)
+-- > lensAsStep (Channel update view) = Step (update △ view)
+--
+-- Other recorded factorisations are similarly just legs and wiring:
+--
 
+-- * seeded fold: @step .> copy .> tensor id extract@;
 
+-- * Either source split: @collapse .> elim chLeg iLeg@;
 
+-- * These source split: @theseElim chLeg iLeg bothLeg@;
 
+-- * residual optic: @tensor focus id .> innerSwap .> tensor rebuild id@;
+
+-- * serial profunctor: @pre .> pmap .> post .> constIn@.
+
+--
+-- Each is a way to assemble a Step, not another obligatory machine record.
+--
+-- Optics
+--
+-- An 'Optic' busts up a transition with an existential residual @r@:
+--
+-- > focus   :: ch -> (r, o)
+-- > rebuild :: (r, i) -> ch'
+--
+-- Its runner is the heart of the construction:
+--
+-- > opticAsStep (Optic focus rebuild) =
+-- >   Step (tensor focus id .> innerSwap .> tensor rebuild id)
+--
+-- At the function corner this is:
+--
+-- > \(ch, i) -> let (r, o) = focus ch in (rebuild (r, i), o)
+--
+-- The residual is what focus preserves for rebuild. A lens can use the old
+-- channel itself:
+--
+-- > r = ch
+-- > focus ch = (ch, view ch)
+-- > rebuild = update
+--
+-- Or it can suspend the update in an internal hom:
+--
+-- > r = i -> ch'
+-- > focus ch = (\i -> update (ch, i), view ch)
+-- > rebuild (f, i) = f i
+--
+-- The latter is @ch -> (i -> ch', o) ≅ ch -> Store o i ch'@. Thus the same
+-- lens Step has both value-residual and hom-residual presentations.
+--
+-- This optic shape captures Steps whose @o@ is available from the old @ch@,
+-- before @i@ arrives. A fully input-dependent Step needs a more general
+-- input-aware residual factorisation.
+--
+-- Pro
+--
+-- A 'Pro' is the serial factorisation with an explicit middle morphism:
+--
+-- > pre  :: arr (t ch i) ch
+-- > pmap :: arr ch ch'
+-- > post :: arr ch' o
+--
+-- > proAsStep (Pro pre pmap post) =
+-- >   Step (pre .> pmap .> post .> constIn)
+--
+-- At the function corner @pmap@ is literally @ch -> ch'@. This is not an
+-- existential residual: Pro insists on naming the navigation between the two
+-- channels, and produces its output only after that navigation.
+--
+-- The middle map can slide into either Body leg:
+--
+-- > commit = pre .> pmap
+-- > emit   = post
+--
+-- or:
+--
+-- > commit = pre
+-- > emit   = pmap .> post
+--
+-- Thus Pro is the serial, explicit-middle-morphism factorisation; Optic is
+-- the residual-mediated factorisation.
 
 -- | A neutral two-lane morphism, with semantics supplied by its packagings
 -- and runners.
@@ -174,8 +346,8 @@ import Prelude hiding (id, init, (.))
 -- At the pair/function corner this is one morphism @(x, y) -> (x', y')@,
 -- not independent arrows @x -> x'@ and @y -> y'@. Either result may depend
 -- on either source. Currying and braiding give two State readings,
--- @y -> StateX x x' y'@ and @x -> StateX y y' x'@. The bare arrow chooses
--- neither; 'StateX' is a view, not Step's intrinsic semantics.
+-- @y -> State x x' y'@ and @x -> State y y' x'@. The bare arrow chooses
+-- neither; 'State' is a view, not Step's intrinsic semantics.
 --
 -- The library parameters @ch ch'@ and @i o@ preserve the channel and
 -- interface conventions used by machine composition. They do not remove
@@ -185,8 +357,8 @@ import Prelude hiding (id, init, (.))
 -- The two lanes package the same morphism differently:
 --
 -- * "Circuit.Channel" — 'Circuit.Channel.Channel' keeps commit and emit independent;
---   'Circuit.Channel.Body' identifies their boundary so 'Circuit.Channel.fuse' can
---   land one open transition back here.
+--   'Circuit.Channel.Body' identifies their boundary so
+--   'Circuit.Channel.bodyAsStep' can land one open transition back here.
 -- * "Circuit.Trace" — 'Circuit.Trace.Knot' hides the channel
 --   existentially, and its one run is 'Circuit.Traced.trace'.
 --
@@ -256,208 +428,189 @@ data Channel t t' prei posti preo posto arr i o = Channel
     emit :: arr preo (t' posto o)
   }
 
--- | The diagonal commit/emit channel used for one open transition.
+-- | The diagonal commit/emit channel used for one open transition. Commit
+-- produces the fresh channel consumed and returned by emit.
 type Body t t' old new arr i o = Channel t t' old new new new arr i o
 
--- | A recurrent Moore machine. Commit produces the channel observed by emit;
--- emit returns no continuing channel. Initialisation belongs to the runner or
--- an upstream channel, not to this recurrent value.
+-- | An off-diagonal channel whose update produces @ch'@ while its view
+-- observes the old @ch@ and closes the emitted channel at @()@.
+--
+-- At the value level, @Channel update view@ is the natural construction.
+type Lens ch ch' arr i o = Channel (,) (,) ch ch' ch () arr i o
+
+-- | An unseeded, generalised Mealy machine: one fused transition whose output
+-- may depend on both channel and input. At the pair/function corner this is
+-- @(ch, i) -> (ch', o)@, pairing the transition and output functions of a
+-- Mealy machine. The tensor, arrow, and channel types are generalised; there
+-- is no finiteness restriction, and the initial channel belongs to the runner.
+type Mealy t t' ch ch' arr i o = Step t t' ch ch' arr i o
+
+-- | An unseeded, generalised Moore transition structure. At the pair/function
+-- corner, 'commit' and 'emit' are:
+--
+-- @
+-- δ :: (ch, i) -> ch
+-- λ :: ch -> o
+-- @
+--
+-- modulo the emit unit. Output depends on the current channel alone, as in a
+-- Moore machine (Moore, 1956), rather than on channel and input together as
+-- in a 'Mealy'. The initial channel belongs to the runner or an upstream
+-- channel; no finiteness restriction is imposed.
 type Moore t ch arr i o = Channel t (,) ch ch ch () arr i o
 
--- | Compose a body's commit and emit into one open transition. This fusion
--- chooses @posti ~ preo@ and does not give arbitrary 'Step's a factorisation.
-fuse :: (Category arr) => Body t t' old new arr i o -> Step t t' old new arr i o
-fuse (Channel k p) = Step (p . k)
+-- | Bust up a body into a 'Step' by substituting composition for pairing:
+-- @commit .> emit@. Emit observes the fresh channel, and the body's channel
+-- parameters are preserved in the resulting Step.
+bodyAsStep :: (Category arr) => Body t t' old new arr i o -> Step t t' old new arr i o
+bodyAsStep (Channel k p) = Step (p . k)
 
--- | The memoryless body at the @(Const, Const)@ corner. 'init' and 'commit'
--- share a type but not a job; no previous channel enters the operation.
-data Poles ch arr i o = Poles
-  { init :: arr i ch,
-    commit :: arr i ch,
-    emit :: arr ch o
-  }
+-- | Glue two bodies through their shared @emit .> commit@ boundary. This is
+-- an assembly, not 'Category' composition: the outer legs are independent in
+-- each input, but categorical identity does not preserve them.
+--
+-- In particular, @glue (Channel c e) (Channel id id)@ is
+-- @Channel (c .> e) id@, which fuses the original legs into a step-like
+-- commit. Sliding the middle arrows into emit instead makes left identity
+-- fail as @Channel id (c .> e)@. Sealing the middle channel as @SomeChannel@
+-- fixes neither law, so that category packaging is deliberately refused.
+--
+-- The two factorisations nevertheless have the same fused behaviour:
+--
+-- >>> let first = Channel (\(n, a) -> show (n + a)) (\s -> (s, length s)) :: Body (,) (,) Int String (->) Int Int
+-- >>> let second = Channel (\(s, n) -> odd (length s + n)) (\b -> (b, if b then 'T' else 'F')) :: Body (,) (,) String Bool (->) Int Char
+-- >>> let Channel c e = glue first second
+-- >>> (c (2, 3), e False)
+-- (False,(False,'F'))
+-- >>> let Step f = bodyAsStep (glue first second)
+-- >>> let Channel c0 e0 = first
+-- >>> let Channel c1 e1 = second
+-- >>> let slid = Channel c0 (e0 .> c1 .> e1) :: Channel (,) (,) Int String String Bool (->) Int Char
+-- >>> let Channel k p = slid
+-- >>> (f (2, 3), p (k (2, 3)))
+-- ((False,'F'),(False,'F'))
+glue :: (Category arr) => Body t t' old middle arr a b -> Body t' t'' middle new arr b c -> Body t t'' old new arr a c
+glue (Channel c e) (Channel c' e') =
+  Channel (c .> e .> c') e'
 
--- | Fire the initial write and then read.
-close :: (Category arr) => Poles ch arr i o -> arr i o
-close (Poles j _ o) = j .> o
+-- | Bust up a lens into a 'Step' by fanout. Update and view both receive the
+-- old channel; their results are paired, preserving @ch'@ in the Step.
+--
+-- >>> let l = Channel (\(c, i) -> c + i) (\c -> ((), c * 2)) :: Lens Int Int (->) Int Int
+-- >>> case lensAsStep l of Step f -> f (3, 4 :: Int)
+-- (7,6)
+lensAsStep :: (Symmetric (,) arr, OuterSwap (,) arr, Copy arr ch) => Lens ch ch' arr i o -> Step (,) (,) ch ch' arr i o
+lensAsStep (Channel update view) =
+  Step
+    ( tensor (copy .> tensor id view) id
+        .> innerSwap
+        .> tensor update id
+        .> tensor id unitl
+    )
 
--- | Lift a plain arrow as 'Poles'.
-unclose :: (Category arr) => arr i o -> Poles o arr i o
-unclose f = Poles f f id
+-- | A residual-mediated factorisation. Focus produces the output and a
+-- residual; rebuild consumes that residual with the input. The residual is
+-- existential, so factorisations related by sliding an arrow across it have
+-- the same fused arrow.
+data Optic t ch ch' arr i o
+  = forall r. Optic (arr ch (t r o)) (arr (t r i) ch')
 
--- | 'Poles' over a Kleisli arrow: the write effect, then the read.
-polesK :: (a -> m ()) -> m b -> Poles () (K m) a b
-polesK write receive = Poles (K write) (K write) (K $ const receive)
+-- | Bust up an optic into a 'Step': focus on the old channel, swap the output
+-- past the input, and rebuild the fresh channel.
+--
+-- >>> let ob = Optic (\c -> (c, c * 2)) (\(c, i) -> c + i) :: Optic (,) Int Int (->) Int Int
+-- >>> case opticAsStep ob of Step f -> f (3, 4 :: Int)
+-- (7,6)
+opticAsStep :: (Symmetric t arr, OuterSwap t arr) => Optic t ch ch' arr i o -> Step t t ch ch' arr i o
+opticAsStep (Optic focus rebuild) = Step (tensor focus id .> innerSwap .> tensor rebuild id)
 
--- | One-shot pipeline: the first read crosses into the second write.
-pipe :: (Category arr) => Poles ch1 arr a b -> Poles ch2 arr b c -> Poles ch1 arr a c
-pipe (Poles j1 k1 o1) (Poles j2 _ o2) = Poles j1 k1 (o1 .> j2 .> o2)
-
--- | Precompose both write legs and postcompose the read leg.
-iomap :: (Category arr) => arr i' i -> arr o o' -> Poles ch arr i o -> Poles ch arr i' o'
-iomap f g (Poles j k o) = Poles (f .> j) (f .> k) (o .> g)
-
--- | A unit seed, a diagonal transition, and a bare extract.
-data FoldBody t ch arr i o = FoldBody
-  { begin :: arr (Unit t) ch,
-    step :: arr (t ch i) ch,
-    extract :: arr ch o
-  }
-
--- | One leg for each 'These' source-presence pattern.
-data TheseBody t' ch ch' arr i o = TheseBody
-  { chLeg :: arr ch (t' ch' o),
-    iLeg :: arr i (t' ch' o),
-    bothLeg :: arr (ch, i) (t' ch' o)
-  }
-
--- | An 'Either' source-split with an explicit collapse.
-data EitherBody t t' ch ch' arr i o = EitherBody
-  { chLeg :: arr ch (t' ch' o),
-    iLeg :: arr i (t' ch' o),
-    collapse :: arr (t ch i) (Either ch i)
-  }
-
--- | Parallel update and pre-set observation legs.
-data LensBody t ch ch' arr i o = LensBody
-  { set :: arr (t ch i) ch',
-    view :: arr ch o
-  }
-
--- | A residual-mediated factorisation. The residual is existential, so
--- bodies related by sliding an arrow across it have the same fused arrow.
-data OpticBody t ch ch' arr i o
-  = forall r. OpticBody (arr ch (t r o)) (arr (t r i) ch')
-
--- | Serial pre-compose, navigation, and post-compose legs.
-data ProfunctorBody t ch ch' arr i o = ProfunctorBody
+-- | A serial factorisation with an explicit morphism between old and fresh
+-- channels. The output is produced after that navigation.
+data Pro t ch ch' arr i o = Pro
   { pre :: arr (t ch i) ch,
     pmap :: arr ch ch',
     post :: arr ch' o
   }
 
--- | Commit and extract at the pair target, copying the fresh channel.
+-- | Bust up a 'Pro' by composing its three legs and closing the output channel
+-- at 'Const'.
 --
--- >>> let sb = FoldBody (const 0) (\(c, i) -> c + i) (* 2) :: FoldBody (,) Int (->) Int Int
--- >>> case fuseFoldBody sb of Step f -> f (3, 4 :: Int)
--- (7,14)
-fuseFoldBody :: (Tensor (,) arr, Copy arr ch) => FoldBody t ch arr i o -> Step t (,) ch ch arr i o
-fuseFoldBody (FoldBody _ k e) = Step (k .> copy .> tensor id e)
-
--- | The 'These' eliminator as a transition.
---
--- >>> let tb = TheseBody Left Right (\(c, i) -> Right (c + i)) :: TheseBody Either Int Int (->) Int Int
--- >>> let Step f = fuseTheseBody tb
--- >>> [f (This 5), f (That 5), f (These 3 4)]
--- [Left 5,Right 5,Right 7]
-fuseTheseBody :: (TheseElim arr) => TheseBody t' ch ch' arr i o -> Step These t' ch ch' arr i o
-fuseTheseBody (TheseBody ch i b) = Step (theseElim ch i b)
-
--- | Collapse to 'Either', then split the source legs.
---
--- >>> let sb = EitherBody (Left . (* 10)) (Right . (+ 1)) id :: EitherBody Either Either Int Int (->) Int Int
--- >>> let Step f = fuseEitherBody sb
--- >>> [f (Left 5), f (Right 5)]
--- [Left 50,Right 6]
-fuseEitherBody :: (Cocartesian Either arr) => EitherBody Either t' ch ch' arr i o -> Step Either t' ch ch' arr i o
-fuseEitherBody (EitherBody ch i c) = Step (c .> elim ch i)
-
--- | Fuse parallel lens legs through the residual representation.
---
--- >>> let lb = LensBody (\(c, i) -> c + i) (* 2) :: LensBody (,) Int Int (->) Int Int
--- >>> case fuseLensBody lb of Step f -> f (3, 4 :: Int)
--- (7,6)
-fuseLensBody :: (Symmetric (,) arr, OuterSwap (,) arr, Copy arr ch) => LensBody (,) ch ch' arr i o -> Step (,) (,) ch ch' arr i o
-fuseLensBody = fuseOpticBody . lensBodyToOptic
-
--- | Focus, swap the output past the input, and rebuild.
---
--- >>> let ob = OpticBody (\c -> (c, c * 2)) (\(c, i) -> c + i) :: OpticBody (,) Int Int (->) Int Int
--- >>> case fuseOpticBody ob of Step f -> f (3, 4 :: Int)
--- (7,6)
--- >>> let pr = OpticBody (\c -> if c > 0 then Right (c * 10) else Left c) (either id negate) :: OpticBody Either Int Int (->) Int Int
--- >>> case fuseOpticBody pr of Step f -> [f (Left 3), f (Left (-2)), f (Right 5)]
--- [Right 30,Left (-2),Left (-5)]
-fuseOpticBody :: (Symmetric t arr, OuterSwap t arr) => OpticBody t ch ch' arr i o -> Step t t ch ch' arr i o
-fuseOpticBody (OpticBody f b) = Step (tensor f id .> innerSwap .> tensor b id)
-
--- | Pre-compose, navigate, post-compose, and inject the 'Const' target.
---
--- >>> let pb = ProfunctorBody (\(c, i) -> c + i) (* 10) (+ 1) :: ProfunctorBody (,) Int Int (->) Int Int
--- >>> case fuseProfunctorBody pb of Step f -> unConst (f (3, 4 :: Int))
+-- >>> let pb = Pro (\(c, i) -> c + i) (* 10) (+ 1) :: Pro (,) Int Int (->) Int Int
+-- >>> case proAsStep pb of Step f -> unConst (f (3, 4 :: Int))
 -- 71
-fuseProfunctorBody :: (ConstInject arr) => ProfunctorBody t ch ch' arr i o -> Step t Const ch ch' arr i o
-fuseProfunctorBody (ProfunctorBody a n o) = Step (a .> n .> o .> constIn)
+proAsStep :: (ConstInject arr) => Pro t ch ch' arr i o -> Step t Const ch ch' arr i o
+proAsStep (Pro a n o) = Step (a .> n .> o .> constIn)
 
--- | Every arrow out of 'Either' is uniquely its two source legs.
---
--- >>> let g = either (Left . (* 2)) (Right . (+ 1)) :: Either Int Int -> Either Int Int
--- >>> let Step h = fuseEitherBody (unfuseEitherBody (Step g))
--- >>> [h (Left 3), h (Right 3)] == [g (Left 3), g (Right 3)]
--- True
-unfuseEitherBody :: Step Either t' ch ch' (->) i o -> EitherBody Either t' ch ch' (->) i o
-unfuseEitherBody (Step f) = EitherBody (f . Left) (f . Right) id
-
--- | Every arrow out of 'These' is uniquely its three source legs.
---
--- >>> let g = these Left Right (\c i -> Right (c + i)) :: These Int Int -> Either Int Int
--- >>> let Step h = fuseTheseBody (unfuseTheseBody (Step g))
--- >>> [h (This 3), h (That 3), h (These 3 4)] == [g (This 3), g (That 3), g (These 3 4)]
--- True
-unfuseTheseBody :: Step These t' ch ch' (->) i o -> TheseBody t' ch ch' (->) i o
-unfuseTheseBody (Step f) = TheseBody (f . This) (f . That) (f . uncurry These)
-
--- | A body's commit/emit legs as one 'BiK' arrow.
-bodyBiK :: Body (,) t' s s (->) i o -> BiK ((,) s) (t' s) i o
-bodyBiK (Channel k p) = BiK (p . k)
-
--- | A diagonal body's commit/emit legs as a lens.
-bodyAsLens :: Body (,) Const ch ch (->) i o -> Lens ch ch o i
-bodyAsLens (Channel k e) = lens (unConst . e) (curry k)
-
--- | A lens as a diagonal commit/emit body.
-lensAsBody :: Lens ch ch o i -> Body (,) Const ch ch (->) i o
-lensAsBody m = Channel (\(s, i) -> snd (applyLens m s) i) (Const . fst . applyLens m)
-
--- | The parallel-legs body as a lens.
---
--- >>> let lb = LensBody (\(c, i) -> c + i) (* 2) :: LensBody (,) Int Int (->) Int Int
--- >>> let (v, put) = applyLens (lensBodyAsLens lb) 3 in (v, put 4)
--- (6,7)
-lensBodyAsLens :: LensBody (,) ch ch' (->) i o -> Lens ch ch' o i
-lensBodyAsLens (LensBody s v) = lens v (curry s)
-
--- | A lens as a parallel-legs body.
-lensAsLensBody :: Lens ch ch' o i -> LensBody (,) ch ch' (->) i o
-lensAsLensBody m = LensBody (\(s, i) -> snd (applyLens m s) i) (fst . applyLens m)
-
--- | Getter/putter into residual form, with the whole channel as residual.
-lensBodyToOptic :: (Tensor (,) arr, Copy arr ch) => LensBody (,) ch ch' arr i o -> OpticBody (,) ch ch' arr i o
-lensBodyToOptic (LensBody s v) = OpticBody (copy .> tensor id v) s
-
--- | Residual form back to getter/putter at the function corner.
-opticToLensBody :: OpticBody (,) ch ch' (->) i o -> LensBody (,) ch ch' (->) i o
-opticToLensBody (OpticBody f b) = LensBody (\(c, i) -> b (fst (f c), i)) (snd . f)
-
--- | A lens with the canonical update-function residual.
-lensAsOptic :: Lens ch ch' o i -> OpticBody (,) ch ch' (->) i o
-lensAsOptic m = OpticBody (\c -> let (o, k) = applyLens m c in (k, o)) (\(k, i) -> k i)
-
--- | Residual form back to a 'Lens'.
-opticAsLens :: OpticBody (,) ch ch' (->) i o -> Lens ch ch' o i
-opticAsLens (OpticBody f b) = lens (snd . f) (\c i -> b (fst (f c), i))
-
--- | Close the input at the tensor's unit and chain commit into emit.
-closedToGenerator :: (Tensor t arr) => Body t t ch ch arr (Unit t) b -> arr ch (t ch b)
-closedToGenerator (Channel k p) = unitr' .> k .> p
+-- | The memoryless @(Const, Const)@ corner: one write leg and one read leg,
+-- with no previous channel entering either operation.
+type Poles ch arr i o = Channel Const Const ch ch ch ch arr i o
 
 -- | A Moore machine on a polynomial interface.
 type MooreP t ch arr (p :: Poly) = Moore t ch arr (Dir p) (Pos p)
 
+-- | Read a polynomial Moore machine as one position-indexed transition. Emit
+-- supplies the forward position; commit supplies the backward direction map.
+-- The 'Netlist' boundary is deliberate: it excludes 'Circuit.Poly.Sum' and
+-- does not repair the flat direction approximation at 'Circuit.Poly.Comp'.
+--
+-- >>> let m = Channel (\(n, d) -> n + monoDir d) (\n -> ((), (show n, ()))) :: MooreP (,) Int (->) (Mono Int String)
+-- >>> case moorePAsEval @(Mono Int String) m 40 of EP (EK o, EE k) -> (o, k 2)
+-- ("40",42)
+-- >>> let Channel c e = evalAsMooreP (moorePAsEval @(Mono Int String) m)
+-- >>> (c (40, monoIn 2), e 40)
+-- (42,((),("40",())))
+moorePAsEval :: (Netlist p) => MooreP (,) ch (->) p -> ch -> Eval p ch
+moorePAsEval (Channel c e) ch =
+  fromNet (snd (e ch)) (\d -> c (ch, d))
+
+-- | Rebuild the independent Moore legs from a polynomial transition.
+evalAsMooreP :: (Netlist p) => (ch -> Eval p ch) -> MooreP (,) ch (->) p
+evalAsMooreP f =
+  Channel
+    (\(ch, d) -> let (_, k) = toNet (f ch) in k d)
+    (\ch -> let (i, _) = toNet (f ch) in ((), i))
+
 -- | Observe the supplied channel before consuming input, then run every input
 -- through ordinary commit and observe the fresh channel. Only commit-produced
--- channels feed later inputs. Empty input performs no commit and returns the
--- singleton initial observation; outputs remain incremental on infinite input.
+-- channels feed later inputs. Empty input returns the singleton initial
+-- observation. A productive @Foldable.foldr@ keeps output incremental on
+-- infinite input.
+--
+-- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> scan 0 sumM (1 :| [2,3,4] :: NonEmpty Int)
+-- [0,1,3,6,10]
+-- >>> scan 0 sumM ([] :: [Int])
+-- [0]
+-- >>> take 4 (scan 0 sumM [1..])
+-- [0,1,3,6]
+scan :: (Foldable f) => ch -> Moore (,) ch (->) i o -> f i -> [o]
+scan ch0 (Channel c e) input =
+  observe ch0 : foldr step (const []) input ch0
+  where
+    observe = unitl . e
+    step i k ch =
+      let ch' = c (ch, i)
+       in observe ch' : k ch'
+
+-- | Commit every input from the supplied channel and observe only the final
+-- channel. Empty input observes the supplied channel. @Foldable.foldl'@ forces
+-- each commit-produced channel to weak-head normal form, so a result requires
+-- finite input.
+--
+-- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> fold 0 sumM (1 :| [2,3,4] :: NonEmpty Int)
+-- 10
+-- >>> fold 0 sumM (1 :| [] :: NonEmpty Int)
+-- 1
+-- >>> fold 0 sumM ([] :: [Int])
+-- 0
+fold :: (Foldable f) => ch -> Moore (,) ch (->) i o -> f i -> o
+fold ch0 (Channel c e) =
+  observe . foldl' (curry c) ch0
+  where
+    observe = unitl . e
+
+-- | List-specialised 'scan'.
 --
 -- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
 -- >>> scanM 0 sumM [1,2,3,4]
@@ -465,13 +618,9 @@ type MooreP t ch arr (p :: Poly) = Moore t ch arr (Dir p) (Pos p)
 -- >>> scanM 0 sumM []
 -- [0]
 scanM :: ch -> Moore (,) ch (->) i o -> [i] -> [o]
-scanM ch0 (Channel c e) =
-  fmap (e .> unitl) . scanl (curry c) ch0
+scanM = scan
 
--- | Fold inputs through ordinary commit from the supplied channel and observe
--- the final channel. Empty input performs no commit and emits the supplied
--- channel. The strict left fold forces each intermediate channel to weak-head
--- normal form.
+-- | List-specialised 'fold'.
 --
 -- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
 -- >>> foldM 0 sumM [1,2,3,4]
@@ -479,57 +628,4 @@ scanM ch0 (Channel c e) =
 -- >>> foldM 0 sumM []
 -- 0
 foldM :: ch -> Moore (,) ch (->) i o -> [i] -> o
-foldM ch0 (Channel c e) =
-  unitl . e . foldl' (curry c) ch0
-
-instance Uncons [a] a where
-  uncons [] = That []
-  uncons (x : xs) = These x xs
-  nil = []
-
-instance Cons [a] a where
-  cons = (:)
-  consNil = []
-
-instance Snoc [a] a where
-  snoc xs x = xs ++ [x]
-  snocNil = []
-
--- | Stream coalgebra with explicit boundary.
---
--- @This x@ announces the final element when the representation knows that
--- boundary. Lazy lists instead use @These x xs@ for every nonempty input,
--- leaving exhaustion to the next step rather than demanding the tail early.
--- The 'nil' value is the stream-specific empty used to continue after a
--- 'This' result.
---
--- >>> uncons ([] :: [Int]) :: These Int [Int]
--- That []
--- >>> uncons ([1] :: [Int]) :: These Int [Int]
--- These 1 []
--- >>> uncons ([1,2,3] :: [Int]) :: These Int [Int]
--- These 1 [2,3]
-class Uncons f s where
-  uncons :: f -> These s f
-  nil :: f
-
--- | Stream algebra: construct a stream by prepending one token on the left.
---
--- This is the construction dual of 'Uncons'.  Together they let code move
--- back and forth between tokens and streams using the same coalgebra.
-class Cons f s where
-  -- | Prepend one token to the left of a stream.
-  cons :: s -> f -> f
-
-  -- | The empty stream.
-  consNil :: f
-
--- | Stream algebra: construct a stream by appending one token on the right.
---
--- This is the right-handed dual of 'Uncons'.
-class Snoc f s where
-  -- | Append one token to the right of a stream.
-  snoc :: f -> s -> f
-
-  -- | The empty stream.
-  snocNil :: f
+foldM = fold

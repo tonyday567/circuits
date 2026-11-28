@@ -78,8 +78,8 @@
 -- "Circuit.Channel" holds independent commit and emit legs: 'Channel' names all
 -- four channel positions, 'Body' is its diagonal open-transition corner, and
 -- 'Moore' is the recurrent unit-post-emit-channel corner. "Circuit.Channel"
--- keeps that channel visible and supplies the canonical seeded 'scanM' and
--- 'foldM' runners at the pure pair corner.
+-- keeps that channel visible and supplies the seeded 'scan' and 'fold' runners
+-- over 'Foldable' input, with 'scanM' and 'foldM' as list specialisations.
 --
 -- The counter as a Moore machine — commit adds the input to the channel and
 -- emit reads it. The supplied seed is observed before input; every later
@@ -111,7 +111,7 @@
 --
 -- Start with the channel boundary. A 'Channel' has independent 'commit' and
 -- 'emit' legs; it does not impose an order between them. A 'Body' identifies
--- the post-input and pre-output positions, so 'fuse' can compose those legs.
+-- the post-input and pre-output positions, so 'bodyAsStep' can compose those legs.
 -- Initial computation belongs upstream of the recurrent body; a seeded runner
 -- supplies an explicit channel to the first ordinary commit. 'Step' itself
 -- carries neither initialisation nor a runner.
@@ -127,8 +127,8 @@
 --   closes the hidden channel; it does not iterate a machine over an input
 --   tape. The runners in "Circuit.Channel" supply different semantics.
 --
--- The representations in "Circuit.Net", "Circuit.Trace", "Circuit.Hyper",
--- "Circuit.Channel", and "Circuit.Channel" make different trade-offs:
+-- The representations in "Circuit.Net", "Circuit.Trace", "Circuit.Hyper", and
+-- "Circuit.Channel" make different trade-offs:
 --
 -- * 'Net' keeps symmetric-monoidal and bimonoid wiring inspectable: parallel,
 --   swap, copy, discard, merge, and zero rows are syntax. It has no feedback
@@ -164,7 +164,7 @@
 -- * 'observe' and 'observeK' in "Circuit.Hyper" preserve external function or
 --   Kleisli behaviour. They discard the continuation representation and its
 --   intensional account of feedback.
--- * 'fuse' in "Circuit.Channel" composes @emit . commit@ to produce a 'Step'.
+-- * 'bodyAsStep' in "Circuit.Channel" composes @emit . commit@ to produce a 'Step'.
 --   It preserves the exact fused one-tick arrow, channel types, and
 --   post-commit output discipline. It discards the separate commit and emit
 --   leg boundaries; initialisation remains outside this fusion.
@@ -182,9 +182,9 @@
 --
 -- === Streams: the neutral interface
 --
--- "Circuit.Channel" is the neutral stream interface: `Uncons` destructs
--- a stream of tokens, `Cons` and `Snoc` construct one. It knows nothing
--- about state — only about streams. "Circuit.Post" adds addressed posts,
+-- "Circuit.Uncons" is the neutral stream interface: `Uncons` destructs a
+-- stream of tokens, `Cons` and `Snoc` construct one. It knows nothing about
+-- channels or state — only about streams. "Circuit.Post" adds addressed posts,
 -- causal ancestry, and stream-generic logs and inboxes.
 --
 -- === Helpers
@@ -194,18 +194,14 @@
 -- "Circuit.Shared" fuses two bodies on one shared channel.
 -- "Circuit.Pullback" is linear cotangent maps, the base arrow for
 -- reverse-mode gradients. From "Circuit.Channel", 'Poles' is the memoryless
--- corner — 'init' and 'commit' the write legs over a channel, 'emit'
--- reading it back.
+-- corner — 'commit' writing a channel and 'emit' reading it back.
 --
--- A 'Poles' triple over the unit carrier closes with 'close' to a plain
--- morphism, and a closed morphism lifts straight into a step:
+-- A 'Poles' channel over the unit carrier fuses with 'bodyAsStep'. The
+-- 'Const' wrappers are removed at the function boundary:
 --
--- >>> let p = Poles (const ()) (const ()) (const 42) :: Poles () (->) () Int
--- >>> close p ()
+-- >>> let p = Channel (const ()) (const (Const 42)) :: Poles () (->) () Int
+-- >>> case bodyAsStep p of Step f -> unConst (f (Const ()))
 -- 42
--- >>> let s = Step (\((), ()) -> ((), close p ())) :: Step (,) (,) () () (->) () Int
--- >>> case s of Step f -> f ((), ())
--- ((),42)
 --
 -- Pullback nets compose as cotangent chains — the circuits-diff name for
 -- this is reverse mode:
@@ -245,6 +241,7 @@ module Circuit
 
     -- * Machines and streams
     module Circuit.Channel,
+    module Circuit.Uncons,
 
     -- * Posts
     module Circuit.Post,
@@ -263,7 +260,7 @@ import Circuit.Channel
 import Circuit.Hyper
 import Circuit.Linear
 import Circuit.Net
-import Circuit.Poly hiding (dagger)
+import Circuit.Poly hiding (Lens, dagger)
 import Circuit.Post
 import Circuit.Pullback
 import Circuit.Shared
@@ -272,6 +269,7 @@ import Circuit.Syntax
 import Circuit.Tensor
 import Circuit.Trace
 import Circuit.Traced
+import Circuit.Uncons
 import Prelude hiding (id, (.))
 
 -- $setup

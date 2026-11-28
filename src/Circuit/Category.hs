@@ -29,9 +29,9 @@ module Circuit.Category
     (<.),
     (|>),
     K (..),
-    StateX,
-    StoreX,
-    CoX (..),
+    State,
+    Store,
+    Co (..),
     Comonad (..),
     CoK (..),
     Dist (..),
@@ -121,41 +121,62 @@ instance Comonad ((,) s) where
   extract = snd
   duplicate (s, a) = (s, (s, a))
 
--- | Indexed State at the pair/function corner, with the next state first.
+-- | State at the pair/function corner, with the next state first.
 --
--- 'StateX' is an analytical view rather than a machine wrapper: the names of
--- its indices do not by themselves assign state semantics to a two-lane
--- morphism. At the diagonal @ch ~ ch'@, it is ordinary State. Off the
--- diagonal, return is diagonal and bind threads the changing indices.
-type StateX ch ch' o = ch -> (ch', o)
+-- 'State' and 'Store' are the two composites of the product/exponential
+-- adjunction:
+--
+-- @
+-- F o = (o, s)     U o = s -> o     F ⊣ U
+-- @
+--
+-- 'State' is @U . F@ (up to next-state-first pair order), the indexed monad
+-- of the adjunction: return is the unit, join is @U ε@, and the monad laws
+-- are the triangle identities. The operations are forced by parametricity
+-- rather than chosen:
+--
+-- @
+-- return o ch = (ch, o)
+-- join f ch = let (ch', g) = f ch; (ch'', o) = g ch' in (ch'', o)
+-- @
+--
+-- 'State' is an analytical view rather than a machine wrapper: the index
+-- names do not by themselves assign state semantics to a two-lane morphism.
+type State ch ch' o = ch -> (ch', o)
 
--- | Indexed Store at the pair/function corner.
+-- | Store at the pair/function corner, position first.
 --
--- At the diagonal @ch ~ ch'@, this is the costate comonad. Off the diagonal,
--- extraction is diagonal and duplication threads a shared middle index:
+-- 'Store' is @F . U@, the indexed comonad of the same adjunction: extract is
+-- the counit, duplicate is @F η@, inserting another function layer:
 --
 -- @
--- (ch, f) ↦ (ch, \ch' -> (ch', f))
+-- extract (ch, f) = f ch
+-- duplicate (ch, f) = (ch, \ch' -> (ch', f))
 -- @
 --
--- The same Store shape occurs in lens encodings with different parameter
--- roles; those roles come from the surrounding body and its named legs.
-type StoreX ch ch' o = (ch, ch' -> o)
+-- Again the operations are forced by parametricity. The same Store shape
+-- occurs in lens encodings with different parameter roles; those roles come
+-- from the surrounding body and its named legs.
+type Store ch ch' o = (ch, ch' -> o)
 
 -- | The continuation construction over an output functor @w@.
 --
--- At the Store corner, the type is isomorphic to indexed State:
+-- When @w@ is a comonad, 'Co w' is a monad. At the Store corner the type
+-- collapses to 'State' by the contravariant Yoneda lemma on the bare shape;
+-- no (co)monadic structure is needed for the isomorphism:
 --
 -- @
--- CoX (StoreX ch ch') o
+-- Co (Store ch ch') o
 --   = forall k. (ch, ch' -> o -> k) -> k
---   ≅ StateX ch ch' o
+--   ≅ ch -> (ch', o)
+--   = State ch ch' o
 -- @
 --
--- When @w@ is a comonad, @CoX w@ is a monad. At off-diagonal Store, the
--- corresponding reading uses the indexed State and Store structures.
-newtype CoX w o = CoX
-  { runCoX :: forall k. w (o -> k) -> k
+-- The rule is uniform: position becomes input state, peek's domain becomes
+-- output state. The operations correspond under the isomorphism — extract
+-- supplies return, duplicate supplies bind.
+newtype Co w o = Co
+  { runCo :: forall k. w (o -> k) -> k
   }
 
 -- | Co-Kleisli arrows of a comonad, named locally.

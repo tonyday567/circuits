@@ -6,7 +6,7 @@
 --
 -- A 'Post' is polymorphic in both its address type @n@ and its body @a@.
 -- 'Circuit.Shared.Stamped' supplies occurrence receipts without becoming part
--- of the post itself. 'Circuit.Channel' supplies the construction and read
+-- of the post itself. 'Circuit.Uncons' supplies the construction and read
 -- interfaces used by logs and inboxes.
 module Circuit.Post
   ( -- * Posts
@@ -42,7 +42,7 @@ module Circuit.Post
   )
 where
 
-import Circuit.Channel (Cons (..), Snoc (..), These (..), Uncons (..))
+import Circuit.Uncons (Cons (..), Snoc (..), These (..), Uncons (..))
 import Data.List (nub, sort)
 import Data.Map (Map)
 import Data.Map qualified as Map
@@ -200,8 +200,8 @@ newtype Inbox n f = Inbox {unInbox :: ([n], f)}
   deriving (Show, Eq)
 
 -- | Empty inbox for the supplied subscriptions.
-emptyInbox :: forall n a f. (Uncons f (Post n a)) => [n] -> Inbox n f
-emptyInbox subs = Inbox (subs, nil @f @(Post n a))
+emptyInbox :: forall n a f. (Snoc f (Post n a)) => [n] -> Inbox n f
+emptyInbox subs = Inbox (subs, snocNil @f @(Post n a))
 
 -- | Append a post at the oldest-first read end's tail.
 appendInbox :: (Snoc f (Post n a)) => Post n a -> Inbox n f -> Inbox n f
@@ -231,7 +231,7 @@ deliversTo p subs =
 
 -- | Peel the oldest addressed post, discarding skipped non-matching posts.
 -- Empty and exhausted inboxes return 'That'.
-unconsInbox :: forall n a f. (Eq n, Uncons f (Post n a)) => Inbox n f -> These (Post n a) (Inbox n f)
+unconsInbox :: forall n a f. (Eq n, Uncons f (Post n a), Snoc f (Post n a)) => Inbox n f -> These (Post n a) (Inbox n f)
 unconsInbox (Inbox (subs, f)) = go f
   where
     go stream =
