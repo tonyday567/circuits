@@ -200,7 +200,7 @@
 -- 'Const' wrappers are removed at the function boundary:
 --
 -- >>> let p = Channel (const ()) (const (Const 42)) :: Poles () (->) () Int
--- >>> case bodyAsStep p of Step f -> unConst (f (Const ()))
+-- >>> case bodyAsStep p of Step f -> payload (f (Const ()))
 -- 42
 --
 -- Pullback nets compose as cotangent chains — the circuits-diff name for

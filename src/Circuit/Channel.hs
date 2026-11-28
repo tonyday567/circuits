@@ -45,7 +45,7 @@ import Prelude hiding (id, init, (.))
 -- $setup
 -- >>> import Circuit.Category ((.>))
 -- >>> import Circuit.Channel
--- >>> import Circuit.Tensor (unConst)
+-- >>> import Circuit.Tensor (payload)
 -- >>> import Circuit.Traced (trace)
 -- >>> import Data.List.NonEmpty (NonEmpty (..))
 
@@ -528,7 +528,7 @@ data Pro t ch ch' arr i o = Pro
 -- at 'Const'.
 --
 -- >>> let pb = Pro (\(c, i) -> c + i) (* 10) (+ 1) :: Pro (,) Int Int (->) Int Int
--- >>> case proAsStep pb of Step f -> unConst (f (3, 4 :: Int))
+-- >>> case proAsStep pb of Step f -> payload (f (3, 4 :: Int))
 -- 71
 proAsStep :: (ConstInject arr) => Pro t ch ch' arr i o -> Step t Const ch ch' arr i o
 proAsStep (Pro a n o) = Step (a .> n .> o .> constIn)

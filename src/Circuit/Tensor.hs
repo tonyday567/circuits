@@ -44,7 +44,6 @@ module Circuit.Tensor
 
     -- * Forgetful semigroupoidal tensor
     Const (..),
-    unConst,
 
     -- * Coproduct eliminators and phantom injection
     Cocartesian (..),
@@ -269,25 +268,18 @@ innerSwap = braid .> outerSwap .> assoc'
 -- phantom. 'Const' therefore receives 'SemiTensor' and 'Assoc' instances
 -- only, never 'Unital', 'Tensor', or 'Symmetric', and the witnesses in
 -- "Axioma.SemiTensor" are named for these counterexamples.
--- A 'data' spelling is deliberate: the phantom slot stays decorative and
--- the payload lazy, as the haddock above says openly (see .hlint.yaml).
-data Const ch i = Const i
+newtype Const ch p = Const {payload :: p}
   deriving (Eq, Show)
-
--- | The 'Const' payload, unwrapped. A pure map on data — erasing the
--- Const grammar is free at @(->)@ and has no general-arr arrow.
-unConst :: Const ch i -> i
-unConst (Const i) = i
 
 -- | Reassociation for 'Const' is the payload identity: both directions
 -- carry the payload across unchanged and only re-nest the phantoms around
 -- it.
 --
 -- >>> assoc (Const 7 :: Const (Const Bool Char) Int)
--- Const (Const 7)
+-- Const {payload = Const {payload = 7}}
 --
 -- >>> assoc' (Const (Const 7) :: Const Char (Const Bool Int))
--- Const 7
+-- Const {payload = 7}
 instance Assoc Const (->) where
   assoc (Const x) = Const (Const x)
   assoc' (Const (Const x)) = Const x
@@ -296,7 +288,7 @@ instance Assoc Const (->) where
 -- the second — the left leg is the absorb.
 --
 -- >>> tensor (succ :: Char -> Char) (* 2) (Const 7 :: Const Char Int)
--- Const 14
+-- Const {payload = 14}
 instance SemiTensor Const (->) where
   tensor _f g (Const x) = Const (g x)
 

@@ -9,7 +9,7 @@ where
 import Axioma.Common (Verbosity (..), checkIOV, checkV)
 import Circuit.Category (K (..), runK, (.>))
 import Circuit.Channel (Body, Channel (..), Moore, Step (..), bodyAsStep, foldM, scanM)
-import Circuit.Tensor (Const (..), unConst)
+import Circuit.Tensor (Const (..))
 import Control.Exception (evaluate)
 import Control.Monad (when)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
@@ -87,7 +87,7 @@ slideEmit = Channel (uncurry (+)) ((* 10) .> (Const . (+ 1)))
 
 linkSliding :: Bool
 linkSliding = case (bodyAsStep slideCommit, bodyAsStep slideEmit) of
-  (Step f, Step g) -> unConst (f (3, 4)) == 71 && unConst (f (3, 4)) == unConst (g (3, 4))
+  (Step f, Step g) -> payload (f (3, 4)) == 71 && payload (f (3, 4)) == payload (g (3, 4))
 
 emitFirst :: Channel Either Either Int Int Int Int (->) Int Int
 emitFirst = Channel (either negate (+ 1)) (\i -> if even i then Left (i `div` 2) else Right (i * 10))

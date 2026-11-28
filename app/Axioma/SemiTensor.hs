@@ -25,7 +25,7 @@ where
 import Axioma.Common (Verbosity (..), checkV)
 import Circuit.Category (id, (.))
 import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
-import Circuit.Tensor (Const (..), Distributive (..), SemiTensor (..), unConst)
+import Circuit.Tensor (Const (..), Distributive (..), SemiTensor (..))
 import Circuit.Traced (Assoc (..))
 import Control.Monad (when)
 import Prelude hiding (id, read, (.))
@@ -76,12 +76,12 @@ tryPolesAbsorbConst :: Bool
 tryPolesAbsorbConst =
   case p of
     Channel j o ->
-      unConst (tensor j o (Const (j (Const "abc"))))
+      payload (tensor j o (Const (j (Const "abc"))))
         == case bodyAsStep p of
           Step f -> f (Const "abc")
   where
     p :: Poles Int (->) String Int
-    p = Channel (length . unConst) (Const . (+ 1))
+    p = Channel (length . payload) (Const . (+ 1))
 
 -- * Distributivity
 
