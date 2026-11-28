@@ -56,10 +56,11 @@ Circuit.Linear      — Linear-logic connectives: multiplicative disjunction
                       Exponential (!/?) with weaken.
 Circuit.Shared      — Shared-medium fusion (operational ⅋) and Schedule;
                       the free syntax is SharedTrace.
-Circuit.Poly        — Polynomial functor category, lenses/prisms, netlist view.
+Circuit.Poly        — Polynomial functor category, lenses/prisms, polynomial
+                      Moore machines and Eval conversions, netlist view.
 Circuit.Span        — Finite spans with an existential Eq apex, pullback
                       composition, body bridges, and metric optics.
-Circuit.Channel    — Channels and transitions: Channel, Body, Moore/MooreP,
+Circuit.Channel    — Channels and transitions: Channel, Body, Moore,
                       Step and fuse; canonical seeded scanM/foldM runners;
                       Poles, LensBody, OpticBody, ProfunctorBody, FoldBody,
                       EitherBody, TheseBody and their conversions; neutral

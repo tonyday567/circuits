@@ -1,4 +1,3 @@
-{-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE ExistentialQuantification #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
@@ -18,9 +17,6 @@ module Circuit.Channel
     Pro (..),
     Mealy,
     Moore,
-    MooreP,
-    moorePAsEval,
-    evalAsMooreP,
     Step (..),
     bodyAsStep,
     glue,
@@ -41,18 +37,14 @@ where
 
 import Circuit.Bimonoid (Copy (..))
 import Circuit.Category (Category (..), Co, State, Store, (.>))
-import Circuit.Poly (Dir, Eval, Netlist (..), Poly, Pos)
 import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), Unital (..), innerSwap, unitl)
 import Circuit.Traced (OuterSwap (..))
 import Data.Foldable (foldl', foldr)
 import Prelude hiding (id, init, (.))
 
 -- $setup
--- >>> :set -XDataKinds
--- >>> :set -XTypeApplications
 -- >>> import Circuit.Category ((.>))
 -- >>> import Circuit.Channel
--- >>> import Circuit.Poly (Eval (..), Mono, monoDir, monoIn)
 -- >>> import Circuit.Tensor (unConst)
 -- >>> import Circuit.Traced (trace)
 -- >>> import Data.List.NonEmpty (NonEmpty (..))
@@ -544,31 +536,6 @@ proAsStep (Pro a n o) = Step (a .> n .> o .> constIn)
 -- | The memoryless @(Const, Const)@ corner: one write leg and one read leg,
 -- with no previous channel entering either operation.
 type Poles ch arr i o = Channel Const Const ch ch ch ch arr i o
-
--- | A Moore machine on a polynomial interface.
-type MooreP t ch arr (p :: Poly) = Moore t ch arr (Dir p) (Pos p)
-
--- | Read a polynomial Moore machine as one position-indexed transition. Emit
--- supplies the forward position; commit supplies the backward direction map.
--- The 'Netlist' boundary is deliberate: it excludes 'Circuit.Poly.Sum' and
--- does not repair the flat direction approximation at 'Circuit.Poly.Comp'.
---
--- >>> let m = Channel (\(n, d) -> n + monoDir d) (\n -> ((), (show n, ()))) :: MooreP (,) Int (->) (Mono Int String)
--- >>> case moorePAsEval @(Mono Int String) m 40 of EP (EK o, EE k) -> (o, k 2)
--- ("40",42)
--- >>> let Channel c e = evalAsMooreP (moorePAsEval @(Mono Int String) m)
--- >>> (c (40, monoIn 2), e 40)
--- (42,((),("40",())))
-moorePAsEval :: (Netlist p) => MooreP (,) ch (->) p -> ch -> Eval p ch
-moorePAsEval (Channel c e) ch =
-  fromNet (snd (e ch)) (\d -> c (ch, d))
-
--- | Rebuild the independent Moore legs from a polynomial transition.
-evalAsMooreP :: (Netlist p) => (ch -> Eval p ch) -> MooreP (,) ch (->) p
-evalAsMooreP f =
-  Channel
-    (\(ch, d) -> let (_, k) = toNet (f ch) in k d)
-    (\ch -> let (i, _) = toNet (f ch) in ((), i))
 
 -- | Observe the supplied channel before consuming input, then run every input
 -- through ordinary commit and observe the fresh channel. Only commit-produced
