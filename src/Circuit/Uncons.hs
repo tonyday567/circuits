@@ -7,6 +7,7 @@
 -- runners. They serve parsers, logs, inboxes, and other token containers.
 module Circuit.Uncons
   ( These (..),
+    Stream (..),
     Uncons (..),
     Cons (..),
     Snoc (..),
@@ -19,9 +20,19 @@ import Data.These (These (..))
 -- >>> import Circuit.Uncons
 -- >>> import Data.These (These (..))
 
+-- | A coinductive stream with no empty or final observation.
+--
+-- >>> let nats :: Int -> Stream Int; nats n = Stream n (nats (n + 1))
+-- >>> case (uncons (nats 0) :: These Int (Stream Int)) of These x (Stream y _) -> (x, y)
+-- (0,1)
+data Stream a = Stream a (Stream a)
+
 instance Uncons [a] a where
   uncons [] = That []
   uncons (x : xs) = These x xs
+
+instance Uncons (Stream a) a where
+  uncons (Stream x xs) = These x xs
 
 instance Cons [a] a where
   cons = (:)
