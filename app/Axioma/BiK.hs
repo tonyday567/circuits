@@ -3,7 +3,8 @@ module Axioma.BiK
   )
 where
 
-import Axioma.Common (Verbosity (..), checkV)
+import Axioma.Common (Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (BiK (..), Dist (..), K (..), id, (.))
 import Circuit.Traced (Strength (..))
 import Control.Monad (when)
@@ -84,16 +85,19 @@ spendListOk =
     space :: [(Int, [Int])]
     space = [(s, ma) | s <- [0, 2], ma <- [[], [4], [4, 9 :: Int]]]
 
+biKAxioms :: [Axiom]
+biKAxioms =
+  [ assert "right identity: a state-reading stage at three states; a state-blind dist routes every read to 0 and fails this clause" rightIdentityOk,
+    assert "right identity smell: a state-blind stage passes here and is the defined-to-pass shape the main clause must not stand alone" rightIdentitySmellOk,
+    assert "left identity: an order-permuting dist reverses the stage list and fails this clause" leftIdentityOk,
+    assert "left identity mutation: the order-reversing dist goes red on this witness" leftIdentityMutationRed,
+    assert "associativity: two branches per stage, every stage reading s, over lists" associativityOk,
+    assert "associativity mutation: the order-reversing dist goes red on this witness" associativityMutationRed,
+    assert "spend: dist == strength (K id) at Maybe, over Nothing and two Justs" spendMaybeOk,
+    assert "spend: dist == strength (K id) at lists, over the empty list and two nonempties" spendListOk
+  ]
+
 biKTopic :: Verbosity -> IO [Bool]
 biKTopic verbosity = do
   when (verbosity == Axioms) $ putStrLn "BiK oracles"
-  sequence
-    [ checkV verbosity "right identity: a state-reading stage at three states; a state-blind dist routes every read to 0 and fails this clause" rightIdentityOk,
-      checkV verbosity "right identity smell: a state-blind stage passes here and is the defined-to-pass shape the main clause must not stand alone" rightIdentitySmellOk,
-      checkV verbosity "left identity: an order-permuting dist reverses the stage list and fails this clause" leftIdentityOk,
-      checkV verbosity "left identity mutation: the order-reversing dist goes red on this witness" leftIdentityMutationRed,
-      checkV verbosity "associativity: two branches per stage, every stage reading s, over lists" associativityOk,
-      checkV verbosity "associativity mutation: the order-reversing dist goes red on this witness" associativityMutationRed,
-      checkV verbosity "spend: dist == strength (K id) at Maybe, over Nothing and two Justs" spendMaybeOk,
-      checkV verbosity "spend: dist == strength (K id) at lists, over the empty list and two nonempties" spendListOk
-    ]
+  mapM (checkAxiom verbosity) biKAxioms

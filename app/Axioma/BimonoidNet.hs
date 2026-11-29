@@ -20,7 +20,8 @@ module Axioma.BimonoidNet
   )
 where
 
-import Axioma.Common (Verbosity (..), checkV)
+import Axioma.Common (Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Bimonoid (Copy, Discard, SigCopy (..), SigDiscard (..), SigMerge (..), SigZero (..))
 import Circuit.Category ((.>))
 import Circuit.Net (Net, SigPar (..))
@@ -119,14 +120,17 @@ regroupOk = and [treeShape (a <> b <> c) == run mergeRow (run mergeRow (treeShap
   where
     splits = [(take i corpus, take j (drop i corpus), drop (i + j) corpus) | i <- [0, 16, 32], j <- [16, 32, 48], i + j <= length corpus]
 
+bimonoidNetAxioms :: [Axiom]
+bimonoidNetAxioms =
+  [ assert "left fold and balanced tree agree on every prefix of 1..64" shapesAgreeOk,
+    assert "sharded fan-out agrees with the fold" shardAgreesOk,
+    assert "copy then discard is the identity on either wire" copyDiscardOk,
+    assert "zero is the empty sum for every shape" zeroOk,
+    assert "the left-biased merge disagrees (the oracle has teeth)" mutantDisagreesOk,
+    assert "regrouping the fan-in does not change the result" regroupOk
+  ]
+
 bimonoidNetTopic :: Verbosity -> IO [Bool]
 bimonoidNetTopic verbosity = do
   when (verbosity == Axioms) $ putStrLn "Bimonoid net oracles"
-  sequence
-    [ checkV verbosity "left fold and balanced tree agree on every prefix of 1..64" shapesAgreeOk,
-      checkV verbosity "sharded fan-out agrees with the fold" shardAgreesOk,
-      checkV verbosity "copy then discard is the identity on either wire" copyDiscardOk,
-      checkV verbosity "zero is the empty sum for every shape" zeroOk,
-      checkV verbosity "the left-biased merge disagrees (the oracle has teeth)" mutantDisagreesOk,
-      checkV verbosity "regrouping the fan-in does not change the result" regroupOk
-    ]
+  mapM (checkAxiom verbosity) bimonoidNetAxioms

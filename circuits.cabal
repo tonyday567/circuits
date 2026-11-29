@@ -76,15 +76,20 @@ executable circuits-axioma
   other-modules:
     Axioma.BiK
     Axioma.BimonoidNet
+    Axioma.Category
     Axioma.Common
     Axioma.Effect
+    Axioma.Hyper
+    Axioma.Linear
     Axioma.Machine
     Axioma.Poles
+    Axioma.Poly
     Axioma.Post
     Axioma.Pullback
     Axioma.SemiTensor
     Axioma.Shared
     Axioma.Span
+    Axioma.Syntax
     Axioma.These
     Axioma.Traced
 

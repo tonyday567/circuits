@@ -8,10 +8,39 @@
 -- counterexample — see the per-block notes above each witness.
 module Axioma.Traced
   ( tracedTopic,
+
+    -- * Reusable law predicates
+    thesePresence,
+    pairOuterSwapInvolution,
+    eitherOuterSwapInvolution,
+    kIdentityOuterSwapInvolution,
+    opOuterSwapInvolution,
+    theseOuterSwapInvolution,
+    pairOuterSwapDecomposition,
+    eitherOuterSwapDecomposition,
+    pairBraidInvolution,
+    eitherBraidInvolution,
+    theseBraidInvolution,
+    kIdentityBraidInvolution,
+    pairInnerSwapInvolution,
+    eitherInnerSwapInvolution,
+    theseInnerSwapInvolution,
+    pairInnerSwapDecomposition,
+    eitherInnerSwapDecomposition,
+    theseInnerSwapDecomposition,
+    eitherAssocRoundTrip,
+    eitherAssocRoundTrip',
+    theseAssocRoundTrip,
+    theseAssocRoundTrip',
+    pairAssocRoundTrip,
+    pairStrengthCoherence,
+    eitherStrengthCoherence,
+    theseStrengthCoherence,
   )
 where
 
-import Axioma.Common (Verbosity (..), checkV)
+import Axioma.Common (Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom (..), assert)
 import Circuit.Bimonoid (SigMerge (..))
 import Circuit.Category (Op (..), id, runK, runOp, (.), (.>))
 import Circuit.Channel (Channel (..), Moore, foldM, scanM)
@@ -30,246 +59,270 @@ import Prelude hiding (id, (.))
 
 -- * Channel outerSwap witnesses
 
--- | Channel These outerSwap, presence-preserving on all seven shapes.
 --
--- Mutation question: an outerSwap that re-routes /presence/ while staying an
--- involution — e.g. @These a (These b c) -> These a (These c b)@, which
--- keeps the involution law but swaps the b and c slots — flips a presence
--- bit here even though every involution round trip still passes.  Would
--- not survive deletion of the routing: caught.
-theseOuterSwapPresenceOk :: Bool
-theseOuterSwapPresenceOk =
-  let presenceInput :: These Char (These Char Char) -> (Bool, Bool, Bool)
-      presenceInput = \case
-        This _ -> (True, False, False)
-        That (This _) -> (False, True, False)
-        That (That _) -> (False, False, True)
-        That (These _ _) -> (False, True, True)
-        These _ (This _) -> (True, True, False)
-        These _ (That _) -> (True, False, True)
-        These _ (These _ _) -> (True, True, True)
-      presenceOutput :: These Char (These Char Char) -> (Bool, Bool, Bool)
-      presenceOutput = \case
-        This _ -> (False, True, False)
-        That (This _) -> (True, False, False)
-        That (That _) -> (False, False, True)
-        That (These _ _) -> (True, False, True)
-        These _ (This _) -> (True, True, False)
-        These _ (That _) -> (False, True, True)
-        These _ (These _ _) -> (True, True, True)
-      cases :: [These Char (These Char Char)]
-      cases =
-        [ This 'a',
-          That (This 'b'),
-          That (That 'c'),
-          That (These 'b' 'c'),
-          These 'a' (This 'b'),
-          These 'a' (That 'c'),
-          These 'a' (These 'b' 'c')
-        ]
-   in all (\x -> presenceInput x == presenceOutput (outerSwap x)) cases
+-- Involution has direct witnesses at (,), Either, These, K Identity, and Op.
+-- Decomposition is witnessed only at (,) and Either. Presence preservation and
+-- agreement with the derived These reference are implementation oracles, not
+-- further class equations.
 
--- | Channel (,) outerSwap involution with distinct scalars per position, so a
--- one-scalar mutation of an implementation is caught.  Involution is an
--- instance obligation — the type does not guarantee it.
-pairOuterSwapInvolutionOk :: Bool
-pairOuterSwapInvolutionOk =
-  let x = (1, (2, 3)) :: (Int, (Int, Int))
-   in (outerSwap . outerSwap) x == x
+thesePresenceInput :: These a (These b c) -> (Bool, Bool, Bool)
+thesePresenceInput = \case
+  This _ -> (True, False, False)
+  That (This _) -> (False, True, False)
+  That (That _) -> (False, False, True)
+  That (These _ _) -> (False, True, True)
+  These _ (This _) -> (True, True, False)
+  These _ (That _) -> (True, False, True)
+  These _ (These _ _) -> (True, True, True)
 
--- | Channel Either outerSwap involution on all three injections.  All three
--- are needed: an outerSwap that routes @Right (Left b)@ back to @Right (Left
--- b)@ instead of @Left b@ survives the outer injections but fails on
--- @Left a@.
-eitherOuterSwapInvolutionOk :: Bool
-eitherOuterSwapInvolutionOk =
-  let l = Left 1 :: Either Int (Either Bool Char)
-      m = Right (Left True)
-      r = Right (Right 'c')
-   in all (\x -> (outerSwap . outerSwap) x == x) [l, m, r]
+thesePresenceOutput :: These a (These b c) -> (Bool, Bool, Bool)
+thesePresenceOutput = \case
+  This _ -> (False, True, False)
+  That (This _) -> (True, False, False)
+  That (That _) -> (False, False, True)
+  That (These _ _) -> (True, False, True)
+  These _ (This _) -> (True, True, False)
+  These _ (That _) -> (False, True, True)
+  These _ (These _ _) -> (True, True, True)
 
--- | Channel K Identity outerSwap involution — the sole falsifier for the
--- @K m@ outerSwap instance.  Mutation question: an outerSwap that is not its own
--- inverse — a dropped swap, or effect-layer state carried between calls —
--- breaks the round trip; an identity replacement for the body is not the
--- instance's obligation (involution is the law the type cannot check).
-kIdentityOuterSwapInvolutionOk :: Bool
-kIdentityOuterSwapInvolutionOk =
-  let x = (1, (2, 3)) :: (Int, (Int, Int))
-   in runK (outerSwap . outerSwap) x == Identity x
+thesePresence :: These a (These b c) -> Bool
+thesePresence a = thesePresenceInput a == thesePresenceOutput (outerSwap a)
 
--- | Channel Op outerSwap involution, pointwise — the sole falsifier for the
--- Op-instance spend: @outerSwap = Op outerSwap@ is correct only because the base
--- outerSwap is its own inverse (Op composition reverses, so @outerSwap . outerSwap@
--- at @Op@ is the base outerSwap composed with itself backwards).
-opOuterSwapInvolutionOk :: Bool
-opOuterSwapInvolutionOk =
-  let swapTwice :: Op (->) (Int, (Int, Int)) (Int, (Int, Int))
-      swapTwice = outerSwap . outerSwap
-   in runOp swapTwice (1, (2, 3)) == (1, (2, 3))
+pairOuterSwapInvolution :: (Eq a, Eq b, Eq c) => (a, (b, c)) -> Bool
+pairOuterSwapInvolution a = (outerSwap . outerSwap) a == a
 
--- | Channel These outerSwap involution where types permit — the inclusive
--- outerSwap had no live witness of any kind after the slimming.
-theseOuterSwapInvolutionOk :: Bool
-theseOuterSwapInvolutionOk =
-  let x = These 'a' (These 'b' 'c' :: These Char Char)
-   in (outerSwap . outerSwap) x == (x :: These Char (These Char Char))
+eitherOuterSwapInvolution :: (Eq a, Eq b, Eq c) => Either a (Either b c) -> Bool
+eitherOuterSwapInvolution a = (outerSwap . outerSwap) a == a
 
--- | OuterSwap decomposition at @(,)@: @outerSwap = assoc' .> tensor braid id .>
--- assoc@.  Mutation question: a hand-written outerSwap that is an involution
--- but not this composite passes every involution check above and fails
--- here — the a<->c swap @(a,(b,c)) -> (c,(b,a))@ is the named falsifier.
--- Two named inputs so a single-scalar mutation of any factor is observed.
-pairOuterSwapDecomposeOk :: Bool
-pairOuterSwapDecomposeOk =
-  let decompose :: (Int, (Int, Int)) -> (Int, (Int, Int))
-      decompose = assoc' .> tensor braid id .> assoc
-      inputs = [(1, (2, 3)), (0, (5, 7))]
-   in all (\x -> decompose x == outerSwap x) inputs
+kIdentityOuterSwapInvolution :: (Eq a, Eq b, Eq c) => (a, (b, c)) -> Bool
+kIdentityOuterSwapInvolution a = runIdentity (runK (outerSwap . outerSwap) a) == a
 
--- | OuterSwap decomposition at 'Either' — the three injections, same
--- falsifier as the pair case.
-eitherOuterSwapDecomposeOk :: Bool
-eitherOuterSwapDecomposeOk =
-  let decompose :: Either Int (Either Bool Char) -> Either Bool (Either Int Char)
-      decompose = assoc' .> tensor braid id .> assoc
-      inputs = [Left 1, Right (Left True), Right (Right 'c')]
-   in all (\x -> decompose x == outerSwap x) inputs
+opSwapTwice :: Op (->) (a, (b, c)) (a, (b, c))
+opSwapTwice = outerSwap . outerSwap
 
--- * Braid involution and derived innerSwap witnesses
+opOuterSwapInvolution :: (Eq a, Eq b, Eq c) => (a, (b, c)) -> Bool
+opOuterSwapInvolution a = runOp opSwapTwice a == a
 
--- | Braid involution at @(,)@ with distinct scalars per position.  The
--- class law is contractual — every instance is a literal swap — but
--- nothing else in the suite pins it per tensor.
-pairBraidInvolutionOk :: Bool
-pairBraidInvolutionOk =
-  let inputs = [(1, 2), (3, 5)] :: [(Int, Int)]
-   in all (\x -> (braid . braid) x == x) inputs
+theseOuterSwapInvolution :: (Eq a, Eq b, Eq c) => These a (These b c) -> Bool
+theseOuterSwapInvolution a = (outerSwap . outerSwap) a == a
 
--- | Braid involution at 'Either' on both injections, heterogeneous per
--- position so a wrong-side routing is observed.
-eitherBraidInvolutionOk :: Bool
-eitherBraidInvolutionOk =
-  let inputs = [Left 1, Right 'c'] :: [Either Int Char]
-   in all (\x -> (braid . braid) x == x) inputs
+pairOuterSwapDecomposition :: (Eq a, Eq b, Eq c) => (a, (b, c)) -> Bool
+pairOuterSwapDecomposition a = (assoc' .> tensor braid id .> assoc) a == outerSwap a
 
--- | Braid involution at 'These' on all three shapes — including the
--- product swap in the 'These' case, which the injections alone cannot see.
-theseBraidInvolutionOk :: Bool
-theseBraidInvolutionOk =
-  let inputs = [This 1, That 'a', These (1 :: Int) 'a']
-   in all (\x -> (braid . braid) x == x) inputs
+eitherOuterSwapDecomposition :: (Eq a, Eq b, Eq c) => Either a (Either b c) -> Bool
+eitherOuterSwapDecomposition a = (assoc' .> tensor braid id .> assoc) a == outerSwap a
 
--- | Braid involution at @K m@ with @(,)@ — the sole falsifier for the
--- @K m@ braid instance.
-kIdentityBraidInvolutionOk :: Bool
-kIdentityBraidInvolutionOk =
-  let x = (1, 2) :: (Int, Int)
-   in runK (braid . braid) x == Identity x
+outerSwapAxioms :: [Axiom]
+outerSwapAxioms =
+  [ Axiom
+      "presence"
+      "These outerSwap preserves presence on all 7 cases"
+      thesePresence
+      [ This 'a',
+        That (This 'b'),
+        That (That 'c'),
+        That (These 'b' 'c'),
+        These 'a' (This 'b'),
+        These 'a' (That 'c'),
+        These 'a' (These 'b' 'c')
+      ],
+    Axiom "involution" "outerSwap . outerSwap == id at (,)" pairOuterSwapInvolution [(1, (2, 3)) :: (Int, (Int, Int))],
+    Axiom
+      "involution"
+      "outerSwap . outerSwap == id at Either"
+      eitherOuterSwapInvolution
+      [Left (1 :: Int), Right (Left True), Right (Right 'c')],
+    Axiom "involution" "outerSwap . outerSwap == id at K Identity" kIdentityOuterSwapInvolution [(1, (2, 3)) :: (Int, (Int, Int))],
+    Axiom "involution" "outerSwap . outerSwap == id at Op" opOuterSwapInvolution [(1, (2, 3)) :: (Int, (Int, Int))],
+    Axiom "involution" "outerSwap . outerSwap == id at These" theseOuterSwapInvolution [These 'a' (These 'b' 'c' :: These Char Char)],
+    Axiom
+      "decomposition"
+      "outerSwap = assoc' . tensor braid id . assoc at (,)"
+      pairOuterSwapDecomposition
+      [(1, (2, 3)) :: (Int, (Int, Int)), (0, (5, 7))],
+    Axiom
+      "decomposition"
+      "outerSwap = assoc' . tensor braid id . assoc at Either"
+      eitherOuterSwapDecomposition
+      [Left (1 :: Int), Right (Left True), Right (Right 'c')]
+  ]
 
--- | Derived 'innerSwap' involution at @(,)@ with distinct values in all
--- three positions, so a mutation that swaps the wrong wire pair is caught.
-pairInnerSwapInvolutionOk :: Bool
-pairInnerSwapInvolutionOk =
-  let x = ((1, 2), 3) :: ((Int, Int), Int)
-   in (innerSwap . innerSwap) x == x
+-- * Braid
 
--- | Derived 'innerSwap' involution at 'Either' on all three injections.
-eitherInnerSwapInvolutionOk :: Bool
-eitherInnerSwapInvolutionOk =
-  let inputs = [Left (Left 1), Left (Right True), Right 'c'] :: [Either (Either Int Bool) Char]
-   in all (\x -> (innerSwap . innerSwap) x == x) inputs
+--
+-- Unwitnessed equations:
+--
 
--- | Derived 'innerSwap' involution at 'These' on all seven shapes of
--- @These (These Char Bool) Int@.
-theseInnerSwapInvolutionOk :: Bool
-theseInnerSwapInvolutionOk =
-  let inputs =
-        [ This (This 'a'),
-          This (That True),
-          This (These 'a' True),
-          That (1 :: Int),
-          These (This 'a') 1,
-          These (That True) 1,
-          These (These 'a' True) 1
-        ] ::
-          [These (These Char Bool) Int]
-   in all (\x -> (innerSwap . innerSwap) x == x) inputs
+-- * naturality: @tensor f g .> braid = braid .> tensor g f@.
 
--- | 'innerSwap' decomposition at @(,)@: the defining composite
--- @braid .> outerSwap .> assoc'@ pinned against a second derivation from
--- the same canonical maps, @assoc .> strength braid .> assoc'@.  A
--- hand-written innerSwap that is an involution but routes the wrong pair
--- passes the involution check and fails here.
-pairInnerSwapDecomposeOk :: Bool
-pairInnerSwapDecomposeOk =
-  let decompose :: ((Int, Int), Int) -> ((Int, Int), Int)
-      decompose = assoc .> middle .> assoc'
-      middle :: (Int, (Int, Int)) -> (Int, (Int, Int))
-      middle = strength braid
-      inputs = [((1, 2), 3), ((0, 5), 7)]
-   in all (\x -> decompose x == innerSwap x) inputs
+-- * hexagons:
 
--- | 'innerSwap' decomposition at 'Either' — the three injections, same
--- falsifier as the pair case.
-eitherInnerSwapDecomposeOk :: Bool
-eitherInnerSwapDecomposeOk =
-  let decompose :: Either (Either Int Bool) Char -> Either (Either Int Char) Bool
-      decompose = assoc .> middle .> assoc'
-      middle :: Either Int (Either Bool Char) -> Either Int (Either Char Bool)
-      middle = strength braid
-      inputs = [Left (Left 1), Left (Right True), Right 'c']
-   in all (\x -> decompose x == innerSwap x) inputs
+--   @assoc .> braid .> assoc = tensor braid id .> assoc .> tensor id braid@;
+--   @assoc' .> braid .> assoc' = tensor id braid .> assoc' .> tensor braid id@.
+--
+-- The derived These reference pins braid's routing independently of these
+-- round-trip witnesses.
 
--- | 'innerSwap' decomposition at 'These' — all seven shapes.
-theseInnerSwapDecomposeOk :: Bool
-theseInnerSwapDecomposeOk =
-  let decompose :: These (These Char Bool) Int -> These (These Char Int) Bool
-      decompose = assoc .> middle .> assoc'
-      middle :: These Char (These Bool Int) -> These Char (These Int Bool)
-      middle = strength braid
-      inputs =
-        [ This (This 'a'),
-          This (That True),
-          This (These 'a' True),
-          That 1,
-          These (This 'a') 1,
-          These (That True) 1,
-          These (These 'a' True) 1
-        ] ::
-          [These (These Char Bool) Int]
-   in all (\x -> decompose x == innerSwap x) inputs
+pairBraidInvolution :: (Eq a, Eq b) => (a, b) -> Bool
+pairBraidInvolution a = (braid . braid) a == a
 
--- | Associator round trip at 'Either' in both directions.  A swapped
--- assoc/assoc' body pair is self-consistent — the one-direction doctests
--- keep passing — and only a round trip catches it.  Named nested values
--- per direction so a single-shape mutation of either body is observed.
-eitherAssocRoundTripOk :: Bool
-eitherAssocRoundTripOk =
-  let xs = [Left (Left 1), Left (Right True), Right 'c'] :: [Either (Either Int Bool) Char]
-      ys = [Left 1, Right (Left True), Right (Right 'c')] :: [Either Int (Either Bool Char)]
-   in all (\x -> (assoc' . assoc) x == x) xs
-        && all (\y -> (assoc . assoc') y == y) ys
+eitherBraidInvolution :: (Eq a, Eq b) => Either a b -> Bool
+eitherBraidInvolution a = (braid . braid) a == a
 
--- | Associator round trip at 'These' in both directions.  No doctest
--- exists at all for the These associator; this is the only witness of
--- cancellation in either direction.
-theseAssocRoundTripOk :: Bool
-theseAssocRoundTripOk =
-  let xs = [This (This 'a'), This (That True), That 1, These (This 'a') 1] :: [These (These Char Bool) Int]
-      ys = [This 'a', That (This True), That (That 1), These 'a' (That 1)] :: [These Char (These Bool Int)]
-   in all (\x -> (assoc' . assoc) x == x) xs
-        && all (\y -> (assoc . assoc') y == y) ys
+theseBraidInvolution :: (Eq a, Eq b) => These a b -> Bool
+theseBraidInvolution a = (braid . braid) a == a
 
--- | The @assoc . assoc'@ cancellation half at @(,)@, the residual of the
--- wave-4a drop not already doctested at "Circuit.Traced" (the
--- @assoc' . assoc@ half lives there).
-pairAssocCancelOk :: Bool
-pairAssocCancelOk =
-  let y = (1, (2, 3)) :: (Int, (Int, Int))
-   in (assoc . assoc') y == y
+kIdentityBraidInvolution :: (Eq a, Eq b) => (a, b) -> Bool
+kIdentityBraidInvolution a = runIdentity (runK (braid . braid) a) == a
+
+braidAxioms :: [Axiom]
+braidAxioms =
+  [ Axiom "involution" "braid . braid == id at (,)" pairBraidInvolution [(1, 2) :: (Int, Int), (3, 5)],
+    Axiom "involution" "braid . braid == id at Either" eitherBraidInvolution [Left (1 :: Int), Right 'c'],
+    Axiom "involution" "braid . braid == id at These" theseBraidInvolution [This 1, That 'a', These (1 :: Int) 'a'],
+    Axiom "involution" "braid . braid == id at K Identity" kIdentityBraidInvolution [(1, 2) :: (Int, Int)]
+  ]
+
+-- * Derived innerSwap
+
+--
+-- innerSwap is derived API, not a class method. Its involution is a theorem of
+-- the structural equations rather than another instance obligation. The
+-- alternate decomposition has no K witness.
+
+pairInnerSwapInvolution :: (Eq a, Eq b, Eq c) => ((a, b), c) -> Bool
+pairInnerSwapInvolution a = (innerSwap . innerSwap) a == a
+
+eitherInnerSwapInvolution :: (Eq a, Eq b, Eq c) => Either (Either a b) c -> Bool
+eitherInnerSwapInvolution a = (innerSwap . innerSwap) a == a
+
+theseInnerSwapInvolution :: (Eq a, Eq b, Eq c) => These (These a b) c -> Bool
+theseInnerSwapInvolution a = (innerSwap . innerSwap) a == a
+
+pairInnerSwapDecomposition :: (Eq a, Eq b, Eq c) => ((a, b), c) -> Bool
+pairInnerSwapDecomposition a = (assoc .> strength braid .> assoc') a == innerSwap a
+
+eitherInnerSwapDecomposition :: (Eq a, Eq b, Eq c) => Either (Either a b) c -> Bool
+eitherInnerSwapDecomposition a = (assoc .> strength braid .> assoc') a == innerSwap a
+
+theseInnerSwapDecomposition :: (Eq a, Eq b, Eq c) => These (These a b) c -> Bool
+theseInnerSwapDecomposition a = (assoc .> strength braid .> assoc') a == innerSwap a
+
+innerSwapAxioms :: [Axiom]
+innerSwapAxioms =
+  [ Axiom "involution" "innerSwap . innerSwap == id at (,)" pairInnerSwapInvolution [((1, 2), 3) :: ((Int, Int), Int)],
+    Axiom
+      "involution"
+      "innerSwap . innerSwap == id at Either"
+      eitherInnerSwapInvolution
+      [Left (Left (1 :: Int)), Left (Right True), Right 'c'],
+    Axiom
+      "involution"
+      "innerSwap . innerSwap == id at These on all seven shapes"
+      theseInnerSwapInvolution
+      [ This (This 'a'),
+        This (That True),
+        This (These 'a' True),
+        That (1 :: Int),
+        These (This 'a') 1,
+        These (That True) 1,
+        These (These 'a' True) 1
+      ],
+    Axiom
+      "decomposition"
+      "innerSwap = assoc . strength braid . assoc' at (,)"
+      pairInnerSwapDecomposition
+      [((1, 2), 3) :: ((Int, Int), Int), ((0, 5), 7)],
+    Axiom
+      "decomposition"
+      "innerSwap = assoc . strength braid . assoc' at Either"
+      eitherInnerSwapDecomposition
+      [Left (Left (1 :: Int)), Left (Right True), Right 'c'],
+    Axiom
+      "decomposition"
+      "innerSwap = assoc . strength braid . assoc' at These on all seven shapes"
+      theseInnerSwapDecomposition
+      [ This (This 'a'),
+        This (That True),
+        This (These 'a' True),
+        That (1 :: Int),
+        These (This 'a') 1,
+        These (That True) 1,
+        These (These 'a' True) 1
+      ]
+  ]
+
+-- * Associator
+
+--
+-- Unwitnessed equations:
+--
+
+-- * naturality:
+
+--   @tensor (tensor f g) h .> assoc = assoc .> tensor f (tensor g h)@.
+
+-- * pentagon:
+
+--   @assoc .> assoc = tensor assoc id .> assoc .> tensor id assoc@.
+--
+-- Pair and Either cover both inverse directions. These covers them at selected
+-- shapes, with full constructor-space routing pinned by its derived reference.
+-- K and Op have no direct associator round-trip witnesses.
+
+eitherAssocRoundTrip :: (Eq a, Eq b, Eq c) => Either (Either a b) c -> Bool
+eitherAssocRoundTrip a = (assoc' . assoc) a == a
+
+eitherAssocRoundTrip' :: (Eq a, Eq b, Eq c) => Either a (Either b c) -> Bool
+eitherAssocRoundTrip' a = (assoc . assoc') a == a
+
+theseAssocRoundTrip :: (Eq a, Eq b, Eq c) => These (These a b) c -> Bool
+theseAssocRoundTrip a = (assoc' . assoc) a == a
+
+theseAssocRoundTrip' :: (Eq a, Eq b, Eq c) => These a (These b c) -> Bool
+theseAssocRoundTrip' a = (assoc . assoc') a == a
+
+pairAssocRoundTrip :: (Eq a, Eq b, Eq c) => (a, (b, c)) -> Bool
+pairAssocRoundTrip a = (assoc . assoc') a == a
+
+assocAxioms :: [Axiom]
+assocAxioms =
+  [ Axiom
+      "inverses"
+      "assoc' . assoc == id at Either"
+      eitherAssocRoundTrip
+      [Left (Left (1 :: Int)), Left (Right True), Right 'c'],
+    Axiom
+      "inverses"
+      "assoc . assoc' == id at Either"
+      eitherAssocRoundTrip'
+      [Left (1 :: Int), Right (Left True), Right (Right 'c')],
+    Axiom
+      "inverses"
+      "assoc' . assoc == id at These"
+      theseAssocRoundTrip
+      [This (This 'a'), This (That True), That (1 :: Int), These (This 'a') 1],
+    Axiom
+      "inverses"
+      "assoc . assoc' == id at These"
+      theseAssocRoundTrip'
+      [This 'a', That (This True), That (That (1 :: Int)), These 'a' (That 1)],
+    Axiom "inverses" "assoc . assoc' == id at (,)" pairAssocRoundTrip [(1, (2, 3)) :: (Int, (Int, Int))]
+  ]
 
 -- * Composite spends of the base ladder
+
+--
+-- Equations observed at selected witnesses:
+--
+
+-- * free strength: @eval (strength t) = strength (eval t)@.
+
+-- * superposition: @eval (superpose x y) = eval (tensor x y)@.
+
+--
+-- These are coherence conditions on the free and tensor constructions, not
+-- additional base-instance laws.
 
 -- | Free-strength outerSwap placement at 'Either'
 -- ('Circuit.Trace' strength, @SigTrace@ clause).  The body is slid out,
@@ -336,43 +389,65 @@ superposeComposedOk =
       independent = eval (tensor composed other)
    in fused (3, 4) == independent (3, 4)
 
+compositeAxioms :: [Axiom]
+compositeAxioms =
+  [ assert "FreeTrace Either strength: eval-then-strengthen == strengthen-then-eval" traceEitherStrengthOk,
+    assert "superpose fusion agrees with the fallback on the Either tensor" superposeEitherFusionOk,
+    assert "superpose composed shape agrees with independent evaluation" superposeComposedOk
+  ]
+
 -- * Cross-class coherence
 
--- | (,) strength coherence: 'strength' must agree with @tensor id@.  A
--- strength with swapped fst/snd projections (or a tensor second-slot
--- mutation) passes involution and round-trip checks and fails here.
-pairStrengthCoherenceOk :: Bool
-pairStrengthCoherenceOk =
-  let f = (+ 1) :: Int -> Int
-      space = [(s, x) | s <- [-2 .. 2], x <- [-2 .. 2]] :: [(Int, Int)]
-   in all (\p -> strength f p == tensor id f p) space
+--
+-- This identifies the structural strength with the morphism-level tensor in
+-- each witnessed base category. It is separate from outerSwap decomposition
+-- and from the free-strength equation above.
 
--- | Either strength coherence: 'Strength Either' is the functorial
--- action, which must agree with 'Tensor Either' slot wiring.  The space
--- mixes 'Char' and 'Int', so a leg swap is observable.
-eitherStrengthCoherenceOk :: Bool
-eitherStrengthCoherenceOk =
-  let f = (+ 1) :: Int -> Int
-      space = [Left 'a', Right 0, Right 1, Left 'b']
-   in all (\x -> strength f x == tensor id f x) space
+pairStrengthCoherence :: (Eq a) => (a, Int) -> Bool
+pairStrengthCoherence a = strength ((+ 1) :: Int -> Int) a == tensor id ((+ 1) :: Int -> Int) a
 
--- | These strength coherence: 'Strength These' touches only the payload
--- and the 'These' second component, never the 'This' residual — the
--- space includes @This 'a'@ so a residual-touching mutation is caught.
-theseStrengthCoherenceOk :: Bool
-theseStrengthCoherenceOk =
-  let f = (+ 1) :: Int -> Int
-      space =
-        [ This 'a',
-          That 0,
-          That 1,
-          These 'b' 2,
-          These 'c' (-1)
-        ]
-   in all (\x -> strength f x == tensor id f x) space
+eitherStrengthCoherence :: (Eq a) => Either a Int -> Bool
+eitherStrengthCoherence a = strength ((+ 1) :: Int -> Int) a == tensor id ((+ 1) :: Int -> Int) a
+
+theseStrengthCoherence :: (Eq a) => These a Int -> Bool
+theseStrengthCoherence a = strength ((+ 1) :: Int -> Int) a == tensor id ((+ 1) :: Int -> Int) a
+
+strengthAxioms :: [Axiom]
+strengthAxioms =
+  [ Axiom
+      "coherence"
+      "strength f = tensor id f at (,)"
+      pairStrengthCoherence
+      ([(s, x) | s <- [-2 .. 2], x <- [-2 .. 2]] :: [(Int, Int)]),
+    Axiom
+      "coherence"
+      "strength f = tensor id f at Either"
+      eitherStrengthCoherence
+      [Left 'a', Right 0, Right 1, Left 'b'],
+    Axiom
+      "coherence"
+      "strength f = tensor id f at These"
+      theseStrengthCoherence
+      [This 'a', That 0, That (1 :: Int), These 'b' 2, These 'c' (-1)]
+  ]
 
 -- * Uniformity / sliding oracles for Either feedback
 
+--
+-- Equations observed at the supplied open and closed bodies:
+--
+
+-- * uniformity hypothesis:
+
+--   @uniformitySrcOpen .> fmap h = fmap h .> uniformityTgtOpen@.
+
+-- * uniformity conclusion: @trace uniformitySrcClosed = trace uniformityTgtClosed@.
+
+-- * sliding: @trace slidingLhsClosed = trace slidingRhsClosed@.
+
+--
+-- The hypothesis is checked separately so a failed precondition cannot be
+-- mistaken for a failed uniformity conclusion.
 --
 -- Re-derived over living 'Trace Either': the old scaffolding (Body,
 -- feedbackBody, runFlowchart) was deleted in the wave-4a sweep, so the
@@ -470,6 +545,29 @@ slidingOk :: Bool
 slidingOk =
   all (\n -> trace slidingLhsClosed n == trace slidingRhsClosed n) [0 .. 3]
 
+uniformityAxioms :: [Axiom]
+uniformityAxioms =
+  [assert "Either uniformity: feedback respects non-injective two-cell" uniformityOk]
+
+slidingAxioms :: [Axiom]
+slidingAxioms =
+  [assert "Either sliding (dinaturality) for isomorphism" slidingOk]
+
+-- * Runner agreement
+
+--
+-- Equations observed at the supplied machines and inputs:
+--
+
+-- * tail loop: @trace (either down down) = run knot = eval netLoop@ pointwise.
+
+-- * scans: @scanM seed machine inputs = direct seed machine inputs@.
+
+-- * finite folds: @foldM seed machine inputs = last (scanM seed machine inputs)@.
+
+--
+-- These are execution agreements, not traced-category class laws.
+
 -- | One terminating tail loop through 'Trace', 'Knot', and Net's traced
 -- codiagonal. Zero covers immediate exit; five requires feedback. An early
 -- exit or an under-iterating step in any one spelling breaks agreement with
@@ -526,39 +624,22 @@ tapeLoopAgreementOk =
             [[], [7], [1, 2, 3, 4]]
    in emptyAndFinite && initialAndPostCommit && demand && finiteFolds
 
+runnerAxioms :: [Axiom]
+runnerAxioms =
+  [ assert "Trace, Knot, and Net traced codiagonal agree on one tail loop" tailLoopAgreementOk,
+    assert "Tape scans and finite folds agree on initial and post-commit output" tapeLoopAgreementOk
+  ]
+
 tracedTopic :: Verbosity -> IO [Bool]
 tracedTopic verbosity = do
   when (verbosity == Axioms) $ putStrLn "Traced oracles: base structural laws and their composite spends"
-  sequence
-    [ checkV verbosity "Channel These outerSwap preserves presence on all 7 cases" theseOuterSwapPresenceOk,
-      checkV verbosity "Channel (,) outerSwap . outerSwap == id" pairOuterSwapInvolutionOk,
-      checkV verbosity "Channel Either outerSwap . outerSwap == id on all three injections" eitherOuterSwapInvolutionOk,
-      checkV verbosity "Channel K Identity outerSwap . outerSwap == id" kIdentityOuterSwapInvolutionOk,
-      checkV verbosity "Channel Op outerSwap . outerSwap == id pointwise (the Op instance spends involution)" opOuterSwapInvolutionOk,
-      checkV verbosity "Channel These outerSwap . outerSwap == id where types permit" theseOuterSwapInvolutionOk,
-      checkV verbosity "outerSwap decomposes as assoc' . tensor braid id . assoc at (,)" pairOuterSwapDecomposeOk,
-      checkV verbosity "outerSwap decomposes as assoc' . tensor braid id . assoc at Either" eitherOuterSwapDecomposeOk,
-      checkV verbosity "braid . braid == id at (,)" pairBraidInvolutionOk,
-      checkV verbosity "braid . braid == id at Either" eitherBraidInvolutionOk,
-      checkV verbosity "braid . braid == id at These" theseBraidInvolutionOk,
-      checkV verbosity "braid . braid == id at K Identity" kIdentityBraidInvolutionOk,
-      checkV verbosity "innerSwap . innerSwap == id at (,) with distinct values in all three positions" pairInnerSwapInvolutionOk,
-      checkV verbosity "innerSwap . innerSwap == id at Either on all three injections" eitherInnerSwapInvolutionOk,
-      checkV verbosity "innerSwap . innerSwap == id at These on all seven shapes" theseInnerSwapInvolutionOk,
-      checkV verbosity "innerSwap decomposes as assoc . strength braid . assoc' at (,)" pairInnerSwapDecomposeOk,
-      checkV verbosity "innerSwap decomposes as assoc . strength braid . assoc' at Either" eitherInnerSwapDecomposeOk,
-      checkV verbosity "innerSwap decomposes as assoc . strength braid . assoc' at These" theseInnerSwapDecomposeOk,
-      checkV verbosity "associator round trip at Either in both directions" eitherAssocRoundTripOk,
-      checkV verbosity "associator round trip at These in both directions" theseAssocRoundTripOk,
-      checkV verbosity "Channel (,) assoc . assoc' == id (the half not doctested)" pairAssocCancelOk,
-      checkV verbosity "FreeTrace Either strength: eval-then-strengthen == strengthen-then-eval" traceEitherStrengthOk,
-      checkV verbosity "superpose fusion agrees with the fallback on the Either tensor" superposeEitherFusionOk,
-      checkV verbosity "superpose composed shape agrees with independent evaluation" superposeComposedOk,
-      checkV verbosity "strength coherence (strength f == tensor id f)" pairStrengthCoherenceOk,
-      checkV verbosity "Either strength coherence (strength f == tensor id f)" eitherStrengthCoherenceOk,
-      checkV verbosity "These strength coherence (strength f == tensor id f)" theseStrengthCoherenceOk,
-      checkV verbosity "Either uniformity: feedback respects non-injective two-cell" uniformityOk,
-      checkV verbosity "Either sliding (dinaturality) for isomorphism" slidingOk,
-      checkV verbosity "Trace, Knot, and Net traced codiagonal agree on one tail loop" tailLoopAgreementOk,
-      checkV verbosity "Tape scans and finite folds agree on initial and post-commit output" tapeLoopAgreementOk
-    ]
+  mapM (checkAxiom verbosity) $
+    outerSwapAxioms
+      <> braidAxioms
+      <> innerSwapAxioms
+      <> assocAxioms
+      <> compositeAxioms
+      <> strengthAxioms
+      <> uniformityAxioms
+      <> slidingAxioms
+      <> runnerAxioms

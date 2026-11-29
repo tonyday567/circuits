@@ -2,82 +2,55 @@ module Main (main) where
 
 import Axioma.BiK (biKTopic)
 import Axioma.BimonoidNet (bimonoidNetTopic)
+import Axioma.Category (categoryTopic)
 import Axioma.Common (Verbosity (..))
 import Axioma.Effect (effectTopic)
+import Axioma.Hyper (hyperTopic)
+import Axioma.Linear (linearTopic)
 import Axioma.Machine (machineTopic)
 import Axioma.Poles (polesTopic)
+import Axioma.Poly (polyTopic)
 import Axioma.Post (postTopic)
 import Axioma.Pullback (pullbackTopic)
 import Axioma.SemiTensor (semiTensorTopic)
 import Axioma.Shared (sharedTopic)
 import Axioma.Span (spanTopic)
+import Axioma.Syntax (syntaxTopic)
 import Axioma.These (theseTopic)
 import Axioma.Traced (tracedTopic)
-import Control.Category ((.))
+import Circuit.Axioma.Test (runGroup, summary)
 import Options.Applicative
 import Prelude hiding (id, (.))
 
-data Topic
-  = All
-  | BiK
-  | BimonoidNet
-  | Machine
-  | Effect
-  | Poles
-  | Post
-  | Pullback
-  | Shared
-  | SemiTensor
-  | Span
-  | These
-  | Traced
-  deriving (Show, Eq, Bounded, Enum)
+topics :: [(String, String, Verbosity -> IO [Bool])]
+topics =
+  [ ("bik", "BiK oracles: biaction category laws, the strength spend, and the Either bridge", biKTopic),
+    ("bimonoidnet", "Bimonoid net oracles: fan-in shape cannot change a bimonoid net's result", bimonoidNetTopic),
+    ("category", "Category, comonad, and FunctionLike oracles", categoryTopic),
+    ("effect", "Effectful K IO and FreeTrace (,) (K IO) oracles", effectTopic),
+    ("hyper", "Hyper oracles: initial-syntax to final-encoding triangles", hyperTopic),
+    ("linear", "Linear oracles: Par, distributors, internal hom, and exponentials", linearTopic),
+    ("machine", "Machine oracles", machineTopic),
+    ("poles", "Poles oracles: memoryless channels and bodyAsStep", polesTopic),
+    ("poly", "Poly oracles: Morphism category, composition product, cells, and prisms", polyTopic),
+    ("post", "Postal oracles: ancestry, delivery, logs, inboxes, and receipts", postTopic),
+    ("pullback", "Pullback oracles: chain rule under feedback for cotangent nets", pullbackTopic),
+    ("shared", "Shared-medium scheduling, centrality, and Channel These oracles", sharedTopic),
+    ("semitensor", "SemiTensor oracles: Const, the forgetful semigroupoidal tensor", semiTensorTopic),
+    ("span", "Finite-span equipment oracles", spanTopic),
+    ("syntax", "Syntax oracles: free-layer beta, eta, and run/bind coherence", syntaxTopic),
+    ("these", "These oracles: hand-written instances vs the derived (,) + Either reference", theseTopic),
+    ("traced", "Traced oracles: base structural laws and their composite spends", tracedTopic)
+  ]
 
-topicName :: Topic -> String
-topicName All = "all"
-topicName BiK = "bik"
-topicName BimonoidNet = "bimonoidnet"
-topicName Machine = "machine"
-topicName Effect = "effect"
-topicName Poles = "poles"
-topicName Post = "post"
-topicName Pullback = "pullback"
-topicName Shared = "shared"
-topicName SemiTensor = "semitensor"
-topicName Span = "span"
-topicName These = "these"
-topicName Traced = "traced"
-
-topicDesc :: Topic -> String
-topicDesc All = "run all topics"
-topicDesc BiK = "BiK oracles: biaction category laws, the strength spend, and the Either bridge"
-topicDesc BimonoidNet = "Bimonoid net oracles: fan-in shape cannot change a bimonoid net's result"
-topicDesc Machine = "Machine oracles"
-topicDesc Effect = "Effectful K IO and FreeTrace (,) (K IO) oracles"
-topicDesc Poles = "Poles oracles: memoryless channels and bodyAsStep"
-topicDesc Post = "Postal oracles: ancestry, delivery, logs, inboxes, and receipts"
-topicDesc Pullback = "Pullback oracles: chain rule under feedback for cotangent nets"
-topicDesc Shared = "Shared-medium scheduling, centrality, and Channel These oracles"
-topicDesc SemiTensor = "SemiTensor oracles: Const, the forgetful semigroupoidal tensor"
-topicDesc Span = "Finite-span equipment oracles"
-topicDesc These = "These oracles: hand-written instances vs the derived (,) + Either reference"
-topicDesc Traced = "Traced oracles: base structural laws and their composite spends"
-
-topicParser :: Parser Topic
+topicParser :: Parser String
 topicParser =
   subparser $
-    foldr
-      (<>)
-      (commandGroup "Topics:")
-      [ command
-          (topicName t)
-          (info (pure t <**> helper) (progDesc (topicDesc t)))
-      | t <- [minBound .. maxBound],
-        t /= All
-      ]
-      <> command
-        "all"
-        (info (pure All <**> helper) (progDesc (topicDesc All)))
+    commandGroup "Topics:"
+      <> foldMap
+        (\(name, description, _) -> command name (info (pure name <**> helper) (progDesc description)))
+        topics
+      <> command "all" (info (pure "all" <**> helper) (progDesc "run all topics"))
 
 verbosityParser :: Parser Verbosity
 verbosityParser =
@@ -96,7 +69,7 @@ verbosityParser =
     readVerbosity "axioms" = Right Axioms
     readVerbosity other = Left ("unknown verbosity: " ++ other)
 
-data Options = Options Topic Verbosity
+data Options = Options String Verbosity
 
 optionsParser :: Parser Options
 optionsParser = Options <$> topicParser <*> verbosityParser
@@ -110,23 +83,11 @@ opts =
         <> header "circuits-axioma — topic-selectable axiom oracles"
     )
 
-runTopic :: Topic -> Verbosity -> IO [Bool]
-runTopic BiK = biKTopic
-runTopic BimonoidNet = bimonoidNetTopic
-runTopic Machine = machineTopic
-runTopic Effect = effectTopic
-runTopic Poles = polesTopic
-runTopic Post = postTopic
-runTopic Pullback = pullbackTopic
-runTopic Shared = sharedTopic
-runTopic SemiTensor = semiTensorTopic
-runTopic Span = spanTopic
-runTopic These = theseTopic
-runTopic Traced = tracedTopic
-runTopic All = error "runTopic All is handled by the dispatcher"
-
-allTopics :: [Topic]
-allTopics = [BiK, BimonoidNet, Effect, Machine, Poles, Post, Pullback, Shared, SemiTensor, Span, These, Traced]
+runTopic :: String -> Verbosity -> IO [Bool]
+runTopic name =
+  case [run | (name', _, run) <- topics, name == name'] of
+    run : _ -> run
+    [] -> error ("unknown topic: " <> name)
 
 greenCircle :: String
 greenCircle = "🟢"
@@ -137,35 +98,27 @@ redCircle = "🔴"
 printCircle :: Bool -> IO ()
 printCircle ok = putStr (if ok then greenCircle else redCircle)
 
-runAxioms :: Topic -> IO ()
+runAxioms :: String -> IO ()
 runAxioms topic = do
   results <- case topic of
-    All -> concat <$> mapM (\t -> putStrLn ("=== " ++ topicName t ++ " ===") *> runTopic t Axioms) allTopics
-    t -> runTopic t Axioms
+    "all" -> concat <$> mapM (\(name, _, run) -> putStrLn ("=== " <> name <> " ===") *> run Axioms) topics
+    name -> runTopic name Axioms
   if and results
     then putStrLn "\nAll tests passed."
     else error "Some tests failed."
 
-runTopicLevel :: Topic -> IO ()
+runTopicLevel :: String -> IO ()
 runTopicLevel topic = do
   ok <- case topic of
-    All -> do
-      results <- mapM (\t -> (t,) <$> runTopic t Topic) allTopics
-      mapM_ (\(t, rs) -> putStr (topicName t ++ " ") *> printCircle (and rs) *> putStrLn "") results
-      pure (all (and . snd) results)
-    t -> do
-      results <- runTopic t Topic
-      putStr (topicName t ++ " ")
-      printCircle (and results)
-      putStrLn ""
-      pure (and results)
+    "all" -> all summary <$> mapM (\(name, _, run) -> runGroup name (run Topic)) topics
+    name -> summary <$> runGroup name (runTopic name Topic)
   putStrLn (if ok then "All tests passed." else "Some tests failed.")
 
-runPackage :: Topic -> IO ()
+runPackage :: String -> IO ()
 runPackage topic = do
   results <- case topic of
-    All -> concat <$> mapM (\t -> runTopic t Package) allTopics
-    t -> runTopic t Package
+    "all" -> concat <$> mapM (\(_, _, run) -> run Package) topics
+    name -> runTopic name Package
   printCircle (and results)
   putStrLn ""
 

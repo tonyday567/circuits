@@ -4,7 +4,8 @@ module Axioma.Span
   )
 where
 
-import Axioma.Common (Verbosity (..), checkV)
+import Axioma.Common (Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Channel (Channel (..), Moore, Step (..), scanM)
 import Circuit.Span
   ( Span (..),
@@ -53,77 +54,80 @@ isOptic ::
   Bool
 isOptic xs h a s b t = all (\x -> a (h x) == s x && b (h x) == t x) xs
 
+spanAxioms :: [Axiom]
+spanAxioms =
+  [ assert "identity left preserves pairs" $
+      pairs (identityS [Hi, Lo] `composeS` sp) == pairs sp,
+    assert "identity right preserves pairs" $
+      pairs (sp `composeS` identityS [P1, P2]) == pairs sp,
+    assert "presentS round-trips at the pairs view" $
+      pairs (presentS sp) == pairs sp,
+    assert "isOptic rejects an apex map that fails the right triangle" $
+      let h0 P1 = W1; h0 P2 = W3
+       in not (isOptic [P1, P2] h0 spL sqL spR sqR),
+    assert "isOptic accepts an apex map that makes both triangles commute" $
+      let h1 P1 = W1; h1 P2 = W2
+       in isOptic [P1, P2] h1 spL sqL spR sqR,
+    assert "associativity of span composition" $
+      let p :: Span Pin Bit
+          p = Span [W1, W2, W3] spL (\case W1 -> O; W2 -> O; W3 -> I)
+          q :: Span Bit Sig
+          q =
+            Span
+              [P1, P2]
+              (\case P1 -> O; P2 -> I)
+              (\case P1 -> Lo; P2 -> Hi)
+          r :: Span Sig ()
+          r = Span [Hi, Lo] id (\_ -> ())
+       in pairs ((r `composeS` q) `composeS` p)
+            == pairs (r `composeS` (q `composeS` p)),
+    -- Step-bridge oracles (use an injective left leg so the lookup is faithful)
+    assert "bodyFromSpan runs the span as a lookup body" $
+      let sp0 = Span [W1, W2, W3] id spR
+          Step f = bodyFromSpan sp0
+          inputs = [W1, W2, W3]
+       in snd (f (inputs, W1)) == spR W1
+            && snd (f (inputs, W3)) == spR W3,
+    assert "spanFromBody recovers the pairs view" $
+      let sp0 = Span [W1, W2, W3] id spR
+          inputs = [W1, W2, W3]
+          sp' = spanFromBody inputs (bodyFromSpan sp0)
+       in pairs sp' == pairs sp0,
+    assert "bodyFromSpan runs the apex-list channel" $
+      let sp0 = Span [W1, W2, W3] id spR
+          inputs = [W1, W2, W3]
+          Step f = bodyFromSpan sp0
+          mac :: Moore (,) ([Wire], Sig) (->) Wire Sig
+          mac = Channel (\((s, _), a') -> f (s, a')) (\channel -> ((), snd channel))
+       in scanM (inputs, Lo) mac inputs == Lo : map spR [W1, W2, W3],
+    assert "span composition agrees with the step cascade on pairs" $
+      let p :: Span Pin Bit
+          p = Span [W1, W2, W3] spL (\case W1 -> O; W2 -> O; W3 -> I)
+          q :: Span Bit Sig
+          q =
+            Span
+              [P1, P2]
+              (\case P1 -> O; P2 -> I)
+              (\case P1 -> Lo; P2 -> Hi)
+          inputs = map spL [W1, W2, W3]
+          qInputs = [O, I]
+          Step direct = bodyFromSpan (q `composeS` p)
+          Step runQ = bodyFromSpan q
+          Step runP = bodyFromSpan p
+          cascaded :: Step (,) (,) ([Pin], [Bit]) ([Pin], [Bit]) (->) Pin Sig
+          cascaded =
+            Step $ \((chP, chQ), a) ->
+              let (chP', b) = runP (chP, a)
+                  (chQ', c) = runQ (chQ, b)
+               in ((chP', chQ'), c)
+          Step cascadedFn =
+            cascaded
+       in all
+            (\a -> snd (direct (inputs, a)) == snd (cascadedFn ((inputs, qInputs), a)))
+            inputs
+  ]
+
 spanTopic :: Verbosity -> IO [Bool]
 spanTopic verbosity = do
   when (verbosity == Axioms) $ putStrLn "Span oracles"
-  sequence
-    [ checkV verbosity "identity left preserves pairs" $
-        pairs (identityS [Hi, Lo] `composeS` sp) == pairs sp,
-      checkV verbosity "identity right preserves pairs" $
-        pairs (sp `composeS` identityS [P1, P2]) == pairs sp,
-      checkV verbosity "presentS round-trips at the pairs view" $
-        pairs (presentS sp) == pairs sp,
-      checkV verbosity "isOptic rejects an apex map that fails the right triangle" $
-        let h0 P1 = W1; h0 P2 = W3
-         in not (isOptic [P1, P2] h0 spL sqL spR sqR),
-      checkV verbosity "isOptic accepts an apex map that makes both triangles commute" $
-        let h1 P1 = W1; h1 P2 = W2
-         in isOptic [P1, P2] h1 spL sqL spR sqR,
-      checkV verbosity "associativity of span composition" $
-        let p :: Span Pin Bit
-            p = Span [W1, W2, W3] spL (\case W1 -> O; W2 -> O; W3 -> I)
-            q :: Span Bit Sig
-            q =
-              Span
-                [P1, P2]
-                (\case P1 -> O; P2 -> I)
-                (\case P1 -> Lo; P2 -> Hi)
-            r :: Span Sig ()
-            r = Span [Hi, Lo] id (\_ -> ())
-         in pairs ((r `composeS` q) `composeS` p)
-              == pairs (r `composeS` (q `composeS` p)),
-      -- Step-bridge oracles (use an injective left leg so the lookup is faithful)
-      checkV verbosity "bodyFromSpan runs the span as a lookup body" $
-        let sp0 = Span [W1, W2, W3] id spR
-            Step f = bodyFromSpan sp0
-            inputs = [W1, W2, W3]
-         in snd (f (inputs, W1)) == spR W1
-              && snd (f (inputs, W3)) == spR W3,
-      checkV verbosity "spanFromBody recovers the pairs view" $
-        let sp0 = Span [W1, W2, W3] id spR
-            inputs = [W1, W2, W3]
-            sp' = spanFromBody inputs (bodyFromSpan sp0)
-         in pairs sp' == pairs sp0,
-      checkV verbosity "bodyFromSpan runs the apex-list channel" $
-        let sp0 = Span [W1, W2, W3] id spR
-            inputs = [W1, W2, W3]
-            Step f = bodyFromSpan sp0
-            mac :: Moore (,) ([Wire], Sig) (->) Wire Sig
-            mac = Channel (\((s, _), a') -> f (s, a')) (\channel -> ((), snd channel))
-         in scanM (inputs, Lo) mac inputs == Lo : map spR [W1, W2, W3],
-      checkV verbosity "span composition agrees with the step cascade on pairs" $
-        let p :: Span Pin Bit
-            p = Span [W1, W2, W3] spL (\case W1 -> O; W2 -> O; W3 -> I)
-            q :: Span Bit Sig
-            q =
-              Span
-                [P1, P2]
-                (\case P1 -> O; P2 -> I)
-                (\case P1 -> Lo; P2 -> Hi)
-            inputs = map spL [W1, W2, W3]
-            qInputs = [O, I]
-            Step direct = bodyFromSpan (q `composeS` p)
-            Step runQ = bodyFromSpan q
-            Step runP = bodyFromSpan p
-            cascaded :: Step (,) (,) ([Pin], [Bit]) ([Pin], [Bit]) (->) Pin Sig
-            cascaded =
-              Step $ \((chP, chQ), a) ->
-                let (chP', b) = runP (chP, a)
-                    (chQ', c) = runQ (chQ, b)
-                 in ((chP', chQ'), c)
-            Step cascadedFn =
-              cascaded
-         in all
-              (\a -> snd (direct (inputs, a)) == snd (cascadedFn ((inputs, qInputs), a)))
-              inputs
-    ]
+  mapM (checkAxiom verbosity) spanAxioms

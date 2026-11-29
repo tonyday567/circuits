@@ -22,7 +22,8 @@ module Axioma.SemiTensor
   )
 where
 
-import Axioma.Common (Verbosity (..), checkV)
+import Axioma.Common (Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (id, (.))
 import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
 import Circuit.Tensor (Const (..), Distributive (..), SemiTensor (..))
@@ -112,14 +113,17 @@ distrRoundTripOk =
    in all (\x -> bwd (fwd x) == x) space
         && all ((\y -> fwd (bwd y) == y) . fwd) space
 
+semiTensorAxioms :: [Axiom]
+semiTensorAxioms =
+  [ assert "semitensor Const: tensor id id is the identity on a named value" tryTensorIdConst,
+    assert "semitensor Const: tensor (f . g) (h . k) is composition; a leg swap is ill-typed here" tryTensorComposeConst,
+    assert "assoc Const: round trip pins the heterogeneous payload" tryAssocRoundTripConst,
+    assert "poles at Const: the write leg is the absorb, commit from the input alone" tryPolesAbsorbConst,
+    assert "Distributive distl round-trip" distlRoundTripOk,
+    assert "Distributive distr round-trip" distrRoundTripOk
+  ]
+
 semiTensorTopic :: Verbosity -> IO [Bool]
 semiTensorTopic verbosity = do
   when (verbosity == Axioms) $ putStrLn "SemiTensor oracles"
-  sequence
-    [ checkV verbosity "semitensor Const: tensor id id is the identity on a named value" tryTensorIdConst,
-      checkV verbosity "semitensor Const: tensor (f . g) (h . k) is composition; a leg swap is ill-typed here" tryTensorComposeConst,
-      checkV verbosity "assoc Const: round trip pins the heterogeneous payload" tryAssocRoundTripConst,
-      checkV verbosity "poles at Const: the write leg is the absorb, commit from the input alone" tryPolesAbsorbConst,
-      checkV verbosity "Distributive distl round-trip" distlRoundTripOk,
-      checkV verbosity "Distributive distr round-trip" distrRoundTripOk
-    ]
+  mapM (checkAxiom verbosity) semiTensorAxioms

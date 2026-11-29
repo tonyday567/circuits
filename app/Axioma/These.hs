@@ -19,7 +19,8 @@ module Axioma.These
   )
 where
 
-import Axioma.Common (Verbosity (..), checkV)
+import Axioma.Common (Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (id, (.))
 import Circuit.Tensor (SemiTensor (..), Symmetric (..), Unital (..))
 import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..))
@@ -258,16 +259,19 @@ derivedTheseOuterSwapOk =
       space = concat [shapes a b c | a <- [False, True], b <- [()], c <- ['x', 'y']]
    in all (\x -> refTheseOuterSwap x == outerSwap x) space
 
+theseAxioms :: [Axiom]
+theseAxioms =
+  [ assert "derived These tensor agrees with hand-written" derivedTheseTensorOk,
+    assert "derived These unitl agrees with hand-written" derivedTheseUnitlOk,
+    assert "derived These unitr agrees with hand-written" derivedTheseUnitrOk,
+    assert "derived These braid agrees with hand-written" derivedTheseBraidOk,
+    assert "derived These strength agrees with hand-written" derivedTheseStrengthOk,
+    assert "derived These assoc agrees with hand-written" derivedTheseAssocOk,
+    assert "derived These assoc' agrees with hand-written" derivedTheseAssocPrimeOk,
+    assert "derived These outerSwap agrees with hand-written" derivedTheseOuterSwapOk
+  ]
+
 theseTopic :: Verbosity -> IO [Bool]
 theseTopic verbosity = do
   when (verbosity == Axioms) $ putStrLn "These oracles: hand-written instances vs the derived (,) + Either reference"
-  sequence
-    [ checkV verbosity "derived These tensor agrees with hand-written" derivedTheseTensorOk,
-      checkV verbosity "derived These unitl agrees with hand-written" derivedTheseUnitlOk,
-      checkV verbosity "derived These unitr agrees with hand-written" derivedTheseUnitrOk,
-      checkV verbosity "derived These braid agrees with hand-written" derivedTheseBraidOk,
-      checkV verbosity "derived These strength agrees with hand-written" derivedTheseStrengthOk,
-      checkV verbosity "derived These assoc agrees with hand-written" derivedTheseAssocOk,
-      checkV verbosity "derived These assoc' agrees with hand-written" derivedTheseAssocPrimeOk,
-      checkV verbosity "derived These outerSwap agrees with hand-written" derivedTheseOuterSwapOk
-    ]
+  mapM (checkAxiom verbosity) theseAxioms

@@ -6,7 +6,8 @@ module Axioma.Machine
   )
 where
 
-import Axioma.Common (Verbosity (..), checkIOV, checkV)
+import Axioma.Common (Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom, assert, assertIO)
 import Circuit.Category (K (..), runK, (.>))
 import Circuit.Channel (Body, Channel (..), Moore, Step (..), bodyAsStep, foldM, scanM)
 import Circuit.Tensor (Const (..))
@@ -202,25 +203,28 @@ scanFoldAgreement =
     (\inputs -> foldM 0 sumMachine inputs == last (scanM 0 sumMachine inputs))
     [[], [7], [1, 2, 3, 4]]
 
+machineAxioms :: [Axiom]
+machineAxioms =
+  [ assert "body fusion composes commit then emit" fusion,
+    assert "scanM emits the initial zero and every subsequent sum" sumScanM,
+    assert "scanM observes the initial channel then performs one commit per input" seededCommitScan,
+    assert "scanM empty input emits the seed without commit" emptyScanM,
+    assertIO "scanM identity emits the seed and an infinite-input prefix" identityScanM,
+    assert "scanM carries commit-produced channels rather than observations" carryScanM,
+    assert "foldM observes the final commit-produced channel" carryFoldM,
+    assert "foldM empty input emits the seed without commit" emptyFoldM,
+    assert "foldM agrees with the final scanM observation" scanFoldAgreement,
+    assert "foldM does not force a seed its commits ignore" lazyFoldRun,
+    assert "scanM restores a direct delay channel" directDelayScan,
+    assert "scanM restores delay1 1 . delay1 2 as [1,1,2,0]" composedDelayScan,
+    assert "a link slides between commit and emit without changing fusion" linkSliding,
+    assertIO "emit repeats without running commit" repeatedEmission,
+    assert "a general channel permits emit before commit where its interfaces align" emitBeforeCommit,
+    assert "const-corner body at (,) is memoryless: step 2 is the fresh commit/emit; threading breaks the anchors" threading,
+    assert "const-corner body at Either: an emit returning Right terminates the run" completion
+  ]
+
 machineTopic :: Verbosity -> IO [Bool]
 machineTopic verbosity = do
   when (verbosity == Axioms) $ putStrLn "Machine oracles"
-  sequence
-    [ checkV verbosity "body fusion composes commit then emit" fusion,
-      checkV verbosity "scanM emits the initial zero and every subsequent sum" sumScanM,
-      checkV verbosity "scanM observes the initial channel then performs one commit per input" seededCommitScan,
-      checkV verbosity "scanM empty input emits the seed without commit" emptyScanM,
-      checkIOV verbosity "scanM identity emits the seed and an infinite-input prefix" identityScanM,
-      checkV verbosity "scanM carries commit-produced channels rather than observations" carryScanM,
-      checkV verbosity "foldM observes the final commit-produced channel" carryFoldM,
-      checkV verbosity "foldM empty input emits the seed without commit" emptyFoldM,
-      checkV verbosity "foldM agrees with the final scanM observation" scanFoldAgreement,
-      checkV verbosity "foldM does not force a seed its commits ignore" lazyFoldRun,
-      checkV verbosity "scanM restores a direct delay channel" directDelayScan,
-      checkV verbosity "scanM restores delay1 1 . delay1 2 as [1,1,2,0]" composedDelayScan,
-      checkV verbosity "a link slides between commit and emit without changing fusion" linkSliding,
-      checkIOV verbosity "emit repeats without running commit" repeatedEmission,
-      checkV verbosity "a general channel permits emit before commit where its interfaces align" emitBeforeCommit,
-      checkV verbosity "const-corner body at (,) is memoryless: step 2 is the fresh commit/emit; threading breaks the anchors" threading,
-      checkV verbosity "const-corner body at Either: an emit returning Right terminates the run" completion
-    ]
+  mapM (checkAxiom verbosity) machineAxioms

@@ -12,8 +12,8 @@ module Axioma.Pullback
   )
 where
 
-import Axioma.Common (Verbosity (..), checkIOV, checkV)
-import Circuit.Axioma.Test (approx)
+import Axioma.Common (Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom, approx, assert, assertIO)
 import Circuit.Bimonoid (Copy (..), Merge (..))
 import Circuit.Category ((.))
 import Circuit.Net (Net, widen)
@@ -76,17 +76,20 @@ divergentGradient = evalPullback net
     net :: Net (,) Pullback Double Double
     net = unit downstream . unit closedForm
 
+pullbackAxioms :: [Axiom]
+pullbackAxioms =
+  [ assert "evalPullback: cotangent of a composite is the composite of cotangents" $
+      approx (evalPullback chainNet 1.0) 5.0,
+    assert "trace (Pullback): zero channel self-coupling solves the affine cotangent equation" $
+      approx (runPullback (trace convergentBody) 1.0) 6.0,
+    assert "evalPullback: closed-form feedback gradient composes with downstream stages" $
+      approx (divergentGradient 1.0) 16.0,
+    assertIO "trace (Pullback): nonzero channel self-coupling diverges on strict Double" $ do
+      result <- timeout 1000000 (evaluate (runPullback (trace divergentBody) 1.0))
+      pure (isNothing result)
+  ]
+
 pullbackTopic :: Verbosity -> IO [Bool]
 pullbackTopic verbosity = do
   when (verbosity == Axioms) $ putStrLn "Pullback oracles"
-  sequence
-    [ checkV verbosity "evalPullback: cotangent of a composite is the composite of cotangents" $
-        approx (evalPullback chainNet 1.0) 5.0,
-      checkV verbosity "trace (Pullback): zero channel self-coupling solves the affine cotangent equation" $
-        approx (runPullback (trace convergentBody) 1.0) 6.0,
-      checkV verbosity "evalPullback: closed-form feedback gradient composes with downstream stages" $
-        approx (divergentGradient 1.0) 16.0,
-      checkIOV verbosity "trace (Pullback): nonzero channel self-coupling diverges on strict Double" $ do
-        result <- timeout 1000000 (evaluate (runPullback (trace divergentBody) 1.0))
-        pure (isNothing result)
-    ]
+  mapM (checkAxiom verbosity) pullbackAxioms
