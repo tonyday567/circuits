@@ -67,19 +67,9 @@ module Circuit.Poly
     tensorUnitorR,
     tensorUnitorR',
 
-    -- * Tensor functoriality
-    morphAt,
-    parT,
-
     -- * Composition product
     nestedToComp,
     compToNested,
-    compUnitorL,
-    compUnitorL',
-    compUnitorR,
-    compUnitorR',
-    compAssocL,
-    compAssocR,
 
     -- * Tensor wiring
     tensorEval,
@@ -88,15 +78,17 @@ module Circuit.Poly
     Morphism (..),
     runMorphism,
 
+    -- * Cell conversions
+    cellAsEval,
+    evalAsCell,
+
     -- * Lenses
     Mono,
     monoIn,
     monoDir,
-    cellAsEval,
-    evalAsCell,
     Lens,
     lens,
-    dagger,
+    uniformLens,
     applyLens,
 
     -- * Prisms
@@ -209,12 +201,14 @@ instance Functor (Eval p) where
 -- The view is defined structurally over the promoted grammar. It is the
 -- missing inverse that lets us build arbitrary 'Eval' values from netlist
 -- data — in particular it underlies the unitors for the Dirichlet tensor
--- and the functorial action @parT@ on tensor factors.
+-- and the functorial action 'ParT' on tensor factors.
 --
--- 'Sum' is deliberately /not/ an instance. A sum value stores its pin set
--- in the branch constructor ('ES'), so there is no single flat direction
--- set 'Dir' can assign to it. That is the honest boundary of the view;
--- handling sums position-dependently needs a position-indexed representation.
+-- 'Sum' is deliberately /not/ an instance. Its 'Dir' row is the flat
+-- @'Either' ('Dir' p) ('Dir' q)@, so either chosen branch still admits
+-- wrong-branch, off-fibre directions. A 'Netlist' pin assignment must be
+-- total on that whole flat type, but an 'ES' value supplies only its chosen
+-- branch. Handling sums position-dependently needs a position-indexed
+-- representation.
 
 class Netlist (p :: Poly) where
   -- | Extract the position and pin assignment from a polynomial value.
@@ -302,31 +296,6 @@ tensorUnitorR' v =
   let (i, k) = toNet v
    in ET (i, ()) (\(dp, ()) -> k dp)
 
--- | Read the bundle map off a 'Morphism' at a chosen position.
---
--- Instantiating the output as @'Dir' p@ turns an opaque morphism into a
--- forward position plus a backward direction map — the crux that makes
--- 'parT' a few lines.
-morphAt :: (Netlist p, Netlist p') => Morphism p p' -> Pos p -> (Pos p', Dir p' -> Dir p)
-morphAt m i =
-  let (i', k) = toNet (runMorphism m (fromNet i id))
-   in (i', k)
-
--- | Functorial action of the Dirichlet tensor on 'Netlist' factors.
---
--- Map each tensor factor through its morphism independently; backward
--- directions thread through both pullback maps.
-parT ::
-  (Netlist p, Netlist q, Netlist p', Netlist q') =>
-  Morphism p p' ->
-  Morphism q q' ->
-  Eval ('PTensor p q) x ->
-  Eval ('PTensor p' q') x
-parT m n (ET (i, j) f) =
-  let (i', pullM) = morphAt m i
-      (j', pullN) = morphAt n j
-   in ET (i', j') (f . bimap pullM pullN)
-
 -- | Composition-product view of a nested evaluation @'Eval' p ('Eval' q x)@.
 --
 -- Correctness iso (right): @'Eval' ('Comp' p q) x ≅ 'Eval' p ('Eval' q x)@.
@@ -342,48 +311,6 @@ compToNested :: (Netlist p, Netlist q) => Eval ('Comp p q) x -> Eval p (Eval q x
 compToNested (EC (i, hang) k) =
   fromNet i (\dp -> fromNet (hang dp) (\dq -> k (dp, dq)))
 
--- | Left unitor for the composition product: @Y ◁ p -> p@.
-compUnitorL :: (Netlist p) => Eval ('Comp 'Y p) x -> Eval p x
-compUnitorL (EC ((), hang) k) =
-  fromNet (hang ()) (\dp -> k ((), dp))
-
--- | Inverse left unitor for the composition product: @p -> Y ◁ p@.
-compUnitorL' :: (Netlist p) => Eval p x -> Eval ('Comp 'Y p) x
-compUnitorL' v =
-  let (i, k) = toNet v
-   in EC ((), const i) (\((), dp) -> k dp)
-
--- | Right unitor for the composition product: @p ◁ Y -> p@.
-compUnitorR :: (Netlist p) => Eval ('Comp p 'Y) x -> Eval p x
-compUnitorR (EC (i, _) k) =
-  fromNet i (\dp -> k (dp, ()))
-
--- | Inverse right unitor for the composition product: @p -> p ◁ Y@.
-compUnitorR' :: (Netlist p) => Eval p x -> Eval ('Comp p 'Y) x
-compUnitorR' v =
-  let (i, k) = toNet v
-   in EC (i, const ()) (\(dp, ()) -> k dp)
-
--- | Left associator for the composition product:
--- @((p ◁ q) ◁ r) -> (p ◁ (q ◁ r))@.
-compAssocL :: Eval ('Comp ('Comp p q) r) x -> Eval ('Comp p ('Comp q r)) x
-compAssocL (EC ((i, f), g) k) =
-  EC
-    ( i,
-      \dp ->
-        let j = f dp
-            h dq = g (dp, dq)
-         in (j, h)
-    )
-    (\(dp, (dq, dr)) -> k ((dp, dq), dr))
-
--- | Right associator for the composition product.
-compAssocR :: Eval ('Comp p ('Comp q r)) x -> Eval ('Comp ('Comp p q) r) x
-compAssocR (EC (i, h) k) =
-  let f = fst . h
-      g (dp, dq) = snd (h dp) dq
-   in EC ((i, f), g) (\((dp, dq), dr) -> k (dp, (dq, dr)))
-
 -- | Functorial action of the composition product on monomial morphisms.
 compT ::
   Morphism (Mono da a) (Mono db b) ->
@@ -391,16 +318,16 @@ compT ::
   Eval ('Comp (Mono da a) (Mono dc c)) x ->
   Eval ('Comp (Mono db b) (Mono dd d)) x
 compT f g (EC (aPos, hang) k) =
-  let ((bPos, ()), fBw) = morphAt f aPos
+  let ((bPos, ()), fBw) = toNet (runMorphism f (fromNet aPos id))
       newHang db =
         let da = fBw db
             cPos = hang da
-            (dPos, _) = morphAt g cPos
+            (dPos, _) = toNet (runMorphism g (fromNet cPos id))
          in dPos
       newK (db, dd) =
         let da = fBw db
             cPos = hang da
-            (_, gBw) = morphAt g cPos
+            (_, gBw) = toNet (runMorphism g (fromNet cPos id))
             dc = gBw dd
          in k (da, dc)
    in EC ((bPos, ()), newHang) newK
@@ -536,8 +463,10 @@ data Morphism (p :: Poly) (q :: Poly) where
   -- | Functorial action of the Dirichlet tensor on monomial morphisms:
   -- @f ⊗ g : (a·y^{da}) ⊗ (c·y^{dc}) -> (b·y^{db}) ⊗ (d·y^{dd})@.
   --
-  -- Restricted to monomials because the current 'Dir' family cannot express
-  -- position-dependent direction sets (in particular, 'Sum' has no 'Dir' row).
+  -- Restricted to monomials because their direction sets are uniform. More
+  -- generally, 'Dir' can be flat and partly off-fibre: in particular, 'Sum'
+  -- has a 'Dir' row, but a chosen branch does not supply maps for the other
+  -- branch's directions.
   ParT ::
     Morphism (Mono da a) (Mono db b) ->
     Morphism (Mono dc c) (Mono dd d) ->
@@ -603,13 +532,33 @@ runMorphism = \case
     ET ((pp, pq), pr) (f . (\((dp, dq), dr) -> (dp, (dq, dr))))
   TensorBraid -> \(ET (pp, pq) f) ->
     ET (pq, pp) (f . (\(dq, dp) -> (dp, dq)))
-  ParT m n -> parT m n
-  CompUnitL -> compUnitorL
-  CompUnitL' -> compUnitorL'
-  CompUnitR -> compUnitorR
-  CompUnitR' -> compUnitorR'
-  CompAssocL -> compAssocL
-  CompAssocR -> compAssocR
+  ParT m n -> \(ET (i, j) f) ->
+    let (i', pullM) = toNet (runMorphism m (fromNet i id))
+        (j', pullN) = toNet (runMorphism n (fromNet j id))
+     in ET (i', j') (f . bimap pullM pullN)
+  CompUnitL -> \(EC ((), hang) k) ->
+    fromNet (hang ()) (\dp -> k ((), dp))
+  CompUnitL' -> \v ->
+    let (i, k) = toNet v
+     in EC ((), const i) (\((), dp) -> k dp)
+  CompUnitR -> \(EC (i, _) k) ->
+    fromNet i (\dp -> k (dp, ()))
+  CompUnitR' -> \v ->
+    let (i, k) = toNet v
+     in EC (i, const ()) (\(dp, ()) -> k dp)
+  CompAssocL -> \(EC ((i, f), g) k) ->
+    EC
+      ( i,
+        \dp ->
+          let j = f dp
+              h dq = g (dp, dq)
+           in (j, h)
+      )
+      (\(dp, (dq, dr)) -> k ((dp, dq), dr))
+  CompAssocR -> \(EC (i, h) k) ->
+    let f = fst . h
+        g (dp, dq) = snd (h dp) dq
+     in EC ((i, f), g) (\((dp, dq), dr) -> k (dp, (dq, dr)))
   CompT m n -> compT m n
   Prism match build -> \case
     EP (EK s, EE k) -> case match s of
@@ -660,16 +609,16 @@ runMorphism = \case
 -- >>> case runMorphism (ParT m1 m2) v of ET ((_, ()), (_, ())) f -> f (Right 2, Right False)
 -- (7,False)
 --
--- 'parT' on non-monomial 'Netlist' factors ('Exp' morphisms via 'ExpMap').
--- Both pullbacks must fire; dropping either factor leaves the wrong sign.
+-- Direct netlist unwrapping on non-monomial factors ('Exp' morphisms via
+-- 'ExpMap'). Both pullbacks must fire; dropping either leaves the wrong sign.
 --
 -- >>> let v = ET ((), ()) (\(i, b) -> if b then i else -i) :: Eval ('PTensor ('Exp Int) ('Exp Bool)) Int
--- >>> let m = ExpMap (+ 10) :: Morphism ('Exp Int) ('Exp Int)
--- >>> let n = ExpMap not :: Morphism ('Exp Bool) ('Exp Bool)
--- >>> case parT m n v of ET ((), ()) g -> (g (3, True), g (0, False))
+-- >>> let m = ExpMap (+ 10) :: Morphism ('Exp Int) ('Exp Int); n = ExpMap not :: Morphism ('Exp Bool) ('Exp Bool)
+-- >>> let (_, pullM) = toNet (runMorphism m (fromNet () id)); (_, pullN) = toNet (runMorphism n (fromNet () id))
+-- >>> case v of ET ((), ()) f -> (f (pullM 3, pullN True), f (pullM 0, pullN False))
 -- (-13,10)
 --
--- >>> case parT m n v of ET ((), ()) g -> g (3, True)
+-- >>> case v of ET ((), ()) f -> f (pullM 3, pullN True)
 -- -13
 
 -- $composition-product
@@ -726,9 +675,11 @@ monoDir :: Dir (Mono i o) -> i
 monoDir (Right i) = i
 monoDir (Left v) = absurd v
 
+-- | Convert cell commit and output functions to a polynomial evaluation.
 cellAsEval :: ((s, i) -> s) -> (s -> o) -> s -> Eval (Mono i o) s
 cellAsEval k o s = EP (EK (o s), EE (\i -> k (s, i)))
 
+-- | Recover cell commit and output functions from a polynomial evaluation.
 evalAsCell :: (s -> Eval (Mono i o) s) -> ((s, i) -> s, s -> o)
 evalAsCell f =
   ( \(s, i) -> case f s of EP (_, EE g) -> g i,
@@ -754,15 +705,16 @@ type Lens s t a b = Morphism (Mono t s) (Mono b a)
 lens :: (s -> a) -> (s -> b -> t) -> Lens s t a b
 lens f g = Depend (\s -> Pair (Constant (f s)) (ExpMap (g s)))
 
--- | The position-independent dagger case.
+-- | The uniform lens case: the backward map is independent of the source
+-- position.
 --
 -- Expressible without 'Constant' or 'Depend'.
 --
--- >>> let d = dagger (+1) (subtract 1) :: Lens Int Int Int Int
--- >>> let (v, put) = applyLens d 5 in (v, put 6)
+-- >>> let l = uniformLens (+1) (subtract 1) :: Lens Int Int Int Int
+-- >>> let (v, put) = applyLens l 5 in (v, put 6)
 -- (6,5)
-dagger :: (s -> a) -> (b -> t) -> Lens s t a b
-dagger f g = Pair (Compose (ConstMap f) Fst) (Compose (ExpMap g) Snd)
+uniformLens :: (s -> a) -> (b -> t) -> Lens s t a b
+uniformLens f g = Pair (Compose (ConstMap f) Fst) (Compose (ExpMap g) Snd)
 
 -- | Apply a lens: @(get, put)@.
 applyLens :: Lens s t a b -> s -> (a, b -> t)

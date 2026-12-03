@@ -60,13 +60,6 @@ module Circuit.Bimonoid
     SigZero (..),
     SigMergeZero,
 
-    -- * The substructural square
-    Affine,
-    Relevant,
-    Cartesian,
-    CoAffine,
-    CoRelevant,
-
     -- * Tensor-generic capabilities
     CopyT (..),
     DiscardT (..),
@@ -421,32 +414,6 @@ instance (Assoc t arr) => Assoc t (Dagger arr) where
 
 instance (OuterSwap t arr) => OuterSwap t (Dagger arr) where
   outerSwap = Dagger outerSwap outerSwap
-
--- * The substructural square
-
--- | Weakening without contraction: discard is available, copy is not.
---
--- One corner of the substructural square.  An 'Affine' base is one where a
--- morphism may silently drop its input.
-type Affine arr a = Discard arr a
-
--- | Contraction without weakening: copy is available, discard is not.
-type Relevant arr a = Copy arr a
-
--- | Both structural rules: the cartesian corner.
---
--- Same constraint set as 'CopyDiscard'; the name exists so the square reads
--- as a square.
-type Cartesian arr a = (Copy arr a, Discard arr a)
-
--- | The ⅋-dual of 'Affine': the monoid unit is available, merge is not.
-type CoAffine arr a = Zero arr a
-
--- | The ⅋-dual of 'Relevant': merge is available, the monoid unit is not.
---
--- The fourth corner — both 'Merge' and 'Zero' — is already named
--- 'MergeZero'.
-type CoRelevant arr a = Merge arr a
 
 -- $copy-discard-design
 --

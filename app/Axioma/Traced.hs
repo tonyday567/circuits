@@ -33,9 +33,7 @@ module Axioma.Traced
     theseAssocRoundTrip,
     theseAssocRoundTrip',
     pairAssocRoundTrip,
-    pairStrengthCoherence,
-    eitherStrengthCoherence,
-    theseStrengthCoherence,
+    strengthCoherence,
   )
 where
 
@@ -47,7 +45,7 @@ import Circuit.Channel (Channel (..), Moore, foldM, scanM)
 import Circuit.Net (Net)
 import Circuit.Syntax (Layer (..), Syntax (..), eval, (:+:) (..))
 import Circuit.Tensor (Const (..), SemiTensor (..), Symmetric (..), Tensor, innerSwap, superpose)
-import Circuit.Trace (FreeTrace, Iteration, Knot (..))
+import Circuit.Trace (FreeTrace, Knot (..))
 import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Control.Monad (when)
 import Data.Bifunctor (first)
@@ -403,31 +401,25 @@ compositeAxioms =
 -- each witnessed base category. It is separate from outerSwap decomposition
 -- and from the free-strength equation above.
 
-pairStrengthCoherence :: (Eq a) => (a, Int) -> Bool
-pairStrengthCoherence a = strength ((+ 1) :: Int -> Int) a == tensor id ((+ 1) :: Int -> Int) a
-
-eitherStrengthCoherence :: (Eq a) => Either a Int -> Bool
-eitherStrengthCoherence a = strength ((+ 1) :: Int -> Int) a == tensor id ((+ 1) :: Int -> Int) a
-
-theseStrengthCoherence :: (Eq a) => These a Int -> Bool
-theseStrengthCoherence a = strength ((+ 1) :: Int -> Int) a == tensor id ((+ 1) :: Int -> Int) a
+strengthCoherence :: forall t a. (Strength t (->), SemiTensor t (->), Eq (t a Int)) => t a Int -> Bool
+strengthCoherence a = strength ((+ 1) :: Int -> Int) a == tensor id ((+ 1) :: Int -> Int) a
 
 strengthAxioms :: [Axiom]
 strengthAxioms =
   [ Axiom
       "coherence"
       "strength f = tensor id f at (,)"
-      pairStrengthCoherence
+      (strengthCoherence @(,))
       ([(s, x) | s <- [-2 .. 2], x <- [-2 .. 2]] :: [(Int, Int)]),
     Axiom
       "coherence"
       "strength f = tensor id f at Either"
-      eitherStrengthCoherence
+      (strengthCoherence @Either)
       [Left 'a', Right 0, Right 1, Left 'b'],
     Axiom
       "coherence"
       "strength f = tensor id f at These"
-      theseStrengthCoherence
+      (strengthCoherence @These)
       [This 'a', That 0, That (1 :: Int), These 'b' 2, These 'c' (-1)]
   ]
 
@@ -581,7 +573,7 @@ tailLoopAgreementOk :: Bool
 tailLoopAgreementOk =
   let down :: Int -> Either Int Int
       down n = if n <= 0 then Right n else Left (n - 1)
-      knot :: Iteration Int Int
+      knot :: Knot Either (->) Int Int
       knot = Knot (either down down)
       netBody :: Net Either (->) (Either Int Int) (Either Int Int)
       netBody = Lift down . Oper (R (R (R (R (R (L SigMerge))))))

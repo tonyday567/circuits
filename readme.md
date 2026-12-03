@@ -1,270 +1,145 @@
 <p align="center"><strong>⟴ circuits</strong></p>
 
-`circuits` is a toolkit for analysing circuits. A circuit, here, is any
-computation that has direction, sequence, and flow: data moves through arrows,
-feeds back on itself, and forks or joins along the way. The library gives you
-small, composable pieces for building those structures and reasoning about them.
+`circuits` is a toolkit for computation with direction, sequence, and flow.
+Small arrows compose into inspectable circuits; channels can remain visible,
+feed back through a knot, or run against a tape. You bring the base arrow and
+choose the tensor, so the same structural account covers plain functions,
+Kleisli effects, iteration, and lazy dataflow.
 
-Solid arrows are enrichment; dashed arrows are the laws a free construction
-draws on when it folds. ([open full page](other/circuits-class.html))
+## Install and import
 
-```mermaid
-graph LR
-  Category["Category"]
-  Assoc["Assoc"]
-  OuterSwap["OuterSwap"]
-  Strength["Strength"]
-  Trace["Trace"]
-  Tensor["Tensor"]
-  Symmetric["Symmetric"]
-  Bimonoid["Bimonoid"]
+Add `circuits` to your package's `build-depends`. The library is tested with
+GHC 9.10, 9.12, and 9.14; its dependencies are `base`, `containers`, and
+`these`.
 
-  Free["Free"]
-  SMC["SMC"]
-  Net["Net"]
-  FreeTrace["FreeTrace"]
-
-  Category -.-> Free
-  Assoc -.-> FreeTrace
-  OuterSwap -.-> FreeTrace
-  Strength -.-> FreeTrace
-  Trace -.-> FreeTrace
-  Symmetric -.-> SMC
-  Symmetric -.-> Net
-  Bimonoid -.-> Net
-
-  Category --> Assoc --> Strength --> Trace
-  Category --> OuterSwap --> Strength
-  Category --> Tensor --> Symmetric
-  Free --> SMC --> Net
-  Net --> FreeTrace
-
-  linkStyle 0,1,2,3,4,5,6 stroke:#C44E8A,stroke-width:2px
-  linkStyle 7,8,9,10,11 stroke:#4B7FBD,stroke-width:2px
-  linkStyle 12,13,14 stroke:#8FB83A,stroke-width:2px
-
-  style Category fill:#1F7050,stroke:#1F7050,color:#1b1e23
-  style Assoc fill:#4B7FBD,stroke:#4B7FBD,color:#1b1e23
-  style OuterSwap fill:#4B96B0,stroke:#4B96B0,color:#1b1e23
-  style Strength fill:#C44E8A,stroke:#C44E8A,color:#1b1e23
-  style Trace fill:#3D3D7A,stroke:#3D3D7A,color:#c8ccd4
-  style Tensor fill:#D98A3A,stroke:#D98A3A,color:#1b1e23
-  style Symmetric fill:#4B9680,stroke:#4B9680,color:#1b1e23
-  style Bimonoid fill:#6B4C8A,stroke:#6B4C8A,color:#c8ccd4
-  style Free fill:#4B9680,stroke:#4B9680,color:#1b1e23
-  style SMC fill:#8FB83A,stroke:#8FB83A,color:#1b1e23
-  style Net fill:#D98A3A,stroke:#D98A3A,color:#1b1e23
-  style FreeTrace fill:#C44E8A,stroke:#C44E8A,color:#1b1e23
-```
-
-The module view groups the classes into their source files and adds the
-satellites around the core. ([open full page](other/circuits-module.html))
-
-```mermaid
-graph LR
-  Category["Circuit.Category"]
-
-  subgraph Channel ["Circuit.Traced"]
-    Assoc["Assoc"]
-    OuterSwap["OuterSwap"]
-    Strength["Strength"]
-    Trace["Trace"]
-  end
-
-  subgraph Tensor ["Circuit.Tensor"]
-    TensorClass["Tensor"]
-    Symmetric["Symmetric"]
-  end
-
-  Net["Circuit.Net"]
-  FreeTrace["Circuit.Trace"]
-  Hyper["Circuit.Hyper"]
-  Dagger["Dagger (Circuit.Bimonoid)"]
-  Poly["Circuit.Poly"]
-  ChannelModule["Circuit.Channel"]
-  Step["Step"]
-  Shared["Circuit.Shared"]
-  Bimonoid["Circuit.Bimonoid"]
-  Linear["Circuit.Linear"]
-
-  Category --> Assoc --> Strength --> Trace
-  Category --> OuterSwap --> Strength
-  Category --> TensorClass --> Symmetric
-  Net --> FreeTrace
-  FreeTrace --> Hyper
-  Dagger --> Net
-  ChannelModule --> Poly
-  ChannelModule --> Bimonoid
-  ChannelModule --> Trace
-  Shared --> FreeTrace
-  Bimonoid --> Net
-  Linear --> Shared
-  ChannelModule --> Step
-  FreeTrace --> Step
-
-  linkStyle 0,1,2 stroke:#4B7FBD,stroke-width:2px
-  linkStyle 3,4 stroke:#4B9680,stroke-width:2px
-  linkStyle 5,6 stroke:#8FB83A,stroke-width:2px
-  linkStyle 7,8,9 stroke:#9B6BC0,stroke-width:2px
-  linkStyle 10,11,12,13 stroke:#4B96B0,stroke-width:2px
-  linkStyle 14,15 stroke:#D98A3A,stroke-width:2px
-  linkStyle 16,17 stroke:#4B9680,stroke-width:2px
-
-  style Channel fill:transparent,stroke:#4B7FBD,stroke-width:2px,stroke-dasharray: 5 5
-  style Tensor fill:transparent,stroke:#D98A3A,stroke-width:2px,stroke-dasharray: 5 5
-  style Category fill:#1F7050,stroke:#1F7050,color:#1b1e23
-  style Assoc fill:#4B7FBD,stroke:#4B7FBD,color:#1b1e23
-  style OuterSwap fill:#4B96B0,stroke:#4B96B0,color:#1b1e23
-  style Strength fill:#C44E8A,stroke:#C44E8A,color:#1b1e23
-  style Trace fill:#3D3D7A,stroke:#3D3D7A,color:#c8ccd4
-  style TensorClass fill:#D98A3A,stroke:#D98A3A,color:#1b1e23
-  style Symmetric fill:#4B9680,stroke:#4B9680,color:#1b1e23
-  style Free fill:#4B9680,stroke:#4B9680,color:#1b1e23
-  style SMC fill:#8FB83A,stroke:#8FB83A,color:#1b1e23
-  style Net fill:#D98A3A,stroke:#D98A3A,color:#1b1e23
-  style FreeTrace fill:#C44E8A,stroke:#C44E8A,color:#1b1e23
-  style Hyper fill:#6B4C8A,stroke:#6B4C8A,color:#c8ccd4
-  style Dagger fill:#E07A9E,stroke:#E07A9E,color:#1b1e23
-  style Poly fill:#4B96B0,stroke:#4B96B0,color:#1b1e23
-  style ChannelModule fill:#6B4C8A,stroke:#6B4C8A,color:#c8ccd4
-  style Step fill:#4B9680,stroke:#4B9680,color:#1b1e23
-  style Shared fill:#D98A3A,stroke:#D98A3A,color:#1b1e23
-  style Bimonoid fill:#6B4C8A,stroke:#6B4C8A,color:#c8ccd4
-  style Linear fill:#D98A3A,stroke:#D98A3A,color:#1b1e23
-```
-
-## the shape of the library
-
-Everything is built over a base arrow that you bring — `(->)`, `K m`,
-`Moore`, `FinRel`, matrices over a semiring. The library does not pick a
-semantics; it adds structure along two ladders and one common shape.
-
-**A ladder of laws.** The type classes form chains out of `Category`:
-`Assoc / OuterSwap → Strength → Trace` (monoidal associator, outer swap,
-tensorial strength, feedback via trace) and `Tensor → Symmetric` (the
-concrete `(,)` and `Either` machinery).
-Each rung is one more law a target category can satisfy. These classes say
-nothing about syntax; they are the contracts that folds have to meet.
-
-**A common shape.** Under all the syntax lives the neutral two-lane
-morphism `arr (t x y) (t' x' y')`, packaged as
-`Step t t' ch ch' arr i o` in `Circuit.Channel`. Either result may depend on
-either source; channel, input, and output are readings supplied by a body
-or runner. It is the shared shape both lanes are built on: the channels and
-Moore machines of `Circuit.Channel` are factorised from it, and the loop
-bodies of `Circuit.Trace`'s free syntax are traced from it.
-
-**Explicit pointing.** A stateful run needs an initial channel value supplied
-by its runner or an upstream channel. `Moore` carries only recurrent commit
-and emit legs; `scanM` and `foldM` take the initial channel explicitly. A
-`Step` can likewise be paired with a seed without changing the transition.
-`Trace` instead ties the channel in a knot. These discharges are not
-interchangeable: a lazy knot diverges on strict accumulators, while a tape
-runner observes its supplied initial channel before the first commit.
+From a checkout, start `cabal repl`, then:
 
 ```haskell
-scanM 0 (Channel (uncurry (+)) ((),)) [1, 2, 3]  -- [0,1,3,6]
+import Prelude hiding (id, (.))
+import Circuit
 ```
 
-**A deck of languages.** The GADTs form a chain of free constructions, each
-rung one enrichment of the last:
+The umbrella uses the library's own category operations, hence the hidden
+Prelude names.
 
-    Free = Lift + Compose
-    SMC  = Free + Par + Swap
-    Net  = SMC + Copy + Discard + Merge + Zero
+## A first machine
 
-`Free` is the free category; `SMC` the free symmetric monoidal category; `Net`
-the free symmetric monoidal category with a bimonoid, where every wire is a
-constructor you can inspect. `FreeTrace` sits to the side of this chain rather
-than on it: it is the free traced monoidal category as inspectable syntax.
-`Knot` is the one-knot normal form: every `Knot` value is a base arrow or
-one feedback knot over a base-arrow body. `Net` and `Knot` are the two poles
-of the library — wiring you can read backwards (`daggerNet` reads it backwards
-literally), and wiring that has been melted into a single loop. `melt` goes
-from `Net` to `FreeTrace`; feedback lives in `FreeTrace` and `Knot`, not in
-`Net`.
+A `Channel` has a commit leg and an emit leg. A `Moore` machine is the recurrent
+corner: commit consumes the old channel and an input, while emit observes the
+channel alone. This counter adds each input and reports the running total:
 
-**Between the ladders** there is a family of folds. Each free construction can
-be evaluated into any target category that satisfies the right laws; the GADT's
-constructors are forgotten one at a time. `Layer` captures this pattern
-uniformly, and `Circuit.Syntax` provides the same deck à la carte from signature
-functors.
+```haskell
+let counter = Channel (\(n, i) -> n + i) (\n -> ((), n)) :: Moore (,) Int (->) Int Int
+scanM 0 counter [1,2,3]
+-- [0,1,3,6]
+foldM 0 counter [1,2,3]
+-- 6
+```
 
-**Four axes.** The library's breadth comes from four independent parameters:
+The `0` belongs to the runner, not the machine. `scanM` returns the initial
+observation followed by every fresh observation; `foldM` returns only the
+final one. On an empty tape they respectively return `[0]` and `0`.
 
-- `t` — the feedback tensor: `(,)` for lazy dataflow, `Either` for iteration,
-  `These` for scheduling / shared-medium fusion.
-- `arr` — the base arrow: `(->)`, `K m` for effects, `FinRel` for
-  nondeterminism, matrices over a semiring.
-- `s` / `ch` — the residual state carried by a `Body`; `Body` makes this
-  channel explicit before tracing.
-- `p` — the polynomial interface in `Circuit.Poly`; `Mono i o` is a Moore
-  machine / lens, general `p` adds sums, products, dependent lenses and prisms.
+For a more general transition, `Step` packages one arrow
+`arr (t ch i) (t' ch' o)`. It carries neither a seed nor a runner. A `Body`
+is the fresh-channel factorisation for transitions whose output reads only that
+fresh channel; `bodyAsStep` composes the commit and emit legs again. Keeping
+these choices separate makes the execution semantics visible.
 
-The factorisations live in `Circuit.Channel`: serial `Body`, parallel
-`LensBody`, residual `OpticBody`, recurrent `Moore`/`MooreP`, and their
-neighbours. The same module provides the seeded `scanM`/`foldM` runners and
-neutral stream interfaces.
+## One window, two kinds of run
 
-In many of the free objects we tag common computation patterns: function
-application, composition, tracing, and type tensoring. This bootstraps a
-first-class foundation for computational circuits — direction, sequence, and
-flow — without baking in a particular semantics too early.
+Here is a recent-window function and its Moore packaging:
 
-Applications and closures can be delayed for analysis and measurement, or
-retried. The feedback itself is visible as a wire, not hidden in a closure.
+```haskell
+let win (ns, i) = (i : ns, take 3 (i : ns))
+let window = Channel (\(ns, i) -> i : ns) (\ns -> ((), take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
+scanM [] window [1,2,3,4]
+-- [[],[1],[2,1],[3,2,1],[4,3,2]]
+```
 
-## potential uses
+Now trace the function itself:
 
-The core stays small; companion libraries apply it to specific domains.
+```haskell
+trace win 7
+-- [7,7,7]
+```
 
-| library | what it adds |
-|---------|-------------|
-| [circuits-diff](https://github.com/tonyday567/circuits-diff) | reverse-mode automatic differentiation, pullbacks, and star-elimination |
-| [circuits-examples](https://github.com/tonyday567/circuits-examples) | paste-into-GHCi example cards |
-| [circuits-int](https://github.com/tonyday567/circuits-int) | Int construction and polynomial-functor sketches |
-| [circuits-io](https://github.com/tonyday567/circuits-io) | sockets, queues, servers, and concrete IO transports |
-| [circuits-llm](https://github.com/tonyday567/circuits-llm) | small transformer-style language-model experiments |
-| [circuits-machina](https://github.com/tonyday567/circuits-machina) | inward measurement, gap diagnosis, and machine observation |
-| [circuits-mat](https://github.com/tonyday567/circuits-mat) | matrices over a semiring as a traced monoidal category |
-| [circuits-meter](https://github.com/tonyday567/circuits-meter) | one-line performance metering and stopwatch pipelines |
-| [circuits-parser](https://github.com/tonyday567/circuits-parser) | parser combinators over a coinductive stream decomposition |
-| [circuits-pca](https://github.com/tonyday567/circuits-pca) | principal component analysis as a residual-ownership protocol |
-| [circuits-repl](https://github.com/tonyday567/circuits-repl) | REPL primitives: commit/emit dual, turns, channels, sessions |
+At the pair tensor, `trace` ties a lazy recursive knot. There is no input tape:
+`ns` is the stream generated by the function, so every window is `[7,7,7]`.
+Productivity matters—the channel constructor must appear before the recursive
+value is demanded. At `Either`, trace instead iterates with `Left` for continue
+and `Right` for exit; at `These`, `This` continues and `That` or `These` exits.
 
-## install
+`Knot` makes this feedback form explicit as either a plain `Arr` or one `Knot`
+with a hidden channel. Composition keeps that one-knot normal form. Eliminating
+it calls `trace`; it does not secretly acquire a seed or an input sequence.
 
-Add `circuits` to your `build-depends`. GHC 9.10+ (tested with 9.14).
-Dependencies beyond base: `these`.
+## The pleasure of small functions
 
-## examples
+The structural vocabulary is deliberately concrete. `tensor` runs two arrows
+on separate wires, `braid` swaps a pair, `outerSwap` exchanges the outer
+positions of a nested tensor, and `innerSwap` exchanges the inner ones:
 
-The example cards live in the separate
-[circuits-examples](https://github.com/tonyday567/circuits-examples) repository.
-Each `.md` file is a short, paste-into-GHCi walkthrough with YAML front matter
-(`name`, `description`, `tags`).
+```haskell
+braid (3, 4) :: (Int, Int)
+-- (4,3)
+outerSwap (1, (2, 3)) :: (Int, (Int, Int))
+-- (2,(1,3))
+innerSwap ((1, 2), 3 :: Int) :: ((Int, Int), Int)
+-- ((1,3),2)
+```
 
-Cards are not a secondary dump for outdated material — they are the development
-surface of the library. Stable cards document supported API; experimental cards
-grow ideas that are not yet in the API. When a card matures, it gets promoted
-into `src/` and the public API.
+`innerSwap` is not a new primitive obligation: it is just
+`braid .> outerSwap .> assoc'`. These small maps do most of the wiring work in
+feedback, optics, and parallel composition.
 
-## ephemeral
+## Choose what to preserve
 
-Local sibling-package paths (e.g. when building `circuits-machina` against a
-local `circuits-prob`) belong in `cabal.project.local`, which overrides
-`cabal.project`. Do not commit `cabal.project` with ad-hoc local package links;
-keep them in the ephemeral `.local` file.
+The representations make different trade-offs:
 
-## thanks
+- `FreeTrace` preserves inspectable `Lift`, sequential composition, and trace
+  syntax. `eval` folds it to its base arrow; `evalInto` chooses another target.
+- `Knot` preserves one fused feedback loop and hides its channel, discarding
+  the original syntax tree.
+- `Net` preserves symmetric-monoidal and bimonoid wiring, but has no feedback
+  constructor. `melt` sends it to `FreeTrace`, making structural rows opaque
+  base arrows; the folds agree by `run @Net = eval . melt`.
+- `Hyper` is a final continuation encoding. It supports composition and
+  observation without exposing the initial syntax.
+
+The bridge from free traced syntax to `Hyper` is small enough to try directly:
+
+```haskell
+observe (encode (Lift (+1) :: FreeTrace (,) (->) Int Int)) 41
+-- 42
+```
+
+The law behind this example is `observe . encode = eval`.
+
+## Keep exploring
+
+The source Haddock contains executable examples and the design notes behind
+each boundary. [SKILL.md](SKILL.md) is the compact contributor and agent cold
+start, including the verification commands.
+
+Companion repositories include
+[circuits-examples](https://github.com/tonyday567/circuits-examples) for longer
+walkthroughs,
+[circuits-rel](https://github.com/tonyday567/circuits-rel) for finite-relation
+semantics,
+[circuits-parser](https://github.com/tonyday567/circuits-parser) for parser
+combinators,
+[circuits-diff](https://github.com/tonyday567/circuits-diff) for reverse-mode
+automatic differentiation, and
+[circuits-diagrams](https://github.com/tonyday567/circuits-diagrams) for string
+diagrams and SVG rendering.
+
+## Thanks
 
 The traced-monoidal axioms took their initial shape from
 [Launchbury, Krstic & Sauerwein (2013)](https://doi.org/10.4204/eptcs.129.9).
-
 LLMs and agents helped with category theory, coding, refactoring, and
 documentation.
-
-<br>
 
 [![Hackage](https://img.shields.io/hackage/v/circuits.svg)](https://hackage.haskell.org/package/circuits)
 [![build](https://github.com/tonyday567/circuits/actions/workflows/haskell-ci.yml/badge.svg)](https://github.com/tonyday567/circuits/actions/workflows/haskell-ci.yml)

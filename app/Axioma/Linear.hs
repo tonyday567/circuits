@@ -56,7 +56,7 @@ rightDistributor (input, expected) = affineDistR input == expected
 
 curryUncurry :: (Int, Bool) -> Bool
 curryUncurry input =
-  uncurryL (curryL f) input == f input
+  uncurryH (curryH f) input == f input
   where
     f (n, b) = if b then n + 1 else negate n
 
@@ -65,19 +65,14 @@ uncurryCurry (a, b) =
   curried a b == g a b
   where
     g n p = if p then show n else show (negate n)
-    h = uncurryL g :: (Int, Bool) -> String
-    curried = curryL h :: Int -> Bool -> String
+    h = uncurryH g :: (Int, Bool) -> String
+    curried = curryH h :: Int -> Bool -> String
 
 evalCurry :: (Int, Bool) -> Bool
 evalCurry (a, b) =
-  evalLinear (b, curryL f a) == f (a, b)
+  evalLinear (b, curryH f a) == f (a, b)
   where
     f (n, p) = if p then n * 2 else n - 3
-
-lolliIdentity :: (Int -> Int) -> Int -> Bool
-lolliIdentity f a = implicationId f a == f a
-  where
-    implicationId = lolli @(,) @(->) @Int @Int f
 
 copyLeftCounit :: Int -> Bool
 copyLeftCounit a = unitl (tensor discard id (copy a)) == a
@@ -148,12 +143,11 @@ distributorAxioms =
       ]
   ]
 
-lolliAxioms :: [Axiom]
-lolliAxioms =
-  [ Axiom "curry/uncurry" "uncurryL . curryL == id" curryUncurry [(-2, False), (-2, True), (3, False), (3, True)],
-    Axiom "uncurry/curry" "curryL . uncurryL == id pointwise" uncurryCurry [(-2, False), (-2, True), (3, False), (3, True)],
-    Axiom "evaluation" "evalLinear (b, curryL f a) == f (a, b)" evalCurry [(-2, False), (-2, True), (3, False), (3, True)],
-    Axiom "implication identity" "lolli f == id on the implication object" (lolliIdentity (+ 1)) [-2, 0, 3]
+homAxioms :: [Axiom]
+homAxioms =
+  [ Axiom "curry/uncurry" "uncurryH . curryH == id" curryUncurry [(-2, False), (-2, True), (3, False), (3, True)],
+    Axiom "uncurry/curry" "curryH . uncurryH == id pointwise" uncurryCurry [(-2, False), (-2, True), (3, False), (3, True)],
+    Axiom "evaluation" "evalLinear (b, curryH f a) == f (a, b)" evalCurry [(-2, False), (-2, True), (3, False), (3, True)]
   ]
 
 exponentialAxioms :: [Axiom]
@@ -180,4 +174,4 @@ exponentialAxioms =
 linearTopic :: Verbosity -> IO [Bool]
 linearTopic verbosity = do
   when (verbosity == Axioms) $ putStrLn "Linear oracles: Par, distributors, internal hom, and exponentials"
-  mapM (checkAxiom verbosity) $ parAxioms <> distributorAxioms <> lolliAxioms <> exponentialAxioms
+  mapM (checkAxiom verbosity) $ parAxioms <> distributorAxioms <> homAxioms <> exponentialAxioms

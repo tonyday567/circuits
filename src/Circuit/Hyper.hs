@@ -54,10 +54,6 @@ module Circuit.Hyper
     pushK,
     runHyperK,
 
-    -- * Either-loop state machine
-    encodeEither,
-    runEither,
-
     -- * Bridges from initial syntax
     encode,
     encodeK,
@@ -203,55 +199,6 @@ instance (MonadFix m) => Trace (,) (HyperA (K m)) where
               pure (fst pair, b)
       runK (invoke body) cont
     pure (snd pair)
-
--- * Either-loop state machine
-
--- | Encode an Either-loop as a self-referential 'Hyper'.
---
--- Whereas 'encode' handles the @(,)@ tensor using @Hyper@'s own 'Trace'
--- instance, this preserves the Either-loop state in the function domain.
--- @Left a@ feeds back; @Right c@ terminates with output.
---
--- >>> :{
--- let step = \case
---       Right n | n < 3 -> Left (n + 1)
---       Right n         -> Right n
---       Left n  | n < 3 -> Left (n + 1)
---       Left n          -> Right n
--- :}
---
--- >>> runEither step (0 :: Int)
--- 3
-encodeEither ::
-  (Either a b -> Either a c) ->
-  Hyper (Either a b -> c) (Either a b -> c)
-encodeEither f = h
-  where
-    h =
-      Hyper
-        ( \k s ->
-            case f s of
-              Right c -> c
-              Left a -> invoke k h (Left a)
-        )
-
--- | Run an 'encodeEither'-encoded circuit from initial input @b@.
---
--- 'encodeEither' embeds the Either state machine into 'Hyper', 'runHyper'
--- ties the self-referential knot, and @Right b@ injects the initial state.
---
--- >>> :{
--- let step = \case
---       Right n | n < 3 -> Left (n + 1)
---       Right n         -> Right n
---       Left n  | n < 3 -> Left (n + 1)
---       Left n          -> Right n
--- :}
---
--- >>> runEither step (0 :: Int)
--- 3
-runEither :: (Either a b -> Either a c) -> b -> c
-runEither f b = runHyper (encodeEither f) (Right b)
 
 -- * Bridges from initial syntax
 

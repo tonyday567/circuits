@@ -13,7 +13,6 @@ module Circuit.Post
     Post (..),
     PostId,
     mkPost,
-    mkChannelPost,
     replyTo,
     synthesis,
     sortNub,
@@ -58,17 +57,14 @@ import Numeric.Natural (Natural)
 type PostId = Natural
 
 -- | One addressed entry with a finite audience and finite causal parents.
---
--- 'channel' selects channel addressing; 'to' carries the resolved audience.
 -- 'thread' contains parent ids. Smart constructors keep parent ids as a
 -- sorted, duplicate-free set.
 --
 -- >>> let p = mkPost "alice" ["bob"] "hi" :: Post String String
--- >>> (from p, channel p, to p, thread p, body p)
--- ("alice",Nothing,["bob"],[],"hi")
+-- >>> (from p, to p, thread p, body p)
+-- ("alice",["bob"],[],"hi")
 data Post n a = Post
   { from :: n,
-    channel :: Maybe n,
     to :: [n],
     thread :: [PostId],
     body :: a
@@ -77,33 +73,25 @@ data Post n a = Post
 
 -- | A fresh root addressed by its audience list.
 mkPost :: n -> [n] -> a -> Post n a
-mkPost f t = Post f Nothing t []
-
--- | A fresh root in a named channel. The channel is the address; the audience
--- list records resolved membership at post time.
-mkChannelPost :: n -> n -> [n] -> a -> Post n a
-mkChannelPost f c t = Post f (Just c) t []
+mkPost f t = Post f t []
 
 -- | Reply to one parent id. The audience is the parent's sender followed by
--- the parent's other audience members, excluding the replier. The reply
--- inherits the parent's channel.
+-- the parent's other audience members, excluding the replier.
 --
--- >>> let p = mkChannelPost "alice" "room" ["bob", "carol"] () :: Post String ()
+-- >>> let p = mkPost "alice" ["bob", "carol"] () :: Post String ()
 -- >>> let r = replyTo "bob" 7 p ()
--- >>> (channel r, to r, thread r)
--- (Just "room",["alice","carol"],[7])
+-- >>> (to r, thread r)
+-- (["alice","carol"],[7])
 replyTo :: (Eq n) => n -> PostId -> Post n a -> b -> Post n b
 replyTo who parentId p b =
   Post
     { from = who,
-      channel = channel p,
-      to = from p : filter (/= who) (to p),
+      to = filter (/= who) (from p : to p),
       thread = [parentId],
       body = b
     }
 
--- | One descendant of several parents. Parent ids are sorted and deduplicated;
--- synthesis carries no channel and uses its explicit audience.
+-- | One descendant of several parents. Parent ids are sorted and deduplicated.
 --
 -- >>> thread (synthesis "sum" ["audience"] [3, 1, 3, 2] ())
 -- [1,2,3]
@@ -111,7 +99,6 @@ synthesis :: n -> [n] -> [PostId] -> a -> Post n a
 synthesis who audience parentIds b =
   Post
     { from = who,
-      channel = Nothing,
       to = audience,
       thread = sortNub parentIds,
       body = b
@@ -215,8 +202,7 @@ inboxWho = listToMaybe . fst . unInbox
 inboxSubs :: Inbox n f -> [n]
 inboxSubs = fst . unInbox
 
--- | Channel posts deliver by channel membership. Unchannelled posts deliver
--- when the audience intersects the subscriptions.
+-- | Deliver when the audience intersects the subscriptions.
 --
 -- An audience element is just a name: there is no null, discard or broadcast
 -- sentinel in the predicate, so an empty audience delivers nowhere. The legacy
@@ -224,10 +210,7 @@ inboxSubs = fst . unInbox
 -- `Circuit.Parser.Framing`, the wire codec, which decodes that audience as an
 -- empty one before it reaches a post; it is not part of this predicate.
 deliversTo :: (Eq n) => Post n a -> [n] -> Bool
-deliversTo p subs =
-  case channel p of
-    Just c -> c `elem` subs
-    Nothing -> any (`elem` to p) subs
+deliversTo p subs = any (`elem` to p) subs
 
 -- | Peel the oldest addressed post, discarding skipped non-matching posts.
 -- Empty and exhausted inboxes return 'That'.

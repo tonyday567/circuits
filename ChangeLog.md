@@ -2,202 +2,78 @@
 
 ## 0.3.0.0 — unreleased
 
-Linear-logic refactor: multiplicative/additive/exponential connectives, the
-factored machine core, polynomial interfaces, shared-medium scheduling, and
-the move from `Loop` to `Trace`. A second consolidation merged the machine
-vocabulary into `Circuit.Machine` / `Circuit.Step`. A final naming pass then
-put the public vocabulary on canonical domain terms — operations are named
-for what they do, laws keep their names (`yanking`, `sliding`, the trace
-axioms) — and the entries below describe the tree as it stands.
+A major API consolidation around generic free syntax, explicit traced and
+tensor structure, and channel-based machines.
 
-*Channel consolidation*
+*Syntax and categorical core*
 
-- `Circuit.Channel` now owns channels, open transitions, body factorisations,
-  recurrent Moore machines, polynomial Moore interfaces, canonical tape
-  runners, and neutral stream interfaces. The previous separate machine,
-  body, step, and stream modules have been removed from the public module
-  list.
-- `Moore` is recurrent and carries only commit and emit. Initialisation is
-  supplied by an upstream channel or by the runner: `scanM` observes the
-  supplied channel and every post-commit channel, while `foldM` returns the
-  final observation. Empty scans return the singleton initial observation.
-  Sealed process wrappers and their alternate scan/fold schedules are no
-  longer part of the core API.
+- `Circuit.Syntax` provides the generic `Sig` / `:+:` / `Syntax` substrate,
+  `Algebra`, `eval` / `evalInto`, the `Layer` fold tower, and the free-category
+  example `Free`.
+- `Circuit.Trace` replaces `Circuit.Loop`: `FreeTrace` is inspectable
+  composition/trace syntax, `SigTrace` is its feedback signature, and `Knot` is
+  the separate one-loop normal form.
+- `Circuit.Net` is abstract `SMC` syntax extended with bimonoid rows, with
+  `widen`, `melt`, `daggerNet`, `daggerSMC`, and exported `SigPar` / `SigSwap`.
+  `Circuit.Bimonoid` separates `Copy`, `Discard`, `Merge`, and `Zero`, including
+  their tensor-generic dictionaries and the `Dagger` / `dagger` family.
+- `Circuit.Traced` owns `Assoc`, `OuterSwap`, `Strength`, and `Trace`.
+  `Circuit.Tensor` provides the `Unital` / `SemiTensor` / `Tensor` /
+  `Symmetric` ladder, distributive and cocartesian structure, `Const`, `Bias`,
+  derived swaps, and `superpose`.
+- `Circuit.Category` adds local `K`, `CoK`, `BiK`, `Op`, `State` / `Store`,
+  `Comonad`, `Dist`, and `FunctionLike`, with composition and application
+  operators. `Circuit.Hyper` generalises hyperfunctions to `HyperA arr`, adds
+  the Kleisli operation family, and provides `encode` / `encodeK` bridges.
 
-*OpticBody — the residual decomposition*
+*Machines and public interfaces*
 
-- `Circuit.Machine` gains the `OpticBody` bundle: the residual
-  (existential) split of a lens tick — `focus` from the tick-start
-  channel to the output and a residual, `rebuild` from the residual and
-  the tick input to the new channel. `fuseOpticBody` needs only
-  `Symmetric t arr` and `OuterSwap t arr`; the fuse pays no copy and no
-  discard. The bridges
-  `lensBodyToOptic` / `opticToLensBody` (the `LensBody` case `r ~ ch`)
-  and `lensAsOptic` / `opticAsLens` (the canonical residual
-  `r ~ i -> ch'`) land it beside the existing getter/putter and lens
-  bridges.
-- `fuseLensBody` is now `fuseOpticBody . lensBodyToOptic`: its
-  constraints drop from `Copy arr (ch, i)` + `Discard arr i` to
-  `Symmetric (,) arr` + `Copy arr ch`. **Effect-order change at
-  effectful arrows**: the old formulation ran `set` before `view`
-  (`copy .> tensor set (… view)`); the residual route runs `view`
-  (inside `focus`) before `set` (inside `rebuild`). The new order is the
-  intended one — the view reads the tick-start channel, and the paper's
-  rule produces the output before the input is supplied — and is
-  witnessed over `K IO` in "Axioma.Machine" (`K Identity` cannot see it).
+- `Circuit.Channel` consolidates `Channel`, `Step`, `Body`, `Lens`, `Optic`,
+  `Pro`, `Mealy`, `Moore`, and memoryless `Poles`, with step conversions and
+  `scan` / `fold` / `scanM` / `foldM`. Initial channels belong to runners or
+  upstream channels; empty scans emit the initial observation.
+- `Circuit.Poly` adds promoted polynomial expressions, `Eval`, `Pos` / `Dir`,
+  polynomial Moore interfaces, netlists, morphisms and cells, and lens/prism
+  construction including the position-independent `uniformLens`.
+- `Circuit.Linear` adds `Par` / `Bot`, affine distributors and `mix`, the
+  internal-hom `Hom` / `HomT` with `curryH` / `uncurryH` and explicit
+  `evalLinear`, and the exponential/bang families. `Circuit.Shared` adds
+  scheduled shared-channel fusion, transcripts, `Stamped`, and `SharedTrace` syntax.
+- `Circuit.Uncons` provides coinductive `Stream` and the `Uncons`, `Cons`, and
+  `Snoc` classes. `Circuit.Span` provides finite spans and body bridges;
+  `Circuit.Pullback` provides cotangent maps; `Circuit.Post` provides generic
+  posts, ancestry, logs, inboxes, and delivery.
 
-*The naming pass, final vocabulary*
+*Removals and migration*
 
-- Traced core: `Yank`/`yank` → `Trace`/`trace`; `Slide`/`slide` →
-  `OuterSwap`/`outerSwap`; `Action` → `Symmetric`. The `TraceC` constraint
-  synonym and the `FreeSMC` target-side constraint are removed — use `Trace`
-  and `Symmetric` directly. `Circuit.Tensor.innerSwap` is a derived adjacent
-  transposition (`braid .> outerSwap .> assoc'`).
-- Free syntax: `Circuit.Trace`'s type synonym `Trace` → `FreeTrace` (the
-  class owns `Trace` now); `SigYank`/`YankBody` → `SigTrace`; the
-  cocartesian one-knot synonym `Step` → `Iteration` (`Circuit.Step.Step`,
-  the one-tick arrow, keeps its name).
-- Bimonoid: `Merge.plus` → `merge`, `MergeT.plusT` → `mergeT`,
-  `SigPlus` → `SigMerge` (with `SigMergeZero` parallel to `MergeZero`); the
-  dagger family `transpose`/`mirrorNet`/`mirrorSMC` → `dagger`/`daggerNet`/
-  `daggerSMC`. `Poly.dagger` is a separate, qualified operation.
-- Machines: `Step.run` → `Step.step` (qualified access and pattern matching;
-  the zoo's `Cell`/`FoldBody` step fields keep their names); `register` →
-  `feedback` (since removed — see *Machine core*); `Poles.compose` → `pipe`;
-  the alternative body bundles are
-  `FoldBody`, `TheseBody`, `EitherBody`, `LensBody`, `ProfunctorBody` with
-  their fuse/unfuse and lens-bridge names spelled out, and they ship as
-  examples in `circuits-examples` `Example.BodyZoo`.
-- Polynomial/shared/linear: `Poly.Global` → `Constant` (`Point` remains the
-  global-element constructor); `AlgShared` → `SharedTrace`;
-  `BangWeaken.discardE` → `weaken`; `Linear.distL`/`distR` →
-  `affineDistL`/`affineDistR`. `Circuit.Category.(<|)` is deleted (it
-  duplicated `$`); `|>` and `<.` stay.
-- The `Circuit` umbrella exports the categorical `dagger` (Poly's hidden
-  there), exports `Point`, and no longer hides `run` — `Circuit.Syntax.run`
-  stands alone as the fold.
-- The unused `Circuit.Category.Pointed` class and
-  `Circuit.Machine.processOf` helper are removed from the public API.
+- `Post` no longer carries a separate `channel` field or `mkChannelPost`
+  constructor. Seat and channel subscriptions are audience names in `to`, and
+  `deliversTo` is audience intersection for every post.
+- Removed exposed modules: `Circuit.Algebra`, `Circuit.Dagger`,
+  `Circuit.Discrete`, `Circuit.Ends`, `Circuit.Free`, `Circuit.Layer`,
+  `Circuit.Loop`, and `Circuit.Sym`. The old standalone free/layer
+  representations are replaced by the `Syntax` / `Trace` / `Net` families.
+- The `Ends` / `Out` / `In`, box, queue, `openSTM`, and `openIO` APIs and the
+  `Circuit.Discrete` discharge operators have no same-named core replacement.
+- `Net` no longer exports its constructors; `enrich` and `sift` are removed.
+  Dagger naming is now `dagger`, `daggerNet`, and `daggerSMC`. Hyper no longer
+  exports `encodeFree`, `flatten`, `encodeEither`, or `runEither`; the
+  function-category constant constructor is `baseHyper`.
+- `Circuit.Poly` removes `morphAt`, `parT`, and the value-level composition
+  unitors/associators. Use `ParT`, `CompUnit*`, and `CompAssoc*` through
+  `runMorphism`; `nestedToComp` / `compToNested` and the tensor unitors remain.
+- `Circuit.Category.(<|)`, `Circuit.Tensor.Braided`, `Action`, `ambient`, and
+  `ambientBy` are removed. Symmetric and traced structure now use the current
+  Tensor/Traced classes.
 
-*Machine core*
+*Verification and dependencies*
 
-- `Circuit.Machine` hosts the factored machine: `Body` (init/commit/emit),
-  `Step` (the one-tick arrow, re-exported from `Circuit.Step`),
-  `Moore`/`MooreP`/`MooreT` (the Const-target corner, its polynomial
-  interface, and the channel sealed behind the body), and `Poles`
-  (init/commit/emit ends). Runners `scan`, `fold`, `scanProcess`,
-  `foldProcess`, and `scanT` live here, beside `delay`;
-  `fuse` lands a body back at the tick.
-- `feedback` leaves the public API. The strict-body alternative to the
-  lazy `(,)` knot — the previous output component fed back as the next
-  tick's second input, seeded — is wiring a client composes from `delay`
-  and `moore` over its own body legs; it is not a primitive of the core.
-  `trace` remains the fixed-point knot, `delay` the explicit seed.
-- Bodies, Moore machines, and poles are factorisations of the one
-  `Step`/`Body` shape over a channel, under tensors `t t'`, in a base
-  arrow `arr`; the zoo's `Cell` is the same factorisation with the seed at
-  the tensor's unit.
-
-*Free traced syntax*
-
-- `Circuit.Trace` is the free traced monoidal category (`FreeTrace t arr`),
-  replacing the old `Circuit.Loop`: signature `SigCompose :+: SigTrace`,
-  constructors `Lift` and `trace`, and the `Knot` existential normal form
-  (`Wire`, `Iteration`). It documents the Central Sliding side-condition
-  (Benton–Hyland Def 3.2): the free normal form is sound over a premonoidal
-  base only when structural maps are central.
-- `Circuit.Syntax` is the generic substrate and its interpretation
-  (`eval`, `run`, `Lift`).
-- `Circuit.Net` is wiring with bimonoid rows; `melt` forgets wiring into
-  `FreeTrace`: `melt :: (Symmetric w arr, Trace w arr) => Net w arr a b ->
-  FreeTrace w arr a b`, with the law `run @Net = eval . melt` (same-tensor
-  only; the cross-tensor spelling is not restored). Constructors carry the
-  precise structural constraints: `Copy`/`Discard` require `CopyDiscard`,
-  `Merge`/`Zero` require `MergeZero`. `daggerNet`/`daggerSMC` transpose
-  nets built over `Dagger`.
-- `Circuit.Stream` holds the neutral stream interface (`Uncons`, `Snoc`)
-  used by stream runners.
-- `Circuit.Span` (spans, `bodyFromSpan`/`spanFromBody`) and
-  `Circuit.Pullback` (linear cotangent maps for reverse mode) fill the
-  equipment ladder.
-
-*Polynomial interfaces*
-
-- `Circuit.Poly` promotes polynomial expressions to a kind, with the `Eval`
-  GADT witnessing the value shape, position/direction families `Pos`/`Dir`,
-  and the `PTensor` Dirichlet product. `Constant` introduces a constant
-  position; `Point` remains the global-element constructor.
-
-*Connectives and scheduling*
-
-- `Circuit.Linear` adds linear-logic classes: `Lolli` (internal hom) and
-  `Exponential` with `Bang`/`WhyNot` modalities; weakening is `weaken`, and
-  the one-way affine distributors are `affineDistL`/`affineDistR` (unlike
-  the invertible arrow-generic `Tensor.distl`/`distr`).
-- `Circuit.Shared` gives shared-medium fusion (`sharedBy`) over a feedback
-  channel, driven by a `Schedule` and `Pick` (`PickL`/`PickR`/`Both Bias`),
-  receipt transcripts, and the `Stamped` boundary token; the free syntax is
-  `SharedTrace`.
-- `Circuit.Tensor.superpose` fuses two independent-feedback bodies when the
-  tensor matches.
-- `Circuit.Bimonoid` splits the structural rules into `Copy`/`Discard`
-  (`CopyDiscard`) and `Merge`/`Zero` (`MergeZero`), and hosts the free
-  dagger category (`Dagger`, `dagger`): the interlock that dualises the
-  laws (fwd copy = bwd merge).
-
-*Structural ladder*
-
-- `Circuit.Traced` is the structural class ladder: `Assoc`, `OuterSwap`,
-  `Strength`, `Trace`; instances for `(->)` and `K m` over the `(,)`,
-  `Either`, and `These` tensors. `Unfold` lives here too: coiteration over
-  a grammar, with `Nu` the run's output shape.
-
-*Oracles*
-
-- The `circuits-axioma` executable and its `Axioma.*` topic modules witness
-  bimonoid laws, machine conversions, centrality, shared-medium scheduling,
-  and polynomial poles — including the new structural pins: per-tensor
-  outerSwap involution and decomposition, braid involution at `(,)` /
-  `Either` / `These` / `K m`, and the derived `innerSwap` involution and
-  decomposition (nondegenerate: distinct values in all three positions).
-
-*Removed / merged (cumulative over both consolidations)*
-
-- Retired names and where they went: `Yank`/`yank` → `Trace`/`trace`;
-  `Slide`/`slide` → `OuterSwap`/`outerSwap`; `Action` → `Symmetric`;
-  free-syntax `Trace` → `FreeTrace`; `SigYank`/`YankBody` → `SigTrace`;
-  `TraceC`/`FreeSMC` removed; `plus`/`plusT`/`SigPlus` →
-  `merge`/`mergeT`/`SigMerge`; `transpose`/`mirrorNet`/`mirrorSMC` →
-  `dagger`/`daggerNet`/`daggerSMC`; `Step.run` → `Step.step`;
-  `register` → `feedback`; `Poles.compose` → `pipe`; `FBody`/`TBody`/
-  `SBody`/`LBody`/`PBody` → `FoldBody`/`TheseBody`/`EitherBody`/`LensBody`/
-  `ProfunctorBody`; `Global` → `Constant`; `AlgShared` → `SharedTrace`;
-  `discardE` → `weaken`; `distL`/`distR` → `affineDistL`/`affineDistR`;
-  `(<|)` deleted. The phantom guide names `sift`, `freeze`, `enrich`, and
-  `lower` never had source referents; their documentation claims are
-  removed, not preserved. `melt`, in contrast, was restored with a real
-  referent (see `Circuit.Net`).
-- `Circuit.Loop` is retired; use `Circuit.Trace`.
-- `Circuit.Ends`, the intermediate `Circuit.Poles` module, and
-  `Circuit.Equip` are retired; the surviving ends vocabulary is `Poles` in
-  `Circuit.Machine` and the one-tick arrow in `Circuit.Step`.
-- `Circuit.Channel` and `Circuit.System` are retired, with `SystemT` and
-  `mooreSystem` superseded by the `Machine`/`Body` families.
-- `Circuit.Moore` and `Circuit.Process` no longer exist as modules; the
-  Moore machine and its process spellings live in `Circuit.Machine`.
-  `Circuit.Par`, `Circuit.Optic`, `Circuit.Layer`, and `Circuit.Dagger`
-  were withdrawn in the second consolidation.
-- `Circuit.Fragment` and its bundled `SigBimonoid` are gone; free syntax is
-  built from the generic substrate in `Circuit.Syntax` plus the signature
-  modules `Circuit.Trace` and `Circuit.Net`.
-- `Circuit.Rel` (finite relations, the two-grade reference semantics) moved
-  to the sibling package `circuits-rel`, along with the `FinRel` topic of
-  the oracle runner (now `circuits-rel-axioma`). The `Circuit` umbrella no
-  longer re-exports it.
-- `Circuit.Free`, `Circuit.Sym`, `Circuit.Algebra`, `Circuit.Classes`,
-  `Circuit.Monoidal`, `Circuit.Strength`, `Circuit.Adjunction`,
-  `Circuit.Signature`, `Circuit.Box`, `Circuit.Queue`, `Circuit.Loopd`, and
-  `Circuit.Dup` are gone; their contents are merged or renamed as above.
+- The public `Circuit.Axioma.Test` assertion/group/finite-enumeration kit and
+  `circuits-axioma` executable are new. The dispatcher provides `all`, 17
+  topics, and package/topic/axioms verbosity.
+- The library requires `base >=4.20`, `containers`, and `these`; the 0.2
+  dependencies on `profunctors` and `stm` are gone. The executable additionally
+  uses `optparse-applicative`.
 
 ## 0.2.0.0 — 2026-07-20
 

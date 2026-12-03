@@ -28,29 +28,34 @@ postAxioms :: [Axiom]
 postAxioms =
   [ assert
       "only the root constructors are parentless; replies and syntheses cite exact ids"
-      ( let channelRoot = mkChannelPost "alice" "room" ["bob"] () :: Post String ()
-            reply = replyTo "bob" 3 channelRoot ()
+      ( let root = mkPost "alice" ["bob"] () :: Post String ()
+            reply = replyTo "bob" 3 root ()
             merged = synthesis "sum" [] [2, 0, 2] ()
-         in isNothing (channel p0)
-              && channel channelRoot == Just "room"
-              && to channelRoot == ["bob"]
+         in to root == ["bob"]
               && null (thread p0)
-              && null (thread channelRoot)
+              && null (thread root)
               && thread reply == [3]
               && thread merged == [0, 2]
       ),
     assert
-      "a reply cites its parent, inherits its channel, and readdresses its audience"
-      ( let parent = mkChannelPost "alice" "room" ["bob", "carol"] "parent"
+      "a reply cites its parent and readdresses its audience"
+      ( let parent = mkPost "alice" ["bob", "carol"] "parent"
             reply = replyTo "bob" 4 parent "reply"
          in thread reply == [4]
-              && channel reply == Just "room"
               && to reply == ["alice", "carol"]
       ),
     assert
-      "synthesis normalises parents and carries no channel"
-      ( thread (synthesis "sum" ["audience"] [3, 1, 3, 2] ()) == [1, 2, 3]
-          && isNothing (channel (synthesis "sum" [] [0] ()))
+      "a self-reply excludes the replier from the complete audience and does not self-deliver"
+      ( let parent = mkPost "alice" ["bob", "alice"] "parent"
+            reply = replyTo "alice" 4 parent "reply"
+         in to reply == ["bob"]
+              && not (deliversTo reply ["alice"])
+              && deliversTo reply ["bob"]
+      ),
+    assert
+      "synthesis normalises parents and uses its explicit audience"
+      ( let merged = synthesis "sum" ["audience"] [3, 1, 3, 2] ()
+         in thread merged == [1, 2, 3] && to merged == ["audience"]
       ),
     assert
       "branches unfolds exact parent ids in normalised order"
@@ -121,14 +126,14 @@ postAxioms =
          in null (branchesByIndex [selfPost] (replyTo "reply" 0 selfPost ()))
       ),
     assert
-      "channel addressing overrides the resolved audience"
-      ( let p = mkChannelPost 1 9 [2, 3] () :: Post Int ()
+      "a channel name is an ordinary audience name"
+      ( let p = mkPost 1 [9] () :: Post Int ()
          in deliversTo p [9]
               && not (deliversTo p [2])
               && not (deliversTo p [3])
       ),
     assert
-      "unchannelled delivery uses audience intersection and empty audiences discard"
+      "delivery uses audience intersection and empty audiences discard"
       ( let p = mkPost 1 [2, 3] () :: Post Int ()
             discarded = mkPost 1 [] () :: Post Int ()
          in deliversTo p [3]
@@ -150,16 +155,18 @@ postAxioms =
               && not (deliversTo named [""])
       ),
     assert
-      "a reply to an unchannelled parent stays unchannelled"
-      ( let parent = mkPost "a" ["b"] () :: Post String ()
+      "a reply retains a subscribed name in its readdressed audience"
+      ( let parent = mkPost "a" ["room"] () :: Post String ()
             reply = replyTo "b" 0 parent ()
-         in isNothing (channel reply) && thread reply == [0]
+         in to reply == ["a", "room"]
+              && deliversTo reply ["room"]
+              && thread reply == [0]
       ),
     assert
       "post conses newest-first while watch reads addressed posts oldest-first"
       ( let first = mkPost "a" ["me"] (1 :: Int) :: Post String Int
             skipped = mkPost "x" ["other"] 0 :: Post String Int
-            second = mkChannelPost "b" "room" [] 2 :: Post String Int
+            second = mkPost "b" ["room"] 2 :: Post String Int
             lg = post second (post skipped (post first (emptyLog @String @Int @[Post String Int])))
          in watch @String @Int @[Post String Int] ["me", "room"] lg == [first, second]
               && watch @String @Int @[Post String Int] ["me"] lg == [first]
@@ -169,7 +176,7 @@ postAxioms =
       "inbox append and uncons preserve order and skip non-matching posts"
       ( let first = mkPost "a" ["me"] (1 :: Int) :: Post String Int
             skipped = mkPost "x" ["other"] 0 :: Post String Int
-            second = mkChannelPost "b" "room" [] 2 :: Post String Int
+            second = mkPost "b" ["room"] 2 :: Post String Int
             inbox0 = emptyInbox @String @Int @[Post String Int] ["room", "me"]
             inbox1 = appendInbox second (appendInbox skipped (appendInbox first inbox0))
          in case unconsInbox @String @Int inbox1 of

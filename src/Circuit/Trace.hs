@@ -36,8 +36,6 @@ module Circuit.Trace
 
     -- * One-knot normal form
     Knot (..),
-    Wire,
-    Iteration,
   )
 where
 
@@ -160,13 +158,6 @@ data Knot (t :: Type -> Type -> Type) arr a b where
   -- | Tie a feedback loop. The tensor @t@ carries the hidden channel @s@.
   Knot :: arr (t s a) (t s b) -> Knot t arr a b
 
--- | A traced circuit over plain functions with the cartesian tensor.
-type Wire = Knot (,) (->)
-
--- | A traced circuit over plain functions with the cocartesian tensor:
--- one iteration.
-type Iteration = Knot Either (->)
-
 -- $examples
 --
 -- >>> run (Arr (+1) :: Knot (,) (->) Int Int) 5
@@ -178,13 +169,13 @@ type Iteration = Knot Either (->)
 -- For the @(,)@ tensor the channel value is self-referential, so the body
 -- must not force the channel before producing its constructor:
 --
--- >>> run (Knot (\ ~(ns, ()) -> (0 : ns, take 3 ns)) :: Wire () [Int]) ()
+-- >>> run (Knot (\ ~(ns, ()) -> (0 : ns, take 3 ns)) :: Knot (,) (->) () [Int]) ()
 -- [0,0,0]
 --
 -- The cocartesian tensor iterates: 'Left' feeds back, 'Right' exits.
 --
 -- >>> let cd = either (\n -> if n > 0 then Left (n - 1) else Right n) (\n -> if n > 0 then Left (n - 1) else Right n)
--- >>> run (Knot cd :: Iteration Int Int) 5
+-- >>> run (Knot cd :: Knot Either (->) Int Int) 5
 -- 0
 --
 -- Composition keeps the normal form: two knots fuse into one.
@@ -239,8 +230,6 @@ instance (Bifunctor t) => Functor (Knot t (->) a) where
 -- arrow as 'Arr', and 'bind' folds a 'Knot' by tracing the mapped body.
 instance Layer (Knot t) where
   type Law (Knot t) arr' = Trace t arr'
-
-  type Run (Knot t) arr = Trace t arr
 
   type Bind (Knot t) arr = ()
 

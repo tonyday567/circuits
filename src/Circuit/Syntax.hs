@@ -44,9 +44,9 @@
 -- * @run@ Net — free symmetric monoidal category with bimonoid (in "Circuit.Net")
 --
 -- 'Law' says what the /target/ category must satisfy to receive a 'bind'
--- fold; 'Run' says what the /base/ category must satisfy for a same-category
--- 'run'; and 'Bind' captures any extra source constraints needed when the
--- free syntax has structural rows. The hom-set isomorphism is stated once,
+-- fold, and hence what the /base/ category must satisfy for a same-category
+-- 'run'; 'Bind' captures any extra source constraints needed when the free
+-- syntax has structural rows. The hom-set isomorphism is stated once,
 -- generically:
 --
 -- @
@@ -182,14 +182,8 @@ type arr :~> arr' = forall x y. arr x y -> arr' x y
 -- * 'bind' folds the free syntax into any 'Law'-abiding target.
 class Layer (f :: Cat2 -> Cat2) where
   -- | What the target category must satisfy to receive a 'bind' fold.
-  -- 'run' only needs the base category's own structure.
+  -- 'run' requires the same structure on the base category.
   type Law f (arr' :: Cat2) :: Constraint
-
-  -- | What the base category must satisfy to receive a 'run' fold back into
-  -- itself.  Defaults to no extra constraints.
-  type Run f (arr :: Cat2) :: Constraint
-
-  type Run f arr = ()
 
   -- | Extra constraints the /source/ category must satisfy for a 'bind'
   -- fold.  Defaults to no extra constraints.
@@ -203,11 +197,9 @@ class Layer (f :: Cat2 -> Cat2) where
   -- | Fold the free syntax into the same base category.
   --
   -- Defaults to @'bind' 'id'@, so the single eliminator vocabulary is
-  -- coherent wherever it type-checks. Instances may still override this
-  -- with a direct implementation if the weaker constraints of 'Run' do
-  -- not already imply 'Law' and 'Bind'.
+  -- coherent wherever it type-checks.
   run ::
-    (Run f arr, Law f arr, Bind f arr) =>
+    (Law f arr, Bind f arr) =>
     f arr a b ->
     arr a b
   run = bind id
@@ -248,7 +240,6 @@ instance (Category arr) => Category (Free arr) where
 -- the target category's composition.
 instance Layer Free where
   type Law Free arr' = Category arr'
-  type Run Free arr = Category arr
   type Bind Free arr = ()
   unit = FreeLift
   bind :: forall arr' arr a b. (Law Free arr') => (arr :~> arr') -> Free arr a b -> arr' a b

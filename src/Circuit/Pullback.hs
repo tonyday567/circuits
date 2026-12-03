@@ -114,22 +114,18 @@ instance Trace (,) Pullback where
      in db
   {-# INLINE trace #-}
 
--- | Pullback-instance of the comonoid structure.
+-- | The comonoid instances are the reversed cotangents of forward 'merge'
+-- and 'zero': 'copy' duplicates a cotangent, and 'discard' returns the unit
+-- cotangent.
 --
--- Copy's pullback is addition; discard's pullback is the zero
--- cotangent.  These are not used by the transposition step of reverse-mode
--- AD (which encodes structural rows as @Lift@s to avoid channel-type
--- constraints), but they make 'Pullback' a full bimonoid carrier.
+-- These are not used by the transposition step of reverse-mode AD (which
+-- encodes structural rows as @Lift@s to avoid channel-type constraints), but
+-- they make 'Pullback' a full bimonoid carrier.
 --
 -- >>> runPullback (copy :: Pullback Int (Int, Int)) 3
 -- (3,3)
 -- >>> runPullback (discard :: Pullback Int ()) 5
 -- ()
---
--- Copying and discarding are linear as they stand and do not use an
--- @Additive (->) a@ constraint. The instance carries the constraint only
--- because the class head requires it; do not read it as implying that
--- addition happens here.
 instance Copy Pullback a where
   copy = Pullback (\b -> (b, b))
   {-# INLINE copy #-}
@@ -138,9 +134,9 @@ instance Discard Pullback a where
   discard = Pullback (const ())
   {-# INLINE discard #-}
 
--- | Pullback-instance of the additive/monoid structure.
---
--- Addition's pullback is copying; zero's pullback is discarding.
+-- | The monoid instances are the reversed cotangents of forward 'copy' and
+-- 'discard': 'merge' combines cotangents with the base 'merge', and 'zero'
+-- obtains the zero cotangent from the base 'zero'.
 --
 -- >>> runPullback (merge :: Pullback (Int, Int) Int) (1, 2)
 -- 3

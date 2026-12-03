@@ -57,6 +57,7 @@ import Prelude hiding (curry, id, uncurry, (.))
 -- $setup
 -- >>> import Circuit.Channel (Channel (..))
 -- >>> import Circuit.Tensor (Const (..))
+-- >>> import Control.Monad (replicateM)
 
 -- | A named executable law or assertion. Extensional equations carry a
 -- reusable input predicate and finite witness inputs; assertions preserve
@@ -241,15 +242,21 @@ enumCartesian xs ys = [(x, y) | x <- xs, y <- ys]
 allBoolFns :: forall a. (Bounded a, Enum a) => [a -> Bool]
 allBoolFns = map (\bits a -> bits !! fromEnum a) (replicateM (fromEnum (maxBound :: a) + 1) [False, True])
 
--- | All functions from a pair of finite bounded enumerable values to 'Bool'.
+-- | All functions on pairs drawn from the supplied finite enumeration.
 --
--- Pairs do not have an 'Enum' instance in current GHC, so we enumerate the
--- underlying values explicitly and index into the truth table.
-pairBoolFns :: forall b. (Enum b) => [b] -> [(b, b) -> Bool]
-pairBoolFns bs = map (\bits (b1, b2) -> bits !! (fromEnum b1 * n + fromEnum b2)) (replicateM (n * n) [False, True])
-  where
-    n = length bs
+-- The truth tables are indexed by the supplied values, so singleton and
+-- non-contiguous enumerations remain total.
+--
+-- >>> map (\f -> f (True, True)) (pairBoolFns [True])
+-- [False,True]
+-- >>> map (\f -> map f (enumCartesian "ac" "ac")) (pairBoolFns "ac") == replicateM 4 [False, True]
+-- True
+pairBoolFns :: forall b. (Eq b) => [b] -> [(b, b) -> Bool]
+pairBoolFns bs = enumFunctions (enumCartesian bs bs) [False, True]
 
 -- | Boolean-valued pair functions rendered as {0,1}-valued 'Double' functions.
-pairDoubleFns :: (Enum b) => [b] -> [(b, b) -> Double]
+--
+-- >>> and [d p == (if b p then 1 else 0) | (b, d) <- zip (pairBoolFns "ac") (pairDoubleFns "ac"), p <- enumCartesian "ac" "ac"]
+-- True
+pairDoubleFns :: (Eq b) => [b] -> [(b, b) -> Double]
 pairDoubleFns bs = map (\k p -> if k p then 1 else 0) (pairBoolFns bs)

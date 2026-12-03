@@ -260,7 +260,7 @@ import Circuit.Channel
 import Circuit.Hyper
 import Circuit.Linear
 import Circuit.Net
-import Circuit.Poly hiding (Lens, dagger)
+import Circuit.Poly hiding (Lens)
 import Circuit.Post
 import Circuit.Pullback
 import Circuit.Shared

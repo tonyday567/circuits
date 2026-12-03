@@ -20,10 +20,11 @@
 -- ('SigPar', 'SigSwap', the 'SMC' syntax and its 'daggerSMC') is
 -- the layer on top of the generic free-construction substrate in
 -- "Circuit.Syntax"; 'Net' extends it with structural rows for the bimonoid
--- operations: copy, discard, addition, and zero.  Where 'FreeTrace' keeps
--- only 'Lift' arrows and 'trace' in normal form, 'Net' keeps the wiring
--- inspectable — the difference between wiring you can read backwards and
--- wiring that has been folded into a single loop.
+-- operations: copy, discard, addition, and zero. 'FreeTrace' retains 'Lift'
+-- arrows, sequential composition, and nested 'trace' syntax; it is not
+-- normalised to one loop. 'Net' keeps the wiring inspectable — wiring you can
+-- read backwards — whereas @Knot@ is the one-loop normal form over a
+-- base-arrow body.
 --
 -- The bimonoid rows are the dagger's fixed structure: they live in
 -- "Circuit.Bimonoid" alongside the 'Dagger' type, and 'Bm.BimonoidT' is
@@ -350,7 +351,6 @@ melt = evalInto Lift
 -- embedding, but must be verified for custom @h@).
 instance Layer (Syntax (SigCompose :+: SigPar w :+: SigSwap w :+: SigCopy w :+: SigDiscard w :+: SigMerge w :+: SigZero w)) where
   type Law (Syntax (SigCompose :+: SigPar w :+: SigSwap w :+: SigCopy w :+: SigDiscard w :+: SigMerge w :+: SigZero w)) arr' = Symmetric w arr'
-  type Run (Syntax (SigCompose :+: SigPar w :+: SigSwap w :+: SigCopy w :+: SigDiscard w :+: SigMerge w :+: SigZero w)) arr = Symmetric w arr
   type Bind (Syntax (SigCompose :+: SigPar w :+: SigSwap w :+: SigCopy w :+: SigDiscard w :+: SigMerge w :+: SigZero w)) arr = ()
   unit = Lift
   bind ::

@@ -23,7 +23,7 @@ module Circuit.Linear
     mix,
 
     -- * Linear implication (internal hom)
-    Lolli (..),
+    Hom (..),
 
     -- * Exponentials
     Exponential (..),
@@ -137,52 +137,44 @@ mix = absurd
 
 -- | Closed monoidal structure: @A ⊸ B@ is the right adjoint of tensor.
 --
--- Maps @A ⊗ B -> C@ correspond to maps @A -> B ⊸ C@ via 'curryL'/'uncurryL'.
+-- Maps @A ⊗ B -> C@ correspond to maps @A -> B ⊸ C@ via 'curryH'/'uncurryH'.
 -- 'evalLinear' is the counit @A ⊗ (A ⊸ B) -> B@ (hom on the right of the tensor).
--- That is the existing Chu convention; it differs from @uncurryL id@ by a
--- 'Circuit.Tensor.braid'.  'lolli' is identity on the implication object, used to mention
--- it.
+-- That is the existing Chu convention; it differs from @uncurryH id@ by a
+-- 'Circuit.Tensor.braid'.
 --
 -- Kind is fixed to 'Type' so type applications stay concrete (GHC 9.14
 -- panics on kind-polymorphic @TypeApplications@ here).
-class (Category arr) => Lolli (t :: Type -> Type -> Type) (arr :: Type -> Type -> Type) where
+class (Category arr) => Hom (t :: Type -> Type -> Type) (arr :: Type -> Type -> Type) where
   -- | The implication object @A ⊸ B@.
   --
   -- Indexed by the base arrow as well as the tensor, so @(->)@ and
   -- @Mat@ can both close @(,)@ without colliding.
-  type LolliT t arr a b :: Type
-
-  -- | Identity at the implication object.  The argument is a type proxy.
-  lolli ::
-    arr a b ->
-    arr (LolliT t arr a b) (LolliT t arr a b)
+  type HomT t arr a b :: Type
 
   -- | Evaluation counit @A ⊗ (A ⊸ B) -> B@.
   evalLinear ::
-    arr (t a (LolliT t arr a b)) b
+    arr (t a (HomT t arr a b)) b
 
   -- | Curry the left factor: @(A ⊗ B -> C) -> (A -> B ⊸ C)@.
-  curryL ::
+  curryH ::
     arr (t a b) c ->
-    arr a (LolliT t arr b c)
+    arr a (HomT t arr b c)
 
   -- | Uncurry the left factor: @(A -> B ⊸ C) -> (A ⊗ B -> C)@.
-  uncurryL ::
-    arr a (LolliT t arr b c) ->
+  uncurryH ::
+    arr a (HomT t arr b c) ->
     arr (t a b) c
 
 -- | Cartesian closed structure on functions: implication collapses to
 -- function space.
-instance Lolli (,) (->) where
-  type LolliT (,) (->) a b = a -> b
-  lolli _ = id
-  {-# INLINE lolli #-}
+instance Hom (,) (->) where
+  type HomT (,) (->) a b = a -> b
   evalLinear (a, f) = f a
   {-# INLINE evalLinear #-}
-  curryL f a b = f (a, b)
-  {-# INLINE curryL #-}
-  uncurryL g (a, b) = g a b
-  {-# INLINE uncurryL #-}
+  curryH f a b = f (a, b)
+  {-# INLINE curryH #-}
+  uncurryH g (a, b) = g a b
+  {-# INLINE uncurryH #-}
 
 -- * Exponentials (! and ?)
 
@@ -197,8 +189,9 @@ instance Lolli (,) (->) where
 --   only weakening.
 -- * @?A@ has its unit rule ('WhyNotIntro') and its ⅋-monoid structure
 --   ('WhyNotMonoid': 'mergeE' and 'zeroE').  In the vocabulary of
---   'Circuit.Bimonoid', these are the 'Circuit.Bimonoid.CoAffine' half
---   (the unit) and the 'Circuit.Bimonoid.CoRelevant' half (the merge).
+--   'Circuit.Bimonoid', these correspond respectively to
+--   'Circuit.Bimonoid.Zero' (the unit) and 'Circuit.Bimonoid.Merge' (the
+--   merge).
 class (Tensor t arr) => Exponential t arr where
   type Bang t arr a :: Type
   type WhyNot t arr a = result | result -> a
@@ -258,7 +251,7 @@ instance BangWeaken (,) (->) where
   {-# INLINE derelict #-}
 
 instance WhyNotIntro (,) (->) where
-  introduce x = [x]
+  introduce = pure
   {-# INLINE introduce #-}
 
 instance WhyNotMonoid (,) Either (->) where
