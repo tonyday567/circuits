@@ -332,7 +332,7 @@ sharedAxioms =
           ts = transcriptSharedBy alt f g 0 (replicate 4 (1, 1))
           preStates = take 5 (iterate (fst . chooseS alt) 0)
           picks = map (snd . chooseS alt) preStates
-       in map stamp ts == take 4 picks,
+       in map receipt ts == take 4 picks,
     -- The Both payloads are the bodies' solo runs only because these
     -- bodies are state-independent; a state-touching body couples its run
     -- to the shared channel (the centrality oracles above measure exactly
@@ -347,7 +347,7 @@ sharedAxioms =
           solo :: ((s, a) -> (s, b)) -> s -> [a] -> [b]
           solo _ _ [] = []
           solo h s (x : xs) = let (s', y) = h (s, x) in y : solo h s' xs
-       in map stamp ts == [Both LeftFirst, Both LeftFirst, Both LeftFirst]
+       in map receipt ts == [Both LeftFirst, Both LeftFirst, Both LeftFirst]
             && map stamped ts
               == zipWith These (solo f 0 [1, 2, 3]) (solo g 0 [10, 20, 30]),
     -- The pointing conjecture (equip-next phase 7): marks/stamps are the
@@ -362,17 +362,17 @@ sharedAxioms =
           g (s, c) = (s, c * 2)
           ts0 = transcriptSharedBy alt f g 0 (replicate 2 (1, 1))
           ts1 = transcriptSharedBy alt f g 1 (replicate 2 (1, 1))
-       in map stamp ts0 == [PickR, PickL]
-            && map stamp ts1 == [PickL, PickR]
+       in map receipt ts0 == [PickR, PickL]
+            && map receipt ts1 == [PickL, PickR]
             && ts0 /= ts1,
     -- Stamped free theorem: the stamp is an occurrence receipt untouched
     -- by payload mapping; only the payload moves.
     assert "Stamped fmap preserves stamp (Int token)" $
       let s = Stamped 7 ("hello" :: String)
-       in stamp (fmap reverse s) == (7 :: Int) && stamped (fmap reverse s) == "olleh",
+       in receipt (fmap reverse s) == (7 :: Int) && stamped (fmap reverse s) == "olleh",
     assert "Stamped fmap preserves stamp (Bool token)" $
       let s = Stamped True (10 :: Int)
-       in stamp (fmap (+ 1) s) && stamped (fmap (+ 1) s) == 11
+       in receipt (fmap (+ 1) s) && stamped (fmap (+ 1) s) == 11
   ]
 
 sharedTopic :: Verbosity -> IO [Bool]

@@ -161,18 +161,18 @@ instance (Monad m) => Shared (,) (K m) where
 -- The stamp is untouched by payload mapping:
 --
 -- @
--- stamp (fmap f s) = stamp s
+-- receipt (fmap f s) = receipt s
 -- stamped (fmap f s) = f (stamped s)
 -- @
 --
 -- >>> let s = Stamped 42 "hello"
--- >>> stamp (fmap reverse s)
+-- >>> receipt (fmap reverse s)
 -- 42
 -- >>> stamped (fmap reverse s)
 -- "olleh"
 data Stamped r a = Stamped
   { -- | Occurrence token / receipt.  Not touched by 'fmap'.
-    stamp :: r,
+    receipt :: r,
     -- | The labelled payload.
     stamped :: a
   }

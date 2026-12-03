@@ -184,8 +184,8 @@
 --
 -- "Circuit.Uncons" is the neutral stream interface: `Uncons` destructs a
 -- stream of tokens, `Cons` and `Snoc` construct one. It knows nothing about
--- channels or state — only about streams. "Circuit.Post" adds addressed posts,
--- causal ancestry, and stream-generic logs and inboxes.
+-- channels or state — only about streams. "Circuit.Post" adds stamped posts
+-- with authorship, explicit routes, and claimed provenance.
 --
 -- === Helpers
 --

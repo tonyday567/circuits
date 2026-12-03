@@ -1,4 +1,4 @@
--- | Postal structure, ancestry, delivery, and receipt oracles.
+-- | Postal identity, authorship, routing, and provenance oracles.
 module Axioma.Post
   ( postTopic,
   )
@@ -7,210 +7,79 @@ where
 import Axioma.Common (Verbosity (..), checkAxiom)
 import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Post
-import Circuit.Shared (Stamped (..))
-import Circuit.Uncons (These (..))
-import Data.Map qualified as Map
-import Data.Maybe (isNothing)
 
 p0, p1 :: Post String String
-p0 = mkPost "alice" ["bob"] "zero"
-p1 = mkPost "bob" ["alice", "carol"] "one"
-
-r1, r2 :: Post String String
-r1 = replyTo "carol" 1 p1 "reply"
-r2 = replyTo "alice" 2 r1 "next"
-
-cycle0, cycle1 :: Post String ()
-cycle0 = (mkPost "a" [] ()) {thread = [1]}
-cycle1 = (mkPost "b" [] ()) {thread = [0]}
+p0 = mkPost 0 ["alice"] ["bob"] "zero"
+p1 = mkPost 1 ["bob"] ["alice", "carol"] "one"
 
 postAxioms :: [Axiom]
 postAxioms =
   [ assert
-      "only the root constructors are parentless; replies and syntheses cite exact ids"
-      ( let root = mkPost "alice" ["bob"] () :: Post String ()
-            reply = replyTo "bob" 3 root ()
-            merged = synthesis "sum" [] [2, 0, 2] ()
-         in to root == ["bob"]
-              && null (thread p0)
-              && null (thread root)
-              && thread reply == [3]
-              && thread merged == [0, 2]
+      "a fresh post carries its committed stamp, authors, routes, payload, and no claimed provenance"
+      ( (stamp p0, from p0, to p0, edge p0, post p0)
+          == (0, ["alice"], ["bob"], [], "zero")
       ),
     assert
-      "a reply cites its parent and readdresses its audience"
-      ( let parent = mkPost "alice" ["bob", "carol"] "parent"
-            reply = replyTo "bob" 4 parent "reply"
-         in thread reply == [4]
-              && to reply == ["alice", "carol"]
+      "a reply cites the actual parent stamp and readdresses its audience"
+      ( let r = replyTo 2 ["carol"] p1 "reply"
+         in stamp r == 2
+              && from r == ["carol"]
+              && to r == ["bob", "alice"]
+              && edge r == [1]
+              && post r == "reply"
       ),
     assert
-      "a self-reply excludes the replier from the complete audience and does not self-deliver"
-      ( let parent = mkPost "alice" ["bob", "alice"] "parent"
-            reply = replyTo "alice" 4 parent "reply"
-         in to reply == ["bob"]
-              && not (deliversTo reply ["alice"])
-              && deliversTo reply ["bob"]
+      "reply addressing excludes every reply author without selecting a primary author"
+      ( let parent = mkPost 0 ["alice", "bob"] ["carol", "bob"] () :: Post String ()
+            r = replyTo 1 ["bob", "carol"] parent ()
+         in from r == ["bob", "carol"]
+              && to r == ["alice"]
+              && edge r == [0]
       ),
     assert
-      "synthesis normalises parents and uses its explicit audience"
-      ( let merged = synthesis "sum" ["audience"] [3, 1, 3, 2] ()
-         in thread merged == [1, 2, 3] && to merged == ["audience"]
+      "anonymous authorship supplies no additional reply address"
+      ( let parent = mkPost 0 [] ["room"] () :: Post String ()
+            r = replyTo 1 ["bob"] parent ()
+         in from parent == []
+              && to r == ["room"]
       ),
     assert
-      "branches unfolds exact parent ids in normalised order"
-      ( branchesByIndex [p0, p1] r1 == [["carol", "bob"]]
-          && branchesByIndex [p0, p1, r1] r2 == [["alice", "carol", "bob"]]
+      "multiple authors are preserved as independent claims"
+      ( let p = mkPost 0 ["a", "b"] ["room"] () :: Post String ()
+         in from p == ["a", "b"]
+              && deliversTo p ["room"]
+              && not (deliversTo p ["a"])
+              && not (deliversTo p ["b"])
       ),
     assert
-      "exact ids resolve in an explicit map; positions are a separate convenience"
-      ( let seed = mkPost "a" [] (1 :: Int) :: Post String Int
-            second = mkPost "b" [] (2 :: Int)
-            sparse = Map.fromList [(10, seed), (11, second)]
-            byId = (mkPost "c" [] 0) {thread = [11]}
-            byPosition = (mkPost "c" [] 0) {thread = [1]}
-         in branches sparse byId == [["c", "b"]]
-              && null (branches sparse byPosition)
-              && branchesByIndex [seed, second] byPosition == [["c", "b"]]
-              && null (branchesByIndex [seed, second] byId)
+      "delivery uses only explicit routes"
+      ( let p = mkPost 0 ["a"] ["room"] () :: Post String ()
+         in deliversTo p ["room"]
+              && not (deliversTo p ["a"])
+              && not (deliversTo p ["other"])
       ),
     assert
-      "cone resolves senders by id, and coneByIndex resolves by position"
-      ( let seed = mkPost "a" [] (1 :: Int) :: Post String Int
-            second = mkPost "b" [] (2 :: Int)
-            sparse = Map.fromList [(10, seed), (11, second)]
-            byId = (mkPost "c" [] 0) {thread = [11]}
-            byPosition = (mkPost "c" [] 0) {thread = [1]}
-         in cone sparse byId == ["b", "c"]
-              && null (cone sparse byPosition)
-              && coneByIndex [seed, second] byPosition == ["b", "c"]
-              && null (coneByIndex [seed, second] byId)
+      "empty routes deliver nowhere and invoke no default"
+      ( let p = mkPost 0 ["a"] [] () :: Post String ()
+         in not (any (deliversTo p) [[], ["a"], ["room"], [""]])
       ),
     assert
-      "devastator's triangular ids resolve by id and not by list position"
-      ( let seed = mkPost "c0" [] (0 :: Int) :: Post String Int
-            tick1 = (mkPost "c0" [] 1) {thread = [0]}
-            tick2 = (mkPost "c0" [] 2) {thread = [1]}
-            triangular = Map.fromList [(0, seed), (1, tick1), (3, tick2)]
-            next = (mkPost "c0" [] 3) {thread = [3]}
-         in branches triangular next == [["c0", "c0", "c0", "c0"]]
-              && null (branchesByIndex [seed, tick1, tick2] next)
+      "provenance is exactly the producer's claim, including an unresolvable reference"
+      ( let p = Post 8 ["a"] [] [3, 7] () :: Post String ()
+            root = mkPost 9 ["a"] [] () :: Post String ()
+         in edge p == [3, 7]
+              && all (< stamp p) (edge p)
+              && edge root == []
       ),
     assert
-      "dangling and future parent ids are dropped, never resolved"
-      ( let sparse = Map.fromList [(0, p0), (2, p1)]
-            gap = (mkPost "c" [] "") {thread = [1]}
-            atSelf = (mkPost "c" [] "") {thread = [3]}
-         in null (branches sparse gap) && null (branches sparse atSelf)
-      ),
-    assert
-      "an exact parent id wins over the supplied parent object"
-      (branchesByIndex [p0, p1] (replyTo "child" 0 p1 "x") == [["child", "alice"]]),
-    assert
-      "synthesis has one path per parent and cone is its normalised union"
-      ( let merged = synthesis "sum" [] [2, 0] "sum"
-         in branchesByIndex [p0, p1, r1] merged
-              == [["sum", "alice"], ["sum", "carol", "bob"]]
-              && coneByIndex [p0, p1, r1] merged
-                == ["alice", "bob", "carol", "sum"]
-      ),
-    assert
-      "two-node ancestry cycles contribute no completed root branch"
-      ( let merged = synthesis "c" [] [1] ()
-         in null (branchesByIndex [cycle0, cycle1] merged)
-              && null (coneByIndex [cycle0, cycle1] merged)
-      ),
-    assert
-      "self-cycle ancestry contributes no completed root branch"
-      ( let selfPost = (mkPost "self" [] ()) {thread = [0]}
-         in null (branchesByIndex [selfPost] (replyTo "reply" 0 selfPost ()))
-      ),
-    assert
-      "a channel name is an ordinary audience name"
-      ( let p = mkPost 1 [9] () :: Post Int ()
-         in deliversTo p [9]
-              && not (deliversTo p [2])
-              && not (deliversTo p [3])
-      ),
-    assert
-      "delivery uses audience intersection and empty audiences discard"
-      ( let p = mkPost 1 [2, 3] () :: Post Int ()
-            discarded = mkPost 1 [] () :: Post Int ()
-         in deliversTo p [3]
-              && not (deliversTo p [4])
-              && not (deliversTo discarded [1, 2])
-      ),
-    -- The empty-recipient convention is the wire codec's: a decoded audience
-    -- holding a single empty name becomes [] before it reaches a post. What
-    -- circuits guarantees is that an empty audience delivers nowhere, and
-    -- that a named audience delivers by membership alone.
-    assert
-      "an empty audience delivers nowhere, whatever the subscriptions are"
-      ( let discarded = mkPost "a" [] () :: Post String ()
-            named = mkPost "a" ["a"] () :: Post String ()
-         in not (any (deliversTo discarded) [[], [""], ["a"], ["a", "b"], ["b"]])
-              && deliversTo named ["a"]
-              && deliversTo named ["b", "a"]
-              && not (deliversTo named ["b"])
-              && not (deliversTo named [""])
-      ),
-    assert
-      "a reply retains a subscribed name in its readdressed audience"
-      ( let parent = mkPost "a" ["room"] () :: Post String ()
-            reply = replyTo "b" 0 parent ()
-         in to reply == ["a", "room"]
-              && deliversTo reply ["room"]
-              && thread reply == [0]
-      ),
-    assert
-      "post conses newest-first while watch reads addressed posts oldest-first"
-      ( let first = mkPost "a" ["me"] (1 :: Int) :: Post String Int
-            skipped = mkPost "x" ["other"] 0 :: Post String Int
-            second = mkPost "b" ["room"] 2 :: Post String Int
-            lg = post second (post skipped (post first (emptyLog @String @Int @[Post String Int])))
-         in watch @String @Int @[Post String Int] ["me", "room"] lg == [first, second]
-              && watch @String @Int @[Post String Int] ["me"] lg == [first]
-              && null (watch @String @Int @[Post String Int] ["me"] (emptyLog @String @Int @[Post String Int]))
-      ),
-    assert
-      "inbox append and uncons preserve order and skip non-matching posts"
-      ( let first = mkPost "a" ["me"] (1 :: Int) :: Post String Int
-            skipped = mkPost "x" ["other"] 0 :: Post String Int
-            second = mkPost "b" ["room"] 2 :: Post String Int
-            inbox0 = emptyInbox @String @Int @[Post String Int] ["room", "me"]
-            inbox1 = appendInbox second (appendInbox skipped (appendInbox first inbox0))
-         in case unconsInbox @String @Int inbox1 of
-              These p rest ->
-                p == first
-                  && case unconsInbox @String @Int rest of
-                    This q -> q == second
-                    These q rest' ->
-                      q == second
-                        && case unconsInbox @String @Int rest' of
-                          That _ -> True
-                          _ -> False
-                    _ -> False
-              _ -> False
-      ),
-    assert
-      "inbox subscriptions retain their order and empty inboxes are exhausted"
-      ( let inbox = emptyInbox @String @Int @[Post String Int] ["room", "me"]
-            anonymous = emptyInbox @String @Int @[Post String Int] []
-         in inboxWho inbox == Just "room"
-              && inboxSubs inbox == ["room", "me"]
-              && isNothing (inboxWho anonymous)
-              && case unconsInbox @String @Int inbox of
-                That _ -> True
-                _ -> False
-      ),
-    assert
-      "Stamped reunion maps post bodies without touching receipts or addresses"
-      ( let receipt = Stamped (41 :: Int) (mkPost "alice" ["bob"] "body")
-            mapped = fmap (fmap reverse) receipt
-         in stamp mapped == 41
-              && body (stamped mapped) == "ydob"
-              && from (stamped mapped) == "alice"
-              && to (stamped mapped) == ["bob"]
+      "payload mapping preserves identity, authorship, routes, and provenance"
+      ( let p = Post 4 ["a", "b"] ["room"] [1, 3] "body" :: Post String String
+            q = reverse <$> p
+         in stamp q == stamp p
+              && from q == from p
+              && to q == to p
+              && edge q == edge p
+              && post q == "ydob"
       )
   ]
 
