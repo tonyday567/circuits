@@ -2,7 +2,7 @@
 {-# LANGUAGE TypeApplications #-}
 
 -- | Shared-medium scheduling and premonoidal centrality: 'Schedule'
--- decisions, 'sharedBy' gates, receipt transcripts, and the 'Stamped'
+-- decisions, 'sharedBy' gates, stamp transcripts, and the 'Stamped'
 -- free theorem.
 module Axioma.Shared
   ( sharedTopic,
@@ -12,7 +12,8 @@ where
 import Axioma.Common (Verbosity (..), checkAxiom)
 import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (id, (.), (.>))
-import Circuit.Shared (Pick (..), Schedule (..), SharedTrace, SigShared (..), Stamped (..), sharedBy, transcriptSharedBy)
+import Circuit.Post (Stamped (..))
+import Circuit.Shared (Pick (..), Schedule (..), SharedTrace, SigShared (..), sharedBy, transcriptSharedBy)
 import Circuit.Shared qualified as Shared
 import Circuit.Syntax (Syntax (..), eval, (:+:) (..))
 import Circuit.Syntax qualified as Syn
@@ -332,7 +333,7 @@ sharedAxioms =
           ts = transcriptSharedBy alt f g 0 (replicate 4 (1, 1))
           preStates = take 5 (iterate (fst . chooseS alt) 0)
           picks = map (snd . chooseS alt) preStates
-       in map receipt ts == take 4 picks,
+       in map stamp ts == take 4 picks,
     -- The Both payloads are the bodies' solo runs only because these
     -- bodies are state-independent; a state-touching body couples its run
     -- to the shared channel (the centrality oracles above measure exactly
@@ -347,13 +348,13 @@ sharedAxioms =
           solo :: ((s, a) -> (s, b)) -> s -> [a] -> [b]
           solo _ _ [] = []
           solo h s (x : xs) = let (s', y) = h (s, x) in y : solo h s' xs
-       in map receipt ts == [Both LeftFirst, Both LeftFirst, Both LeftFirst]
+       in map stamp ts == [Both LeftFirst, Both LeftFirst, Both LeftFirst]
             && map stamped ts
               == zipWith These (solo f 0 [1, 2, 3]) (solo g 0 [10, 20, 30]),
     -- The pointing conjecture (equip-next phase 7): marks/stamps are the
     -- value-level shadow of unit cells, and the seeding crossing is the
     -- first stamp.  Witness: two transcripts of the same system differing
-    -- only in the seed already differ in receipt at tick 0.
+    -- only in the seed already differ in stamp at tick 0.
     assert "the seed is the first stamp: seed difference shows from tick 0" $
       let alt = Schedule (\s -> (s + 1, if odd s then PickL else PickR)) :: Schedule Int
           f :: (Int, Int) -> (Int, Int)
@@ -362,20 +363,20 @@ sharedAxioms =
           g (s, c) = (s, c * 2)
           ts0 = transcriptSharedBy alt f g 0 (replicate 2 (1, 1))
           ts1 = transcriptSharedBy alt f g 1 (replicate 2 (1, 1))
-       in map receipt ts0 == [PickR, PickL]
-            && map receipt ts1 == [PickL, PickR]
+       in map stamp ts0 == [PickR, PickL]
+            && map stamp ts1 == [PickL, PickR]
             && ts0 /= ts1,
-    -- Stamped free theorem: the stamp is an occurrence receipt untouched
+    -- Stamped free theorem: the stamp is an occurrence stamp untouched
     -- by payload mapping; only the payload moves.
     assert "Stamped fmap preserves stamp (Int token)" $
       let s = Stamped 7 ("hello" :: String)
-       in receipt (fmap reverse s) == (7 :: Int) && stamped (fmap reverse s) == "olleh",
+       in stamp (fmap reverse s) == (7 :: Int) && stamped (fmap reverse s) == "olleh",
     assert "Stamped fmap preserves stamp (Bool token)" $
       let s = Stamped True (10 :: Int)
-       in receipt (fmap (+ 1) s) && stamped (fmap (+ 1) s) == 11
+       in stamp (fmap (+ 1) s) && stamped (fmap (+ 1) s) == 11
   ]
 
 sharedTopic :: Verbosity -> IO [Bool]
 sharedTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Shared-medium scheduling, centrality, and receipt oracles"
+  when (verbosity == Axioms) $ putStrLn "Shared-medium scheduling, centrality, and stamp oracles"
   mapM (checkAxiom verbosity) sharedAxioms
