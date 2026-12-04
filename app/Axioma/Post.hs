@@ -7,6 +7,8 @@ where
 import Axioma.Common (Verbosity (..), checkAxiom)
 import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Post
+import Circuit.Post.Graph (fromPosts, fromStamped, insertPost, nextStamp, toPosts, toStamped)
+import Circuit.Shared (Stamped (..))
 
 p0, p1 :: Post String String
 p0 = mkPost 0 ["alice"] ["bob"] "zero"
@@ -80,6 +82,20 @@ postAxioms =
               && to q == to p
               && edge q == edge p
               && post q == "ydob"
+      ),
+    assert
+      "post graphs round trip posts, names, routes, and provenance"
+      ( let p2 = Post 2 ["carol"] ["room"] [1, 7] "two"
+         in (toPosts <$> fromPosts [p0, p1, p2]) == Right [p0, p1, p2]
+              && (nextStamp <$> fromPosts [p0, p1, p2]) == Right 3
+      ),
+    assert
+      "post graphs reject duplicate stamp identity"
+      ((insertPost p0 =<< fromPosts [p0]) == Left 0),
+    assert
+      "post graphs preserve per-stamp metadata through the wire projection"
+      ( let rows = [Stamped "meta-zero" p0, Stamped "meta-one" p1]
+         in (toStamped <$> fromStamped rows) == Right rows
       )
   ]
 
