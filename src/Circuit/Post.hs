@@ -1,112 +1,70 @@
-{-# LANGUAGE GeneralizedNewtypeDeriving #-}
-{-# LANGUAGE StandaloneDeriving #-}
-
--- | Stamped posts with independent authorship, explicit routes, and claimed
--- provenance. A stamp names a committed occurrence. Provenance may be partial;
--- routing invokes no default audience.
+-- | Posts with independent authorship, explicit routes, and claimed
+-- provenance. Provenance may be partial; routing invokes no default audience.
 module Circuit.Post
-  ( Stamp (..),
-    Stamped (..),
-    Addressed (..),
-    Edged,
-    PostF (..),
-    Post,
-    mkPost,
-    replyTo,
+  ( Post (..),
+    PendingPost,
+    pendingPost,
+    replyFrom,
+    replyAll,
     deliversTo,
   )
 where
 
-import Control.Applicative (Alternative (empty))
-import Data.Bifunctor (Bifunctor (..))
-import Numeric.Natural (Natural)
-
 -- $setup
 -- >>> import Circuit.Post
+-- >>> import Numeric.Natural (Natural)
 
--- | Absolute post identity, allocated by the commit boundary.
-newtype Stamp = Stamp Natural
-  deriving newtype (Eq, Ord, Show, Read, Enum, Num, Real, Integral)
+-- | One post. Empty authorship supplies no reply address. Empty routing
+-- supplies no destination. Empty provenance claims no causal parents.
+data Post stamp f name post = Post
+  { stamp :: stamp,
+    from :: f name,
+    to :: f name,
+    edge :: f stamp,
+    post :: post
+  }
+  deriving (Eq, Ord, Show, Functor)
 
--- | A value annotated with an occurrence stamp. Payload mapping leaves the
--- annotation untouched.
+-- | A post constructor awaiting its commit stamp. Authors, routes, claimed
+-- parent edges, and payload are already fixed in the resulting 'Post'.
+type PendingPost stamp f name p = stamp -> Post stamp f name p
+
+-- | Construct a root post once its commit stamp is supplied. A root has no
+-- claimed parent edges; use 'replyFrom' for one author-directed parent or
+-- 'replyAll' for any foldable collection of parents.
 --
--- >>> let s = Stamped 42 "hello"
--- >>> stamp (fmap reverse s)
--- 42
--- >>> stamped (fmap reverse s)
--- "olleh"
-data Stamped s a = Stamped
-  { stamp :: s,
-    stamped :: a
-  }
-  deriving (Eq, Ord, Show, Functor, Foldable, Traversable)
-
-instance Bifunctor Stamped where
-  bimap f g (Stamped s a) = Stamped (f s) (g a)
-
--- | Independent sources and destinations. The container selects whether
--- addressing is zero-or-more, zero-or-one, or exactly one.
-data Addressed f name = Addressed
-  { from :: f name,
-    to :: f name
-  }
-  deriving (Eq, Ord, Show)
-
--- | Claimed provenance. The unused 'from' side is empty.
-type Edged f = Addressed f Stamp
-
--- | The unstamped post product.
-data PostF f name p = PostF
-  { addressed :: Addressed f name,
-    edged :: Edged f,
-    post :: p
-  }
-  deriving (Functor)
-
-deriving instance (Eq (f name), Eq (f Stamp), Eq p) => Eq (PostF f name p)
-
-deriving instance (Ord (f name), Ord (f Stamp), Ord p) => Ord (PostF f name p)
-
-deriving instance (Show (f name), Show (f Stamp), Show p) => Show (PostF f name p)
-
--- | One stamped post. Empty authorship supplies no reply address. Empty
--- routing supplies no destination. Empty provenance claims no causal parents.
-type Post f name p = Stamped Stamp (PostF f name p)
-
--- | A fresh post without claimed provenance.
---
--- >>> let p = mkPost 0 ["alice"] ["bob"] "hi" :: Post [] String String
--- >>> let body = stamped p
--- >>> (stamp p, from (addressed body), to (addressed body), to (edged body), post body)
+-- >>> let p = pendingPost ["alice"] ["bob"] "hi" 0 :: Post Natural [] String String
+-- >>> (stamp p, from p, to p, edge p, post p)
 -- (0,["alice"],["bob"],[],"hi")
-mkPost :: (Alternative f) => Stamp -> f name -> f name -> p -> Post f name p
-mkPost identity authors routes payload =
-  Stamped identity (PostF (Addressed authors routes) (Addressed empty empty) payload)
+pendingPost :: (Monoid (f stamp)) => f name -> f name -> p -> PendingPost stamp f name p
+pendingPost authors routes content identity = Post identity authors routes mempty content
 
--- | Reply to a parent post. The audience is the parent's authors and routes,
--- excluding every author of the reply.
+-- | Reply to the parent authors and cite the parent stamp.
 --
--- >>> let p = mkPost 0 ["alice"] ["bob", "carol"] () :: Post [] String ()
--- >>> let r = replyTo 1 ["bob"] p ()
--- >>> let body = stamped r
--- >>> (stamp r, from (addressed body), to (addressed body), to (edged body))
+-- >>> let p = Post 0 ["alice"] ["bob", "carol"] [] () :: Post Natural [] String ()
+-- >>> let r = replyFrom 1 ["bob"] p ()
+-- >>> (stamp r, from r, to r, edge r)
+-- (1,["bob"],["alice"],[0])
+replyFrom :: stamp -> [name] -> Post stamp [] name oldPost -> post -> Post stamp [] name post
+replyFrom identity authors (Post parent parentAuthors _ _ _) content = Post identity authors parentAuthors [parent] content
+
+-- | Reply to every parent author and destination, excluding every author of
+-- the reply, and cite every parent stamp. No parents gives an unaddressed root
+-- reply.
+--
+-- >>> let p = Post 0 ["alice"] ["bob", "carol"] [] () :: Post Natural [] String ()
+-- >>> let r = replyAll 1 ["bob"] [p] ()
+-- >>> (stamp r, from r, to r, edge r)
 -- (1,["bob"],["alice","carol"],[0])
-replyTo :: (Eq name) => Stamp -> [name] -> Post [] name a -> p -> Post [] name p
-replyTo newStamp authors parent payload =
-  Stamped
-    newStamp
-    ( PostF
-        (Addressed authors (filter (`notElem` authors) (from parentAddress <> to parentAddress)))
-        (Addressed empty [stamp parent])
-        payload
-    )
+replyAll :: (Eq name, Foldable f) => stamp -> [name] -> f (Post stamp [] name oldPost) -> post -> Post stamp [] name post
+replyAll identity authors parents content =
+  Post identity authors audience (foldMap (pure . stamp) parents) content
   where
-    parentAddress = addressed (stamped parent)
+    audience = filter (`notElem` authors) (foldMap (\p -> from p <> to p) parents)
 
--- | Deliver when the explicit routes intersect the subscriptions.
+-- | Whether any subscription occurs in the explicit routes.
 --
--- Empty routes deliver nowhere. There is no null, discard, or broadcast
+-- Empty routes match no subscription. There is no null, discard, or broadcast
 -- sentinel in this predicate; wire compatibility conventions belong to codecs.
-deliversTo :: (Eq name, Foldable f) => Post f name p -> [name] -> Bool
-deliversTo p subs = any (`elem` to (addressed (stamped p))) subs
+deliversTo :: (Eq name, Foldable f) => Post stamp f name post -> [name] -> Bool
+deliversTo p subs = any (`elem` to p) subs
