@@ -7,7 +7,7 @@
 -- open-transition boundary, 'Moore' is the recurrent bare-output corner, and
 -- 'Step' is one fused transition. The seeded 'scan' and 'fold' runners observe
 -- initial and final channels without imposing that schedule on every Channel;
--- 'scanM' and 'foldM' are their list specialisations.
+-- 'scanM', 'scanM_', and 'foldM' are their list specialisations.
 module Circuit.Channel
   ( -- * Channels and transitions
     Channel (..),
@@ -31,6 +31,7 @@ module Circuit.Channel
     scan,
     fold,
     scanM,
+    scanM_,
     foldM,
   )
 where
@@ -586,6 +587,17 @@ fold ch0 (Channel c e) =
 -- [0]
 scanM :: ch -> Moore (,) ch (->) i o -> [i] -> [o]
 scanM = scan
+
+-- | Run a list through a Moore machine, observing only post-commit channels.
+-- Empty input produces no observations.
+--
+-- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> scanM_ sumM 0 [1,2,3,4]
+-- [1,3,6,10]
+-- >>> scanM_ sumM 0 []
+-- []
+scanM_ :: Moore (,) ch (->) i o -> ch -> [i] -> [o]
+scanM_ machine ch0 = drop 1 . scanM ch0 machine
 
 -- | List-specialised 'fold'.
 --

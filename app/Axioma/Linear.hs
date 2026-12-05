@@ -3,8 +3,7 @@ module Axioma.Linear
   )
 where
 
-import Axioma.Common (Verbosity (..), checkAxiom)
-import Circuit.Axioma.Test (Axiom (..), assert)
+import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
 import Circuit.Category (K (..), id, (.))
 import Circuit.Linear
 import Circuit.Tensor (SemiTensor (..), Unital (..))

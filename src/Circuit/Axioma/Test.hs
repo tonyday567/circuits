@@ -2,8 +2,8 @@
 {-# LANGUAGE ExistentialQuantification #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
--- | Shared oracle channels and finite enumeration helpers for the
--- @circuits-axioma*@ executables.
+-- | Shared oracle channels, command-line runners, and finite enumeration
+-- helpers for the @circuits-axioma*@ executables.
 --
 -- Assertion evaluation and rendering are pure channels. Output is a separate
 -- effectful channel, with runners preserving the verdict independently of its
@@ -35,6 +35,13 @@ module Circuit.Axioma.Test
     runGroup,
     runGroupWith,
 
+    -- * Topics
+    Verbosity (..),
+    checkV,
+    checkAxiom,
+    Topics,
+    runAxioma,
+
     -- * Comparisons
     approx,
 
@@ -50,8 +57,10 @@ where
 import Circuit.Category (K (..), (.))
 import Circuit.Channel (Channel (..), Poles)
 import Circuit.Tensor (Const (..))
-import Control.Monad (replicateM, void)
+import Control.Monad (replicateM, unless, void)
 import Data.Maybe (fromMaybe)
+import Options.Applicative hiding (Const, action)
+import System.Exit (exitFailure)
 import Prelude hiding (curry, id, uncurry, (.))
 
 -- $setup
@@ -217,6 +226,113 @@ runGroupWith sink label action = do
   results <- group label <$> action
   runK (commit sink) (Const (renderGroup results))
   pure results
+
+-- | Output granularity for an axioma runner.
+data Verbosity
+  = Package
+  | Topic
+  | Axioms
+  deriving (Show, Eq)
+
+verdictOutput :: Verbosity -> Poles () (K IO) String ()
+verdictOutput verbosity = if verbosity == Axioms then stdout else silent
+
+-- | Run a pure check at the selected verbosity.
+checkV :: Verbosity -> String -> Bool -> IO Bool
+checkV verbosity = runCheckWith (verdictOutput verbosity)
+
+-- | Evaluate an axiom at the selected verbosity.
+checkAxiom :: Verbosity -> Axiom -> IO Bool
+checkAxiom verbosity = runAxiomWith (verdictOutput verbosity)
+
+-- | Named topics and their runners, keyed by command-line name.
+type Topics = [(String, String, Verbosity -> IO [Bool])]
+
+topicParser :: Topics -> Parser String
+topicParser topics =
+  subparser $
+    commandGroup "Topics:"
+      <> foldMap
+        (\(name, description, _) -> command name (info (pure name <**> helper) (progDesc description)))
+        topics
+      <> command "all" (info (pure "all" <**> helper) (progDesc "run all topics"))
+
+verbosityParser :: Parser Verbosity
+verbosityParser =
+  option
+    (eitherReader readVerbosity)
+    ( long "verbosity"
+        <> short 'v'
+        <> metavar "LEVEL"
+        <> value Axioms
+        <> showDefault
+        <> help "package | topic | axioms"
+    )
+  where
+    readVerbosity "package" = Right Package
+    readVerbosity "topic" = Right Topic
+    readVerbosity "axioms" = Right Axioms
+    readVerbosity other = Left ("unknown verbosity: " ++ other)
+
+data Options = Options String Verbosity
+
+optionsParser :: Topics -> Parser Options
+optionsParser topics = Options <$> topicParser topics <*> verbosityParser
+
+opts :: String -> Topics -> ParserInfo Options
+opts package topics =
+  info
+    (optionsParser topics <**> helper)
+    ( fullDesc
+        <> progDesc ("Run " <> package <> " oracles by topic")
+        <> header (package <> "-axioma — topic-selectable axiom oracles")
+    )
+
+runTopic :: Topics -> String -> Verbosity -> IO [Bool]
+runTopic topics name =
+  case [run | (name', _, run) <- topics, name == name'] of
+    run : _ -> run
+    [] -> error ("unknown topic: " <> name)
+
+printCircle :: Bool -> IO ()
+printCircle ok = putStr (if ok then "🟢" else "🔴")
+
+runAxioms :: Topics -> String -> IO ()
+runAxioms topics topic = do
+  results <- case topic of
+    "all" -> concat <$> mapM (\(name, _, run) -> putStrLn ("=== " <> name <> " ===") *> run Axioms) topics
+    name -> runTopic topics name Axioms
+  if and results
+    then putStrLn "\nAll tests passed."
+    else putStrLn "Some tests failed."
+  unless (and results) exitFailure
+
+runTopicLevel :: Topics -> String -> IO ()
+runTopicLevel topics topic = do
+  ok <- case topic of
+    "all" -> all summary <$> mapM (\(name, _, run) -> runGroup name (run Topic)) topics
+    name -> summary <$> runGroup name (runTopic topics name Topic)
+  putStrLn (if ok then "All tests passed." else "Some tests failed.")
+  unless ok exitFailure
+
+runPackage :: Topics -> String -> IO ()
+runPackage topics topic = do
+  results <- case topic of
+    "all" -> concat <$> mapM (\(_, _, run) -> run Package) topics
+    name -> runTopic topics name Package
+  let ok = and results
+  printCircle ok
+  putStrLn ""
+  unless ok exitFailure
+
+-- | Run a package's string-keyed axioma command-line interface.
+runAxioma :: String -> Topics -> IO ()
+runAxioma package topics = do
+  Options topic verbosity <- execParser (opts package topics)
+  case verbosity of
+    Axioms -> runAxioms topics topic
+    Topic -> runTopicLevel topics topic
+    Package -> runPackage topics topic
 
 -- | Approximate equality for floating-point oracles.
 approx :: Double -> Double -> Bool

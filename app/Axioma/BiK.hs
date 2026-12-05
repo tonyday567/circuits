@@ -3,8 +3,7 @@ module Axioma.BiK
   )
 where
 
-import Axioma.Common (Verbosity (..), checkAxiom)
-import Circuit.Axioma.Test (Axiom, assert)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
 import Circuit.Category (BiK (..), Dist (..), K (..), id, (.))
 import Circuit.Traced (Strength (..))
 import Control.Monad (when)

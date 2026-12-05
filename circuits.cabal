@@ -67,6 +67,7 @@ library
   build-depends:
     base >=4.20 && <5,
     containers >=0.6 && <0.9,
+    optparse-applicative >=0.17 && <0.20,
     these >=1.1 && <1.3,
 
 executable circuits-axioma
@@ -78,7 +79,6 @@ executable circuits-axioma
     Axioma.BiK
     Axioma.BimonoidNet
     Axioma.Category
-    Axioma.Common
     Axioma.Effect
     Axioma.Hyper
     Axioma.Linear
@@ -98,5 +98,4 @@ executable circuits-axioma
     base >=4.20 && <5,
     circuits,
     containers >=0.6 && <0.9,
-    optparse-applicative >=0.17 && <0.20,
     these >=1.1 && <1.3,

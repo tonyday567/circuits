@@ -4,8 +4,7 @@ module Axioma.Span
   )
 where
 
-import Axioma.Common (Verbosity (..), checkAxiom)
-import Circuit.Axioma.Test (Axiom, assert)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
 import Circuit.Channel (Channel (..), Moore, Step (..), scanM)
 import Circuit.Span
   ( Span (..),

@@ -5,8 +5,7 @@ module Axioma.Poly
   )
 where
 
-import Axioma.Common (Verbosity (..), checkAxiom)
-import Circuit.Axioma.Test (Axiom (..))
+import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
 import Circuit.Category (id, (.))
 import Circuit.Poly
 import Control.Monad (when)

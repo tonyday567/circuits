@@ -6,8 +6,7 @@ module Axioma.Machine
   )
 where
 
-import Axioma.Common (Verbosity (..), checkAxiom)
-import Circuit.Axioma.Test (Axiom, assert, assertIO)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, assertIO, checkAxiom)
 import Circuit.Category (K (..), runK, (.>))
 import Circuit.Channel (Body, Channel (..), Moore, Step (..), bodyAsStep, foldM, scanM)
 import Circuit.Tensor (Const (..))

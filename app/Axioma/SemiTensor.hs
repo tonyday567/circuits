@@ -22,8 +22,7 @@ module Axioma.SemiTensor
   )
 where
 
-import Axioma.Common (Verbosity (..), checkAxiom)
-import Circuit.Axioma.Test (Axiom, assert)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
 import Circuit.Category (id, (.))
 import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
 import Circuit.Tensor (Const (..), Distributive (..), SemiTensor (..))

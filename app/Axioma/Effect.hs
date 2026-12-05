@@ -8,8 +8,7 @@ module Axioma.Effect
   )
 where
 
-import Axioma.Common (Verbosity (..), checkAxiom)
-import Circuit.Axioma.Test (Axiom, assertIO)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assertIO, checkAxiom)
 import Circuit.Category (K (..), id, runK, (.))
 import Circuit.Channel qualified as Step
 import Circuit.Syntax (Syntax (Lift))

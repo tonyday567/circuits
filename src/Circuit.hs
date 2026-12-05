@@ -80,6 +80,7 @@
 -- 'Moore' is the recurrent unit-post-emit-channel corner. "Circuit.Channel"
 -- keeps that channel visible and supplies the seeded 'scan' and 'fold' runners
 -- over 'Foldable' input, with 'scanM' and 'foldM' as list specialisations.
+-- 'scanM_' is the post-commit-only list runner.
 --
 -- The counter as a Moore machine — commit adds the input to the channel and
 -- emit reads it. The supplied seed is observed before input; every later
