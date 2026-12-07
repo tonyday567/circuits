@@ -54,7 +54,6 @@ library
     Circuit.Net
     Circuit.Poly
     Circuit.Post
-    Circuit.Post.Graph
     Circuit.Pullback
     Circuit.Shared
     Circuit.Span

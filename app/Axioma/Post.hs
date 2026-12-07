@@ -6,7 +6,6 @@ where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
 import Circuit.Post
-import Circuit.Post.Graph (fromPosts, insertPost, nextStamp, toPosts)
 import Data.Tuple (Solo)
 import Numeric.Natural (Natural)
 
