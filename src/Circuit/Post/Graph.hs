@@ -18,8 +18,11 @@ import Data.Set qualified as Set
 import Numeric.Natural (Natural)
 
 -- | Payload-bearing post vertices, name vertices, and their three relations.
--- Each stamp identifies at most one payload. Metadata can ride in the payload,
--- for example @(UTCTime, Text)@ for the JSONL wire graph.
+-- Authorship and routing are directed relations and may contain cycles.
+-- Provenance edges are claims about other post vertices; this graph records
+-- them without requiring resolvable parents or proving acyclicity. Each stamp
+-- identifies at most one payload. Metadata can ride in the payload, for example
+-- @(UTCTime, Text)@ for the JSONL wire graph.
 data PostGraph name p = PostGraph
   { posts :: Map Natural p,
     names :: Set name,

@@ -1,5 +1,16 @@
--- | Posts with independent authorship, explicit routes, and claimed
--- provenance. Provenance may be partial; routing invokes no default audience.
+-- | Posts as the product of explicit name relations and claimed ancestry.
+--
+-- Authorship and routing form a directed post/name graph. That graph need not
+-- be acyclic, and empty routing invokes no default audience. A stamp identifies
+-- an ancestry node, while edges claim its parents. Following those parents
+-- backwards from one post yields an ancestry tree unfolding; with multiple
+-- parents, the stored ancestry relation is instead a DAG with possible sharing.
+-- The generic value does not prove that parents exist or that ancestry is
+-- acyclic; those laws belong to a graph or commit runner.
+--
+-- Address cardinality and ancestry cardinality answer different questions.
+-- Multiple authors or recipients do not imply multiple parents, and independent
+-- container choices can represent those concerns independently.
 module Circuit.Post
   ( Post (..),
     PendingPost,
@@ -25,8 +36,12 @@ data Post stamp f name post = Post
   }
   deriving (Eq, Ord, Show, Functor)
 
--- | A post constructor awaiting its commit stamp. Authors, routes, claimed
--- parent edges, and payload are already fixed in the resulting 'Post'.
+-- | An open post fragment awaiting its ancestry node identity. Authors,
+-- routes, claimed parent edges, and payload are already fixed in the resulting
+-- 'Post'. In isolation, the parent stamps are opaque references to an external
+-- ancestry graph: this fragment cannot resolve them, establish acyclicity,
+-- compute ancestry, or allocate its own fresh identity. A commit runner supplies
+-- that identity and the graph context in which the claims are interpreted.
 type PendingPost stamp f name p = stamp -> Post stamp f name p
 
 -- | Construct a root post once its commit stamp is supplied. A root has no
