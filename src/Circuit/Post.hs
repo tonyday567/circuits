@@ -14,8 +14,8 @@
 -- container choices can represent those concerns independently.
 module Circuit.Post
   ( Post (..),
-    PendingPost,
-    pendingPost,
+    OPost (..),
+    closePost,
     replyFrom,
     replyAll,
     deliversTo,
@@ -39,12 +39,13 @@ import Numeric.Natural (Natural)
 -- >>> import Circuit.Post
 -- >>> import Numeric.Natural (Natural)
 
--- | One post. Empty authorship supplies no reply address. Empty routing
--- supplies no destination. Empty provenance claims no causal parents.
+-- | One post with a committed ancestry node. Empty authorship supplies no reply
+-- address. Empty routing supplies no destination. Empty provenance claims no
+-- causal parents.
 data Post stamp f name post = Post
-  { stamp :: stamp,
-    from :: f name,
+  { from :: f name,
     to :: f name,
+    node :: stamp,
     edge :: f stamp,
     post :: post
   }
@@ -56,38 +57,39 @@ data Post stamp f name post = Post
 -- ancestry graph: this fragment cannot resolve them, establish acyclicity,
 -- compute ancestry, or allocate its own fresh identity. A commit runner supplies
 -- that identity and the graph context in which the claims are interpreted.
-type PendingPost stamp f name p = stamp -> Post stamp f name p
+data OPost stamp f name post = OPost (f name) (f name) (f stamp) post
+  deriving (Eq, Ord, Show, Functor)
 
--- | Construct a root post once its commit stamp is supplied. A root has no
--- claimed parent edges; use 'replyFrom' for one author-directed parent or
--- 'replyAll' for any foldable collection of parents.
+-- | Supply an open post's node identity. Graph validation remains with the
+-- commit runner.
 --
--- >>> let p = pendingPost ["alice"] ["bob"] "hi" 0 :: Post Natural [] String String
--- >>> (stamp p, from p, to p, edge p, post p)
+-- >>> let p = closePost 0 (OPost ["alice"] ["bob"] [] "hi") :: Post Natural [] String String
+-- >>> (node p, from p, to p, edge p, post p)
 -- (0,["alice"],["bob"],[],"hi")
-pendingPost :: (Monoid (f stamp)) => f name -> f name -> p -> PendingPost stamp f name p
-pendingPost authors routes content identity = Post identity authors routes mempty content
+closePost :: stamp -> OPost stamp f name post -> Post stamp f name post
+closePost identity (OPost authors routes provenance content) =
+  Post authors routes identity provenance content
 
--- | Reply to the parent authors and cite the parent stamp.
+-- | Open a reply to the parent authors and cite the parent node.
 --
--- >>> let p = Post 0 ["alice"] ["bob", "carol"] [] () :: Post Natural [] String ()
--- >>> let r = replyFrom 1 ["bob"] p ()
--- >>> (stamp r, from r, to r, edge r)
+-- >>> let p = Post ["alice"] ["bob", "carol"] 0 [] () :: Post Natural [] String ()
+-- >>> let r = closePost 1 (replyFrom ["bob"] p ())
+-- >>> (node r, from r, to r, edge r)
 -- (1,["bob"],["alice"],[0])
-replyFrom :: stamp -> [name] -> Post stamp [] name oldPost -> post -> Post stamp [] name post
-replyFrom identity authors (Post parent parentAuthors _ _ _) content = Post identity authors parentAuthors [parent] content
+replyFrom :: [name] -> Post stamp [] name oldPost -> post -> OPost stamp [] name post
+replyFrom authors (Post parentAuthors _ parent _ _) content = OPost authors parentAuthors [parent] content
 
--- | Reply to every parent author and destination, excluding every author of
--- the reply, and cite every parent stamp. No parents gives an unaddressed root
+-- | Open a reply to every parent author and destination, excluding every author
+-- of the reply, and cite every parent node. No parents gives an unaddressed root
 -- reply.
 --
--- >>> let p = Post 0 ["alice"] ["bob", "carol"] [] () :: Post Natural [] String ()
--- >>> let r = replyAll 1 ["bob"] [p] ()
--- >>> (stamp r, from r, to r, edge r)
+-- >>> let p = Post ["alice"] ["bob", "carol"] 0 [] () :: Post Natural [] String ()
+-- >>> let r = closePost 1 (replyAll ["bob"] [p] ())
+-- >>> (node r, from r, to r, edge r)
 -- (1,["bob"],["alice","carol"],[0])
-replyAll :: (Eq name, Foldable f) => stamp -> [name] -> f (Post stamp [] name oldPost) -> post -> Post stamp [] name post
-replyAll identity authors parents content =
-  Post identity authors audience (foldMap (pure . stamp) parents) content
+replyAll :: (Eq name, Foldable f) => [name] -> f (Post stamp [] name oldPost) -> post -> OPost stamp [] name post
+replyAll authors parents content =
+  OPost authors audience (foldMap (pure . node) parents) content
   where
     audience = filter (`notElem` authors) (foldMap (\p -> from p <> to p) parents)
 
@@ -130,7 +132,7 @@ insertPost p graph
             authors = Set.union (Set.fromList [(name, identity) | name <- from p]) (authors graph)
           }
   where
-    identity = stamp p
+    identity = node p
 
 fromPosts :: (Ord name) => [Post Natural [] name p] -> Either Natural (PostGraph name p)
 fromPosts = foldM (flip insertPost) emptyGraph
@@ -143,9 +145,9 @@ nextStamp = maybe 0 (succ . fst) . Map.lookupMax . posts
 toPosts :: PostGraph name p -> [Post Natural [] name p]
 toPosts graph =
   [ Post
-      identity
       (Map.findWithDefault [] identity authorsByPost)
       (Map.findWithDefault [] identity routesByPost)
+      identity
       (Map.findWithDefault [] identity provenanceByPost)
       payload
   | (identity, payload) <- Map.toList (posts graph)
