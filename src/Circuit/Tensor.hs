@@ -23,18 +23,16 @@
 -- ladder from parallel composition through unitors to braiding; 'Const'
 -- is the forgetful semigroupoidal tensor that stops at the first rung.
 module Circuit.Tensor
-  ( -- * Fused parallel composition
-    superpose,
-
-    -- * Schedule bias (also used by additive disjunction)
+  ( -- * Schedule bias (also used by additive disjunction)
     Bias (..),
 
-    -- * Channel product on base arrows
+    -- * Tensor action and traced fusion
     Unit,
     Unital (..),
     SemiTensor (..),
     Tensor,
     Symmetric (..),
+    superpose,
 
     -- * Derived swaps
     innerSwap,
