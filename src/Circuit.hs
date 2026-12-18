@@ -50,8 +50,6 @@
 -- the knot-body arrow @arr (t ch a) (t' ch' b)@, the stateful tick the
 -- machine and traced lanes share. "Circuit.Hyper" is the final,
 -- coinductive encoding.
--- "Circuit.Span" is finite spans, the residual-remembering rung of the
--- equipment ladder.
 --
 -- As a single step, the counter is one morphism @(Int, Int) -> (Int, Int)@,
 -- run through its own arrow:
@@ -238,7 +236,6 @@ module Circuit
     module Circuit.Trace,
     module Circuit.Net,
     module Circuit.Hyper,
-    module Circuit.Span,
 
     -- * Machines and streams
     module Circuit.Channel,
@@ -265,7 +262,6 @@ import Circuit.Poly hiding (Lens)
 import Circuit.Post
 import Circuit.Pullback
 import Circuit.Shared
-import Circuit.Span
 import Circuit.Syntax
 import Circuit.Tensor
 import Circuit.Trace

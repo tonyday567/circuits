@@ -13,7 +13,6 @@ import Axioma.Post (postTopic)
 import Axioma.Pullback (pullbackTopic)
 import Axioma.SemiTensor (semiTensorTopic)
 import Axioma.Shared (sharedTopic)
-import Axioma.Span (spanTopic)
 import Axioma.Syntax (syntaxTopic)
 import Axioma.These (theseTopic)
 import Axioma.Traced (tracedTopic)
@@ -34,7 +33,6 @@ topics =
     ("pullback", "Pullback oracles: chain rule under feedback for cotangent nets", pullbackTopic),
     ("shared", "Shared-medium scheduling, centrality, and Channel These oracles", sharedTopic),
     ("semitensor", "SemiTensor oracles: Const, the forgetful semigroupoidal tensor", semiTensorTopic),
-    ("span", "Finite-span equipment oracles", spanTopic),
     ("syntax", "Syntax oracles: free-layer beta, eta, and run/bind coherence", syntaxTopic),
     ("these", "These oracles: hand-written instances vs the derived (,) + Either reference", theseTopic),
     ("traced", "Traced oracles: base structural laws and their composite spends", tracedTopic)

@@ -40,8 +40,7 @@ tensor structure, and channel-based machines.
   `evalLinear`, and the exponential/bang families. `Circuit.Shared` adds
   scheduled shared-channel fusion, transcripts, `Stamped`, and `SharedTrace` syntax.
 - `Circuit.Uncons` provides coinductive `Stream` and the `Uncons`, `Cons`, and
-  `Snoc` classes. `Circuit.Span` provides finite spans and body bridges;
-  `Circuit.Pullback` provides cotangent maps; `Circuit.Post` provides generic
+  `Snoc` classes. `Circuit.Pullback` provides cotangent maps; `Circuit.Post` provides generic
   posts, ancestry, logs, inboxes, and delivery.
 
 *Removals and migration*
@@ -51,7 +50,7 @@ tensor structure, and channel-based machines.
   `deliversTo` is audience intersection for every post.
 - Removed exposed modules: `Circuit.Algebra`, `Circuit.Dagger`,
   `Circuit.Discrete`, `Circuit.Ends`, `Circuit.Free`, `Circuit.Layer`,
-  `Circuit.Loop`, and `Circuit.Sym`. The old standalone free/layer
+  `Circuit.Loop`, `Circuit.Span`, and `Circuit.Sym`. The old standalone free/layer
   representations are replaced by the `Syntax` / `Trace` / `Net` families.
 - The `Ends` / `Out` / `In`, box, queue, `openSTM`, and `openIO` APIs and the
   `Circuit.Discrete` discharge operators have no same-named core replacement.
@@ -69,7 +68,7 @@ tensor structure, and channel-based machines.
 *Verification and dependencies*
 
 - The public `Circuit.Axioma.Test` assertion/group/finite-enumeration kit and
-  `circuits-axioma` executable are new. The dispatcher provides `all`, 17
+  `circuits-axioma` executable are new. The dispatcher provides `all`, 16
   topics, and package/topic/axioms verbosity.
 - The library requires `base >=4.20`, `containers`, and `these`; the 0.2
   dependencies on `profunctors` and `stm` are gone. The executable additionally

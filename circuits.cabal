@@ -56,7 +56,6 @@ library
     Circuit.Post
     Circuit.Pullback
     Circuit.Shared
-    Circuit.Span
     Circuit.Syntax
     Circuit.Tensor
     Circuit.Trace
@@ -88,7 +87,6 @@ executable circuits-axioma
     Axioma.Pullback
     Axioma.SemiTensor
     Axioma.Shared
-    Axioma.Span
     Axioma.Syntax
     Axioma.These
     Axioma.Traced
