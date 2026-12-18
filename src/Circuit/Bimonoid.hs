@@ -12,42 +12,30 @@
 
 -- | The bimonoid layer of circuit wiring.
 --
--- This module collects the algebraic structure that every wire may carry in a
--- circuit category:
+-- 'CopyT', 'DiscardT', 'MergeT' and 'ZeroT' are the dictionaries for copying,
+-- discarding, merging and introducing channel objects over a wiring tensor.
+-- 'BimonoidT' bundles all four capabilities and is the precondition for
+-- 'Circuit.Net.daggerNet'. The pair API — 'Copy', 'Discard', 'Merge', 'Zero'
+-- and 'Bimonoid', with their lower-case methods — is derived at @(,)@; it adds
+-- no second dictionary route.
 --
--- * 'Copy' / 'Discard' — the comonoid on channel objects (fan-out / weakening).
--- * 'Merge' / 'Zero' — the monoid on channel objects (fan-in / introduction).
--- * 'Bimonoid' — all four together, the precondition for 'Circuit.Net.daggerNet'
---   to be total on a cartesian base arrow.
---
--- For a generic wiring tensor @t@ the tensor-generic classes 'CopyT',
--- 'DiscardT', 'MergeT' and 'ZeroT' play the same role.  The cartesian classes
--- are the special case @t = (,)@, recovered via the @OVERLAPPABLE@ default
--- instances at the bottom of this module.
---
--- The module also hosts the free dagger category ('Dagger', 'dagger'):
--- a value pairs a forward arrow with a backward arrow, composition runs
--- covariant forward and contravariant backward, and 'dagger' swaps the
--- two directions.  The dagger dualises the bimonoid laws — forward copy is
--- backward merge, forward discard is backward zero, and vice versa — and
--- that interlock is the missing lemma that makes 'Circuit.Net.daggerNet'
--- total over a generic wiring tensor.
+-- The module also hosts the free dagger category ('Dagger', 'dagger'): a value
+-- pairs a forward arrow with a backward arrow, composition runs covariant
+-- forward and contravariant backward, and 'dagger' swaps the directions. Its
+-- generic bimonoid instances dualise the structural rules: forward copy is
+-- backward merge, forward discard is backward zero, and vice versa.
 --
 -- Design note: $copy-discard-design.
 module Circuit.Bimonoid
-  ( -- * Copy
-    Copy (..),
-
-    -- * Discard
-    Discard (..),
-
-    -- * Merge
-    Merge (..),
-
-    -- * Zero
-    Zero (..),
-
-    -- * Bundled synonyms
+  ( -- * Pair API
+    Copy,
+    copy,
+    Discard,
+    discard,
+    Merge,
+    merge,
+    Zero,
+    zero,
     CopyDiscard,
     MergeZero,
     Bimonoid,
@@ -88,18 +76,35 @@ import Prelude hiding (id, (.))
 
 -- * Merge / Zero: monoid structure on channel objects
 
--- | Combine two values of the channel type.
+-- | Combine two values under the wiring tensor.
 --
--- Not the same as arithmetic '+'; this is the monoid operation by which
--- parallel contributions to the same wire combine.
-class Merge arr a where
-  merge :: arr (a, a) a
+-- The row dictionaries use the tensor's object former and unit, but do not
+-- require a 'Tensor' instance. This preserves arrows such as @FinRel@ whose
+-- categorical combinators carry explicit object-dimension evidence.
+class MergeT t arr a where
+  mergeT :: arr (t a a) a
 
--- | The neutral element for 'merge'.
-class Zero arr a where
-  zero :: arr () a
+-- | The neutral element under the wiring tensor.
+class ZeroT t arr a where
+  zeroT :: arr (Unit t) a
 
--- | The bundled monoid class, retained as a synonym.
+-- | The pair specialisation of 'MergeT'.
+type Merge arr a = MergeT (,) arr a
+
+-- | Combine a pair of values. This is 'mergeT' at @(,)@.
+merge :: (Merge arr a) => arr (a, a) a
+merge = mergeT @(,)
+{-# INLINE merge #-}
+
+-- | The pair specialisation of 'ZeroT'.
+type Zero arr a = ZeroT (,) arr a
+
+-- | Introduce the neutral value. This is 'zeroT' at @(,)@.
+zero :: (Zero arr a) => arr () a
+zero = zeroT @(,)
+{-# INLINE zero #-}
+
+-- | The bundled pair monoid.
 type MergeZero arr a = (Merge arr a, Zero arr a)
 
 -- | The unit type carries the trivial monoid.
@@ -108,13 +113,13 @@ type MergeZero arr a = (Merge arr a, Zero arr a)
 -- ()
 -- >>> zero () :: ()
 -- ()
-instance Merge (->) () where
-  merge _ = ()
-  {-# INLINE merge #-}
+instance MergeT (,) (->) () where
+  mergeT _ = ()
+  {-# INLINE mergeT #-}
 
-instance Zero (->) () where
-  zero _ = ()
-  {-# INLINE zero #-}
+instance ZeroT (,) (->) () where
+  zeroT _ = ()
+  {-# INLINE zeroT #-}
 
 -- | Numeric carriers.  'merge' is addition, 'zero' is 0.
 --
@@ -126,37 +131,37 @@ instance Zero (->) () where
 -- 3.0
 -- >>> zero () :: Double
 -- 0.0
-instance Merge (->) Int where
-  merge = uncurry (+)
-  {-# INLINE merge #-}
+instance MergeT (,) (->) Int where
+  mergeT = uncurry (+)
+  {-# INLINE mergeT #-}
 
-instance Zero (->) Int where
-  zero _ = 0
-  {-# INLINE zero #-}
+instance ZeroT (,) (->) Int where
+  zeroT _ = 0
+  {-# INLINE zeroT #-}
 
-instance Merge (->) Integer where
-  merge = uncurry (+)
-  {-# INLINE merge #-}
+instance MergeT (,) (->) Integer where
+  mergeT = uncurry (+)
+  {-# INLINE mergeT #-}
 
-instance Zero (->) Integer where
-  zero _ = 0
-  {-# INLINE zero #-}
+instance ZeroT (,) (->) Integer where
+  zeroT _ = 0
+  {-# INLINE zeroT #-}
 
-instance Merge (->) Double where
-  merge = uncurry (+)
-  {-# INLINE merge #-}
+instance MergeT (,) (->) Double where
+  mergeT = uncurry (+)
+  {-# INLINE mergeT #-}
 
-instance Zero (->) Double where
-  zero _ = 0
-  {-# INLINE zero #-}
+instance ZeroT (,) (->) Double where
+  zeroT _ = 0
+  {-# INLINE zeroT #-}
 
-instance Merge (->) Float where
-  merge = uncurry (+)
-  {-# INLINE merge #-}
+instance MergeT (,) (->) Float where
+  mergeT = uncurry (+)
+  {-# INLINE mergeT #-}
 
-instance Zero (->) Float where
-  zero _ = 0
-  {-# INLINE zero #-}
+instance ZeroT (,) (->) Float where
+  zeroT _ = 0
+  {-# INLINE zeroT #-}
 
 -- | Boolean monoid under disjunction.
 --
@@ -166,25 +171,25 @@ instance Zero (->) Float where
 -- True
 -- >>> zero () :: Bool
 -- False
-instance Merge (->) Bool where
-  merge = uncurry (||)
-  {-# INLINE merge #-}
+instance MergeT (,) (->) Bool where
+  mergeT = uncurry (||)
+  {-# INLINE mergeT #-}
 
-instance Zero (->) Bool where
-  zero _ = False
-  {-# INLINE zero #-}
+instance ZeroT (,) (->) Bool where
+  zeroT _ = False
+  {-# INLINE zeroT #-}
 
 -- | Componentwise 'merge' on pairs.
 --
 -- >>> merge ((3, 4), (5, 6)) :: (Int, Int)
 -- (8,10)
-instance (Merge (->) a, Merge (->) b) => Merge (->) (a, b) where
-  merge ((a, b), (a', b')) = (merge (a, a'), merge (b, b'))
-  {-# INLINE merge #-}
+instance (Merge (->) a, Merge (->) b) => MergeT (,) (->) (a, b) where
+  mergeT ((a, b), (a', b')) = (merge (a, a'), merge (b, b'))
+  {-# INLINE mergeT #-}
 
-instance (Zero (->) a, Zero (->) b) => Zero (->) (a, b) where
-  zero u = (zero u, zero u)
-  {-# INLINE zero #-}
+instance (Zero (->) a, Zero (->) b) => ZeroT (,) (->) (a, b) where
+  zeroT u = (zero u, zero u)
+  {-# INLINE zeroT #-}
 
 -- | Lists via elementwise 'merge', padded with 'zero'.
 --
@@ -195,22 +200,41 @@ instance (Zero (->) a, Zero (->) b) => Zero (->) (a, b) where
 -- [4,6,5]
 -- >>> merge ([], [3, 4, 5]) :: [Int]
 -- [3,4,5]
-instance (Merge (->) a, Zero (->) a) => Merge (->) [a] where
-  merge (xs, ys) = go xs ys
+instance (Merge (->) a, Zero (->) a) => MergeT (,) (->) [a] where
+  mergeT (xs, ys) = go xs ys
     where
       go [] [] = []
       go [] (y : ys') = merge (zero (), y) : go [] ys'
       go (x : xs') [] = merge (x, zero ()) : go xs' []
       go (x : xs') (y : ys') = merge (x, y) : go xs' ys'
-  {-# INLINE merge #-}
+  {-# INLINE mergeT #-}
 
-instance Zero (->) [a] where
-  zero _ = []
-  {-# INLINE zero #-}
+instance ZeroT (,) (->) [a] where
+  zeroT _ = []
+  {-# INLINE zeroT #-}
 
 -- * Copy / Discard: comonoid structure on channel objects
 
--- | Copy a value into a pair.
+-- | Copy a value into the tensor product with itself.
+class CopyT t arr a where
+  copyT :: arr a (t a a)
+
+-- | Discard a value to the tensor unit.
+class DiscardT t arr a where
+  discardT :: arr a (Unit t)
+
+-- | All four structural capabilities over one wiring tensor.
+--
+-- This remains a class rather than a tuple synonym so 'Circuit.Net.daggerNet'
+-- can quantify over it for every channel object.
+class (CopyT t arr a, DiscardT t arr a, MergeT t arr a, ZeroT t arr a) => BimonoidT t arr a
+
+instance (CopyT t arr a, DiscardT t arr a, MergeT t arr a, ZeroT t arr a) => BimonoidT t arr a
+
+-- | The pair specialisation of 'CopyT'.
+type Copy arr a = CopyT (,) arr a
+
+-- | Copy a value into a pair. This is 'copyT' at @(,)@.
 --
 -- Laws:
 --
@@ -218,58 +242,25 @@ instance Zero (->) [a] where
 --   fst . copy = id              -- left unit
 --   snd . copy = id              -- right unit
 --   (copy × id) . copy = (id × copy) . copy  -- coassociativity
---   braid . copy = copy            -- cocommutativity
+--   braid . copy = copy          -- cocommutativity
 -- @
-class Copy arr a where
-  copy :: arr a (a, a)
+copy :: (Copy arr a) => arr a (a, a)
+copy = copyT @(,)
+{-# INLINE copy #-}
 
--- | Discard a value.
-class Discard arr a where
-  discard :: arr a ()
+-- | The pair specialisation of 'DiscardT'.
+type Discard arr a = DiscardT (,) arr a
 
--- | The bundled comonoid class, retained as a synonym.
+-- | Discard a value. This is 'discardT' at @(,)@.
+discard :: (Discard arr a) => arr a ()
+discard = discardT @(,)
+{-# INLINE discard #-}
+
+-- | The bundled pair comonoid.
 type CopyDiscard arr a = (Copy arr a, Discard arr a)
 
--- | Both the comonoid and monoid on a channel object.
---
--- A constraint synonym — no instance required.  On a cartesian base arrow,
--- every type carries both structures.  This is the precondition for
--- 'Circuit.Net.daggerNet' to be total on that base arrow.
-type Bimonoid arr a = (Copy arr a, Discard arr a, Merge arr a, Zero arr a)
-
--- | Tensor-generic bimonoid: all four structural capabilities on the tensor.
---
--- This is the tensor-generic form of 'Bimonoid'.  It is the precondition for
--- 'Circuit.Net.daggerNet' over a generic wiring tensor.
-class (CopyT t arr a, DiscardT t arr a, MergeT t arr a, ZeroT t arr a) => BimonoidT t arr a
-
-instance (CopyT t arr a, DiscardT t arr a, MergeT t arr a, ZeroT t arr a) => BimonoidT t arr a
-
--- * Tensor-generic capabilities
-
--- | Copy a value into the tensor product with itself.
---
--- This is the tensor-generic form of 'Copy'.  For the cartesian tensor
--- @(,)@ it reduces to @arr a (a, a)@ and the existing 'Copy' class is
--- recovered.  Other wiring tensors may supply their own instances.
-class (Tensor t arr) => CopyT t arr a where
-  copyT :: arr a (t a a)
-
--- | Discard a value to the tensor unit.
-class (Tensor t arr) => DiscardT t arr a where
-  discardT :: arr a (Unit t)
-
--- | Combine two values under the tensor product.
---
--- This is the tensor-generic form of 'Merge'. For the cartesian tensor
--- @(,)@ it reduces to @arr (a, a) a@ and the existing 'Merge' class is
--- recovered. Other wiring tensors may supply their own instances.
-class (Tensor t arr) => MergeT t arr a where
-  mergeT :: arr (t a a) a
-
--- | The neutral element under the tensor product.
-class (Tensor t arr) => ZeroT t arr a where
-  zeroT :: arr (Unit t) a
+-- | The pair specialisation of 'BimonoidT'.
+type Bimonoid arr a = BimonoidT (,) arr a
 
 -- * Free dagger category
 
@@ -316,73 +307,32 @@ instance (Trace t arr) => Trace t (Dagger arr) where
   trace (Dagger f g) = Dagger (trace f) (trace g)
   {-# INLINE trace #-}
 
--- | Forward copy, backward add — the bimonoid self-duality.
+-- | Bimonoid interlock through @Dagger@.
 --
--- The interlock is the point to notice: 'Copy' on the dagger requires
--- 'Merge' on the base.  The comonoid and monoid cannot be granted
--- separately in this construction; @Dagger (FinRel k)@ is where that
--- collapse becomes observable (see the @circuits-axioma@ oracle).
-instance (Copy arr a, Merge arr a) => Copy (Dagger arr) a where
-  copy = Dagger copy merge
-  {-# INLINE copy #-}
-
-instance (Discard arr a, Zero arr a) => Discard (Dagger arr) a where
-  discard = Dagger discard zero
-  {-# INLINE discard #-}
-
--- | Forward add, backward copy.
-instance (Merge arr a, Copy arr a) => Merge (Dagger arr) a where
-  merge = Dagger merge copy
-  {-# INLINE merge #-}
-
-instance (Zero arr a, Discard arr a) => Zero (Dagger arr) a where
-  zero = Dagger zero discard
-  {-# INLINE zero #-}
-
--- | Tensor-generic bimonoid interlock through @Dagger@.
---
--- These instances mirror the cartesian ones above, but work for any wiring
--- tensor @t@.  They are the missing lemma that makes 'Circuit.Net.daggerNet'
--- total: a 'Circuit.Net.Net' over 'Dagger arr' can dagger its bimonoid rows because
--- the dagger swaps the tensor-comonoid and tensor-monoid dictionaries.
---
--- The overlap with the default instances below at @CopyT (,) (Dagger arr) a@
--- is forced, not accidental: daggerNet totality needs these instances for
--- every tensor @t@, and @t = (,)@ is also served by the OVERLAPPABLE
--- defaults.  It is coherent because both routes compute the same arrow —
--- the default route reduces @copy \@(Dagger arr)@ to @Dagger copy merge@ on
--- the base, which is exactly the body here.
---
--- The instances are INCOHERENT, and that is a load-bearing choice, not a
--- convenience: 'Circuit.Net.daggerNet' re-emits the 'SigCopy'/'SigMerge'
--- rows at polymorphic types, so the goal @MergeT w (Dagger arr) a@ (and its
--- three siblings) must be resolved while @w@ and @arr@ are still type
--- variables — no specificity ordering between this head and the default's
--- head exists yet, and without INCOHERENT GHC reports the choice as
--- undecidable.  INCOHERENT makes GHC commit to the first matching instance
--- at such sites; since both routes compute the same arrow, the commitment
--- is safe.  The fragility to note: if a third instance ever enters either
--- chain, this commitment order becomes load-bearing for semantics, not just
--- totality.
+-- Copy on the dagger requires merge on the base, discard requires zero, and
+-- conversely. These are the only dictionaries at the pair tensor too, through
+-- the derived pair API; no overlap or commitment between routes remains. The
+-- interlock makes 'Circuit.Net.daggerNet' total over a generic wiring tensor.
+-- @Dagger FinRel@ exposes all four dualities in the circuits-rel oracle.
 --
 -- >>> let d = copyT @(,) @(Dagger (->)) @Int :: Dagger (->) Int (Int, Int)
 -- >>> front d 5
 -- (5,5)
 -- >>> back d (2, 3)
 -- 5
-instance {-# INCOHERENT #-} (CopyT t arr a, MergeT t arr a) => CopyT t (Dagger arr) a where
+instance (CopyT t arr a, MergeT t arr a) => CopyT t (Dagger arr) a where
   copyT = Dagger (copyT @t) (mergeT @t)
   {-# INLINE copyT #-}
 
-instance {-# INCOHERENT #-} (DiscardT t arr a, ZeroT t arr a) => DiscardT t (Dagger arr) a where
+instance (DiscardT t arr a, ZeroT t arr a) => DiscardT t (Dagger arr) a where
   discardT = Dagger (discardT @t) (zeroT @t)
   {-# INLINE discardT #-}
 
-instance {-# INCOHERENT #-} (MergeT t arr a, CopyT t arr a) => MergeT t (Dagger arr) a where
+instance (MergeT t arr a, CopyT t arr a) => MergeT t (Dagger arr) a where
   mergeT = Dagger (mergeT @t) (copyT @t)
   {-# INLINE mergeT #-}
 
-instance {-# INCOHERENT #-} (ZeroT t arr a, DiscardT t arr a) => ZeroT t (Dagger arr) a where
+instance (ZeroT t arr a, DiscardT t arr a) => ZeroT t (Dagger arr) a where
   zeroT = Dagger (zeroT @t) (discardT @t)
   {-# INLINE zeroT #-}
 
@@ -431,13 +381,13 @@ instance (OuterSwap t arr) => OuterSwap t (Dagger arr) where
 -- ((),())
 -- >>> discard (() :: ())
 -- ()
-instance Copy (->) () where
-  copy u = (u, u)
-  {-# INLINE copy #-}
+instance CopyT (,) (->) () where
+  copyT u = (u, u)
+  {-# INLINE copyT #-}
 
-instance Discard (->) () where
-  discard _ = ()
-  {-# INLINE discard #-}
+instance DiscardT (,) (->) () where
+  discardT _ = ()
+  {-# INLINE discardT #-}
 
 -- | Numeric scalars copy and discard pointwise.
 --
@@ -445,37 +395,37 @@ instance Discard (->) () where
 -- (42,42)
 -- >>> discard (42 :: Int)
 -- ()
-instance Copy (->) Int where
-  copy a = (a, a)
-  {-# INLINE copy #-}
+instance CopyT (,) (->) Int where
+  copyT a = (a, a)
+  {-# INLINE copyT #-}
 
-instance Discard (->) Int where
-  discard _ = ()
-  {-# INLINE discard #-}
+instance DiscardT (,) (->) Int where
+  discardT _ = ()
+  {-# INLINE discardT #-}
 
-instance Copy (->) Integer where
-  copy a = (a, a)
-  {-# INLINE copy #-}
+instance CopyT (,) (->) Integer where
+  copyT a = (a, a)
+  {-# INLINE copyT #-}
 
-instance Discard (->) Integer where
-  discard _ = ()
-  {-# INLINE discard #-}
+instance DiscardT (,) (->) Integer where
+  discardT _ = ()
+  {-# INLINE discardT #-}
 
-instance Copy (->) Double where
-  copy a = (a, a)
-  {-# INLINE copy #-}
+instance CopyT (,) (->) Double where
+  copyT a = (a, a)
+  {-# INLINE copyT #-}
 
-instance Discard (->) Double where
-  discard _ = ()
-  {-# INLINE discard #-}
+instance DiscardT (,) (->) Double where
+  discardT _ = ()
+  {-# INLINE discardT #-}
 
-instance Copy (->) Float where
-  copy a = (a, a)
-  {-# INLINE copy #-}
+instance CopyT (,) (->) Float where
+  copyT a = (a, a)
+  {-# INLINE copyT #-}
 
-instance Discard (->) Float where
-  discard _ = ()
-  {-# INLINE discard #-}
+instance DiscardT (,) (->) Float where
+  discardT _ = ()
+  {-# INLINE discardT #-}
 
 -- | Booleans copy and discard.
 --
@@ -483,40 +433,40 @@ instance Discard (->) Float where
 -- (True,True)
 -- >>> discard True
 -- ()
-instance Copy (->) Bool where
-  copy a = (a, a)
-  {-# INLINE copy #-}
+instance CopyT (,) (->) Bool where
+  copyT a = (a, a)
+  {-# INLINE copyT #-}
 
-instance Discard (->) Bool where
-  discard _ = ()
-  {-# INLINE discard #-}
+instance DiscardT (,) (->) Bool where
+  discardT _ = ()
+  {-# INLINE discardT #-}
 
 -- | Products copy and discard as a whole value.
-instance Copy (->) (a, b) where
-  copy ab = (ab, ab)
-  {-# INLINE copy #-}
+instance CopyT (,) (->) (a, b) where
+  copyT ab = (ab, ab)
+  {-# INLINE copyT #-}
 
-instance Discard (->) (a, b) where
-  discard _ = ()
-  {-# INLINE discard #-}
+instance DiscardT (,) (->) (a, b) where
+  discardT _ = ()
+  {-# INLINE discardT #-}
 
 -- | Lists copy and discard as a whole value.
-instance Copy (->) [a] where
-  copy as = (as, as)
-  {-# INLINE copy #-}
+instance CopyT (,) (->) [a] where
+  copyT as = (as, as)
+  {-# INLINE copyT #-}
 
-instance Discard (->) [a] where
-  discard _ = ()
-  {-# INLINE discard #-}
+instance DiscardT (,) (->) [a] where
+  discardT _ = ()
+  {-# INLINE discardT #-}
 
 -- | Maybe copies and discards as a whole value.
-instance Copy (->) (Maybe a) where
-  copy m = (m, m)
-  {-# INLINE copy #-}
+instance CopyT (,) (->) (Maybe a) where
+  copyT m = (m, m)
+  {-# INLINE copyT #-}
 
-instance Discard (->) (Maybe a) where
-  discard _ = ()
-  {-# INLINE discard #-}
+instance DiscardT (,) (->) (Maybe a) where
+  discardT _ = ()
+  {-# INLINE discardT #-}
 
 -- * Free-syntax signatures for the bimonoid generators
 
@@ -580,30 +530,15 @@ type SigMergeZero w = SigMerge w :+: SigZero w
 
 -- | @K m@ copies and discards structurally: duplication and weakening are
 -- performed in the monad around the unchanged value.
-instance (Monad m) => Copy (K m) a where
-  copy = K $ \a -> pure (a, a)
-  {-# INLINE copy #-}
-
-instance (Monad m) => Discard (K m) a where
-  discard = K $ const (pure ())
-  {-# INLINE discard #-}
-
--- * Default tensor-generic instances for the cartesian tensor
-
--- | Every 'Copy' instance gives a 'CopyT' instance for the cartesian tensor.
-instance {-# OVERLAPPABLE #-} (Copy arr a, Tensor (,) arr) => CopyT (,) arr a where
-  copyT = copy
+instance (Monad m) => CopyT (,) (K m) a where
+  copyT = K $ \a -> pure (a, a)
   {-# INLINE copyT #-}
 
--- | Every 'Discard' instance gives a 'DiscardT' instance for the cartesian tensor.
-instance {-# OVERLAPPABLE #-} (Discard arr a, Tensor (,) arr) => DiscardT (,) arr a where
-  discardT = discard
+instance (Monad m) => DiscardT (,) (K m) a where
+  discardT = K $ const (pure ())
   {-# INLINE discardT #-}
 
--- | Every 'Merge' instance gives a 'MergeT' instance for the cartesian tensor.
-instance {-# OVERLAPPABLE #-} (Merge arr a, Tensor (,) arr) => MergeT (,) arr a where
-  mergeT = merge
-  {-# INLINE mergeT #-}
+-- * Other wiring tensors
 
 -- | The coproduct's merge is free for every object — the codiagonal,
 -- uniform in a way the cartesian merge is not. This uniformity is the
@@ -617,8 +552,3 @@ instance {-# OVERLAPPABLE #-} (Merge arr a, Tensor (,) arr) => MergeT (,) arr a 
 instance MergeT Either (->) a where
   mergeT = either id id
   {-# INLINE mergeT #-}
-
--- | Every 'Zero' instance gives a 'ZeroT' instance for the cartesian tensor.
-instance {-# OVERLAPPABLE #-} (Zero arr a, Tensor (,) arr) => ZeroT (,) arr a where
-  zeroT = zero
-  {-# INLINE zeroT #-}

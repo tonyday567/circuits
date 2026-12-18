@@ -15,8 +15,13 @@ tensor structure, and channel-based machines.
   the separate one-loop normal form.
 - `Circuit.Net` is abstract `SMC` syntax extended with bimonoid rows, with
   `widen`, `melt`, `daggerNet`, `daggerSMC`, and exported `SigPar` / `SigSwap`.
-  `Circuit.Bimonoid` separates `Copy`, `Discard`, `Merge`, and `Zero`, including
-  their tensor-generic dictionaries and the `Dagger` / `dagger` family.
+- `Circuit.Bimonoid` makes `CopyT`, `DiscardT`, `MergeT`, and `ZeroT` the sole
+  dictionaries. The `Copy`, `Discard`, `Merge`, `Zero`, and `Bimonoid` pair API
+  is derived at `(,)`; `BimonoidT` remains a class for `daggerNet`'s quantified
+  constraint. Dagger uses only the generic interlock, with no overlapping or
+  incoherent bimonoid instances. The row classes do not require a `Tensor`
+  superclass, preserving arrows with explicitly constrained combinators such
+  as `FinRel`.
 - `Circuit.Traced` owns `Assoc`, `OuterSwap`, `Strength`, and `Trace`.
   `Circuit.Tensor` provides the `Unital` / `SemiTensor` / `Tensor` /
   `Symmetric` ladder, distributive and cocartesian structure, `Const`, `Bias`,

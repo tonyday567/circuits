@@ -281,9 +281,9 @@ instance (Category arr) => Category (Net w arr) where
 --
 -- This operation is total exactly when the base arrow carries a bimonoid
 -- on the wiring tensor for every object, i.e. when
--- @'Bm.BimonoidT' w arr x@ holds for all @x@.  That precondition is the
--- tensor-generic form of the 'Bm.BimonoidT' constraint that makes 'Dagger'
--- and the bimonoid rows presentable as one structure.
+-- @'Bm.BimonoidT' w arr x@ holds for all @x@. The quantified class constraint
+-- supplies the four dictionaries needed to re-emit each dual row at a
+-- polymorphic channel type.
 daggerNet ::
   forall w arr a b.
   (forall x. Bm.BimonoidT w arr x) =>

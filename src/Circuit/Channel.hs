@@ -36,7 +36,7 @@ module Circuit.Channel
   )
 where
 
-import Circuit.Bimonoid (Copy (..))
+import Circuit.Bimonoid (Copy, copy)
 import Circuit.Category (Category (..), Co, State, Store, (.>))
 import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), Unital (..), innerSwap, unitl)
 import Circuit.Traced (OuterSwap (..))

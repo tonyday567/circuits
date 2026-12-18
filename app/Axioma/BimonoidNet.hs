@@ -1,4 +1,6 @@
 {-# LANGUAGE BlockArguments #-}
+{-# LANGUAGE FlexibleInstances #-}
+{-# LANGUAGE TypeApplications #-}
 
 -- | Bimonoid net oracles — the claim example 1 rests on, as a law.
 --
@@ -21,11 +23,12 @@ module Axioma.BimonoidNet
 where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
-import Circuit.Bimonoid (Copy, Discard, SigCopy (..), SigDiscard (..), SigMerge (..), SigZero (..))
-import Circuit.Category ((.>))
-import Circuit.Net (Net, SigPar (..))
+import Circuit.Bimonoid (Copy, CopyT (..), Dagger (..), Discard, DiscardT (..), MergeT (..), SigCopy (..), SigDiscard (..), SigMerge (..), SigZero (..), ZeroT (..))
+import Circuit.Category (Category (..), (.>))
+import Circuit.Net (Net, SigPar (..), daggerNet)
 import Circuit.Syntax (Syntax (..), run, (:+:) (..))
-import Control.Category (id)
+import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor, Unit, Unital (..))
+import Circuit.Traced (Assoc (..))
 import Control.Monad (when)
 import Data.List (foldl')
 import Prelude hiding (id, (.))
@@ -119,6 +122,110 @@ regroupOk = and [treeShape (a <> b <> c) == run mergeRow (run mergeRow (treeShap
   where
     splits = [(take i corpus, take j (drop i corpus), drop (i + j) corpus) | i <- [0, 16, 32], j <- [16, 32, 48], i + j <= length corpus]
 
+-- ---------------------------------------------------------------------------
+-- universal daggerNet witnesses
+-- ---------------------------------------------------------------------------
+
+-- | A phantom arrow carries only a row name. Its dictionaries are universal in
+-- both tensor and object, so the polymorphic 'daggerNet' fold is checked without
+-- depending on any concrete base semantics.
+newtype Phantom a b = Phantom String
+  deriving (Eq)
+
+sameDagger :: Dagger Phantom a b -> Dagger Phantom a b -> Bool
+sameDagger (Dagger (Phantom f) (Phantom b)) (Dagger (Phantom f') (Phantom b')) =
+  f == f' && b == b'
+
+instance Category Phantom where
+  id = Phantom "id"
+  Phantom f . Phantom g = Phantom (f <> " . " <> g)
+
+instance Assoc w Phantom where
+  assoc = Phantom "assoc"
+  assoc' = Phantom "assoc'"
+
+instance Unital w Phantom where
+  unitl = Phantom "unitl"
+  unitl' = Phantom "unitl'"
+  unitr = Phantom "unitr"
+  unitr' = Phantom "unitr'"
+
+instance SemiTensor w Phantom where
+  tensor (Phantom f) (Phantom g) = Phantom ("tensor " <> f <> " " <> g)
+
+instance Tensor w Phantom
+
+instance Symmetric w Phantom where
+  braid = Phantom "braid"
+
+instance CopyT w Phantom a where
+  copyT = Phantom "copy"
+
+instance DiscardT w Phantom a where
+  discardT = Phantom "discard"
+
+instance MergeT w Phantom a where
+  mergeT = Phantom "merge"
+
+instance ZeroT w Phantom a where
+  zeroT = Phantom "zero"
+
+universalCopyRow :: Net w (Dagger Phantom) a (w a a)
+universalCopyRow = Oper (R (R (R (L SigCopy))))
+
+universalDiscardRow :: Net w (Dagger Phantom) a (Unit w)
+universalDiscardRow = Oper (R (R (R (R (L SigDiscard)))))
+
+universalMergeRow :: Net w (Dagger Phantom) (w a a) a
+universalMergeRow = Oper (R (R (R (R (R (L SigMerge))))))
+
+universalZeroRow :: Net w (Dagger Phantom) (Unit w) a
+universalZeroRow = Oper (R (R (R (R (R (R SigZero))))))
+
+universalCopySwapOk :: Bool
+universalCopySwapOk =
+  sameDagger
+    (run (daggerNet (universalCopyRow @(,) @Integer)))
+    (Dagger (Phantom "merge") (Phantom "copy"))
+
+universalCopyInvolutionOk :: Bool
+universalCopyInvolutionOk =
+  let n = universalCopyRow @(,) @Integer
+   in sameDagger (run (daggerNet (daggerNet n))) (run n)
+
+universalDiscardSwapOk :: Bool
+universalDiscardSwapOk =
+  sameDagger
+    (run (daggerNet (universalDiscardRow @(,) @Integer)))
+    (Dagger (Phantom "zero") (Phantom "discard"))
+
+universalDiscardInvolutionOk :: Bool
+universalDiscardInvolutionOk =
+  let n = universalDiscardRow @(,) @Integer
+   in sameDagger (run (daggerNet (daggerNet n))) (run n)
+
+universalMergeSwapOk :: Bool
+universalMergeSwapOk =
+  sameDagger
+    (run (daggerNet (universalMergeRow @(,) @Integer)))
+    (Dagger (Phantom "copy") (Phantom "merge"))
+
+universalMergeInvolutionOk :: Bool
+universalMergeInvolutionOk =
+  let n = universalMergeRow @(,) @Integer
+   in sameDagger (run (daggerNet (daggerNet n))) (run n)
+
+universalZeroSwapOk :: Bool
+universalZeroSwapOk =
+  sameDagger
+    (run (daggerNet (universalZeroRow @(,) @Integer)))
+    (Dagger (Phantom "discard") (Phantom "zero"))
+
+universalZeroInvolutionOk :: Bool
+universalZeroInvolutionOk =
+  let n = universalZeroRow @(,) @Integer
+   in sameDagger (run (daggerNet (daggerNet n))) (run n)
+
 bimonoidNetAxioms :: [Axiom]
 bimonoidNetAxioms =
   [ assert "left fold and balanced tree agree on every prefix of 1..64" shapesAgreeOk,
@@ -126,7 +233,15 @@ bimonoidNetAxioms =
     assert "copy then discard is the identity on either wire" copyDiscardOk,
     assert "zero is the empty sum for every shape" zeroOk,
     assert "the left-biased merge disagrees (the oracle has teeth)" mutantDisagreesOk,
-    assert "regrouping the fan-in does not change the result" regroupOk
+    assert "regrouping the fan-in does not change the result" regroupOk,
+    assert "daggerNet swaps universal copy and merge rows" universalCopySwapOk,
+    assert "daggerNet is involutive on a universal copy row" universalCopyInvolutionOk,
+    assert "daggerNet swaps universal discard and zero rows" universalDiscardSwapOk,
+    assert "daggerNet is involutive on a universal discard row" universalDiscardInvolutionOk,
+    assert "daggerNet swaps universal merge and copy rows" universalMergeSwapOk,
+    assert "daggerNet is involutive on a universal merge row" universalMergeInvolutionOk,
+    assert "daggerNet swaps universal zero and discard rows" universalZeroSwapOk,
+    assert "daggerNet is involutive on a universal zero row" universalZeroInvolutionOk
   ]
 
 bimonoidNetTopic :: Verbosity -> IO [Bool]

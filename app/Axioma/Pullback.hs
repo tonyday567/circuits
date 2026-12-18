@@ -13,7 +13,7 @@ module Axioma.Pullback
 where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), approx, assert, assertIO, checkAxiom)
-import Circuit.Bimonoid (Copy (..), Merge (..))
+import Circuit.Bimonoid (copy, merge)
 import Circuit.Category ((.))
 import Circuit.Net (Net, widen)
 import Circuit.Pullback (Pullback (..), evalPullback)

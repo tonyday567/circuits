@@ -23,7 +23,7 @@ module Circuit.Pullback
   )
 where
 
-import Circuit.Bimonoid (Copy (..), Discard (..), Merge (..), Zero (..))
+import Circuit.Bimonoid (CopyT (..), DiscardT (..), Merge, MergeT (..), Zero, ZeroT (..), merge, zero)
 import Circuit.Category (Category (..))
 import Circuit.Net (Net)
 import Circuit.Syntax (run)
@@ -34,7 +34,7 @@ import Prelude hiding (id, (.))
 
 -- $setup
 -- >>> import Circuit.Category (Category (..))
--- >>> import Circuit.Bimonoid (Copy (..), Discard (..), Merge (..), Zero (..))
+-- >>> import Circuit.Bimonoid (Copy, Discard, Merge, Zero, copy, discard, merge, zero)
 -- >>> import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 -- >>> import Circuit.Tensor (Symmetric (..), SemiTensor (..), Tensor, Unital (..))
 -- >>> import Prelude hiding (id, (.))
@@ -126,13 +126,13 @@ instance Trace (,) Pullback where
 -- (3,3)
 -- >>> runPullback (discard :: Pullback Int ()) 5
 -- ()
-instance Copy Pullback a where
-  copy = Pullback (\b -> (b, b))
-  {-# INLINE copy #-}
+instance CopyT (,) Pullback a where
+  copyT = Pullback (\b -> (b, b))
+  {-# INLINE copyT #-}
 
-instance Discard Pullback a where
-  discard = Pullback (const ())
-  {-# INLINE discard #-}
+instance DiscardT (,) Pullback a where
+  discardT = Pullback (const ())
+  {-# INLINE discardT #-}
 
 -- | The monoid instances are the reversed cotangents of forward 'copy' and
 -- 'discard': 'merge' combines cotangents with the base 'merge', and 'zero'
@@ -142,13 +142,13 @@ instance Discard Pullback a where
 -- 3
 -- >>> runPullback (zero :: Pullback () Int) ()
 -- 0
-instance (Merge (->) a) => Merge Pullback a where
-  merge = Pullback (\(b1, b2) -> merge (b1, b2))
-  {-# INLINE merge #-}
+instance (Merge (->) a) => MergeT (,) Pullback a where
+  mergeT = Pullback (\(b1, b2) -> merge (b1, b2))
+  {-# INLINE mergeT #-}
 
-instance (Zero (->) a) => Zero Pullback a where
-  zero = Pullback (\() -> zero ())
-  {-# INLINE zero #-}
+instance (Zero (->) a) => ZeroT (,) Pullback a where
+  zeroT = Pullback (\() -> zero ())
+  {-# INLINE zeroT #-}
 
 -- | Evaluate a pullback net at a single output cotangent.
 --
