@@ -6,19 +6,21 @@ the consumer migration plan, and the gate evidence. Card `loom/mono.md` is
 owned by deep; this file lives in the candidate worktree.
 
 position ⟜ decision made and implemented in `~/haskell/circuits-coder1`
-(branch `race/coder1`, base `ecae079`). This is the round-2 stitched result:
-the coder1 core plus coder2's additions (extra lens laws view-after-put and
-last-replacement-wins, explicit PTensor Pos/Dir equality test, diagrams
-docspec witness and migration notes, committed cabal scaffolding). The
-losing branch `race/coder2` @ `967f8a4` is cited as residual, not deleted;
-its `ET`/`tensorEval` tensor value constructor and identity `monoIn`/
-`monoDir` handles are not merged because the stitched target keeps `Eval`
-as `EM` only, `PTensor` as the equated type family, and `monoIn`/`monoDir`
-deleted. Keep the monomial/Dirichlet core; park the general polynomial
-grammar, choice objects, composition object, netlist, prism, and the
-`Morphism` GADT. Public vocabulary is plain positions/directions pairs: the
-`Either Void` and `((),)` encodings are gone. A Hom/curry/Mealy extension is
-not needed in Poly.
+(branch `race/coder1`, base `ecae079`). This is the round-2 stitched result
+plus the race-mono-port items folded from coder2 @ `57022e9`: the coder1
+core; coder2's additions (view-after-put and last-replacement-wins laws
+over the non-identity first-component lens, explicit PTensor Pos/Dir
+equality test, combined diagrams migration/docspec witness, committed cabal
+scaffolding); and the stale ChangeLog advice to use `runMorphism` removed.
+The losing branch `race/coder2` @ `57022e9` is cited as residual, not
+deleted; its `ET`/`tensorEval` tensor value constructor and identity
+`monoIn`/`monoDir` handles are not merged because the stitched target keeps
+`Eval` as `EM` only, `PTensor` as the equated type family, and
+`monoIn`/`monoDir` deleted. Keep the monomial/Dirichlet core; park the
+general polynomial grammar, choice objects, composition object, netlist,
+prism, and the `Morphism` GADT. Public vocabulary is plain
+positions/directions pairs: the `Either Void` and `((),)` encodings are
+gone. A Hom/curry/Mealy extension is not needed in Poly.
 
 ## keep
 
@@ -42,11 +44,13 @@ not needed in Poly.
   (`composeLens g f` is `g . f`; a four-parameter lens cannot be a
   `Category` instance of kind `k -> k -> Type`, so composition is a named
   function).
-⟜ laws and round trips in `app/Axioma/Poly.hs` (17 axioms) plus doctests in
+⟜ laws and round trips in `app/Axioma/Poly.hs` (15 axioms) plus doctests in
   `src/Circuit/Poly.hs`: composition identity/associativity, get-put,
-  put-get, put-put, coder2's view-after-put and last-replacement-wins,
-  uniform lens, Moore and cell round trips, tensor mono/equality witnesses,
-  and the monomial universal pairing.
+  view-after-put, last-replacement-wins, uniform lens, Moore and cell round
+  trips, tensor mono/equality witnesses, and the monomial universal pairing.
+  View-after-put and last-replacement-wins are expressed once, over the
+  non-identity first-component lens `Lens (Int, Int) (Int, Int) Int Int`;
+  there are no duplicate identity-lens law tests.
 
 ## park / delete
 
@@ -177,14 +181,31 @@ which now owns its closed value grammar.
     category laws use `composeLens` with a polymorphic `idLens`; string
     diagram boxes take `Lens`; `cellFromEval` uses `EM`; the `DiffP` bridge
     and `prismBox` phases keep their meaning.
-  ⟜ doctest/docspec witness: the `Circuit.Poly.Int` doctests are migrated
-    to pair lenses and `composeLens`; in the scratch project,
-    `cabal build lib:circuits-rel` then `cabal-docspec --module
-    Circuit.Poly.Int` reported Total 2503, Tried 1269, Success 1269,
-    Errors 0, Failures 0.
-  ⟜ scratch result: library build PASS (4m57s including local dependencies);
-    `circuits-diagrams-axioma` build PASS and oracle PASS (86 PASS, 0 FAIL,
-    `All tests passed`).
+  ⟜ combined diagrams witness (no diagrams repository edited; the scratch
+    copy under `~/.hermes/cache/scratch/mono-mig/diagrams` points at
+    `/Users/tonyday567/haskell/circuits-coder1/circuits.cabal`, and the
+    focused `app/mono-axioma.hs` plus its cabal stanza are copied from
+    coder2's `scratch/mono-round2-coder2`; log
+    `round3-diagrams-witness.txt`):
+    - full migrated oracle: `cabal run exe:circuits-diagrams-axioma` →
+      86 PASS, 0 FAIL, `All tests passed` (2.8s warm; cold build 4m57s in
+      this scratch; coder2's log `diagrams-pass1.log`: 112.9s).
+    - focused 8-check migration oracle: `cabal run
+      exe:circuits-diagrams-mono-axioma` → 8 PASS (`causal pair lens`,
+      `point-dependent causal lens`, `pair-lens composition`, `Int
+      composition matches pair-lens composition`, `StringDiagram box
+      executes pair lens`, `StringDiagram label survives`, `DiffP
+      fixed-parameter lens`, `DiffP family round trip`), `all green`
+      (10.6s including build; coder2's `diagrams-pass1.log` records 4.18s
+      for the same eight).
+    - linked docspec: after `cabal build lib:circuits-rel`,
+      `cabal-docspec --module Circuit.Poly.Int` → Total 2503; Tried 1269;
+      Skipped 1234; Success 1269; Errors 0; Failures 0;
+      `peu.completed: OK` (31.5s; coder2's `diagrams-docspec-pass1.log`
+      reports the same 1269/1269 in 31.9s).
+    The `Circuit.Poly.Int` doctests are migrated to pair lenses and
+    `composeLens`; the linked plan also carries the migrated
+    StringDiagram/DiffP and candidate Poly doctests.
 
 `trystero`
   ⟜ imports `Circuit.Poly.StringDiagram ()` only; no change.
@@ -194,14 +215,14 @@ which now owns its closed value grammar.
 
 ## gates and exact results
 
-⟜ `fare gate --docspec` on the committed tree (commit `5b26fa1`):
-  `GATE PASS (8.5s): build 0.1s, ormolu 0.5s, hlint 5.4s, docspec 2.5s;
+⟜ `fare gate --docspec` (port tree):
+  `GATE PASS (9.5s): build 0.1s, ormolu 0.5s, hlint 5.7s, docspec 3.2s;
   docspec scope: repository=circuits (linked local projects excluded)`.
   `ormolu --mode check` on `src/Circuit/Poly.hs`, `app/Axioma/Poly.hs`,
   `app/circuits-axioma.hs`, and `src/Circuit.hs` also passes.
-⟜ `cabal run circuits-axioma -- poly`: 17 PASS, `All tests passed.`
-  (including view-after-put, last-replacement-wins, and PTensor Pos/Dir
-  equality).
+⟜ `cabal run circuits-axioma -- poly`: 15 PASS, `All tests passed.`
+  (including view-after-put and last-replacement-wins on the non-identity
+  first-component lens, and PTensor Pos/Dir equality).
 ⟜ downstream scratch projects live in
   `~/.hermes/cache/scratch/mono-mig/<pkg>/`, each with a `cabal.project`
   pointing at `/Users/tonyday567/haskell/circuits-coder1/circuits.cabal` and
@@ -225,14 +246,14 @@ which now owns its closed value grammar.
 ⟜ `cabal.project` is committed scaffolding: the base commit tracked an empty
   file, and it now carries `packages: circuits.cabal` so unqualified cabal
   commands work in a clean worktree.
-⟜ losing branch `race/coder2` @ `967f8a4` remains as residual for placement
+⟜ losing branch `race/coder2` @ `57022e9` remains as residual for placement
   (not deleted, not merged wholesale): its `ET`/`tensorEval` tensor value
-  constructor, `monoToTensor`/`tensorToMono` value isos, `monoIn`/`monoDir`
-  identity handles, and identity-lens framing of the two extra laws are not
-  in the stitched core; the stitched core keeps `Eval` as `EM` only,
-  `PTensor` as the equated type family, and `monoIn`/`monoDir` deleted.
-  The two extra law names/descriptions are carried on the identity lens,
-  with the stronger `firstLens` put-get/put-put witnesses also retained.
+  constructor, `monoToTensor`/`tensorToMono` value isos, and identity
+  `monoIn`/`monoDir` handles are not in the stitched core; the stitched
+  core keeps `Eval` as `EM` only, `PTensor` as the equated type family, and
+  `monoIn`/`monoDir` deleted. The two extra law names are carried once on
+  the non-identity first-component lens, as coder2 does; the ChangeLog no
+  longer advises using the deleted `runMorphism`.
 ⟜ the parked surface is deleted from the module, not preserved in this
   branch; the old implementation remains at base `ecae079` and in
   `~/haskell/circuits`.

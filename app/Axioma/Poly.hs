@@ -43,31 +43,19 @@ lensGetPut s =
   let (a, put) = applyLens firstLens s
    in put a == s
 
-lensPutGet :: (Int, Int, Int) -> Bool
-lensPutGet (s0, s1, b) =
+-- | Viewing after a put observes the replacement (put-get).
+lensViewAfterPut :: (Int, Int, Int) -> Bool
+lensViewAfterPut (s0, s1, b) =
   let s = (s0, s1)
       (_, put) = applyLens firstLens s
    in fst (applyLens firstLens (put b)) == b
 
-lensPutPut :: (Int, Int, Int, Int) -> Bool
-lensPutPut (s0, s1, b1, b2) =
+-- | The last replacement wins (put-put).
+lensLastReplacementWins :: (Int, Int, Int, Int) -> Bool
+lensLastReplacementWins (s0, s1, b1, b2) =
   let s = (s0, s1)
       (_, put) = applyLens firstLens s
    in put b2 == snd (applyLens firstLens (put b1)) b2
-
--- | Viewing after a put observes the replacement (identity lens).
-lensViewAfterPut :: (Int, Int) -> Bool
-lensViewAfterPut (s, b) =
-  let (_, put) = applyLens idLens s
-      (a, _) = applyLens idLens (put b)
-   in a == b
-
--- | The last replacement wins (identity lens).
-lensLastReplacementWins :: (Int, Int, Int) -> Bool
-lensLastReplacementWins (s, b, b') =
-  let (_, put) = applyLens idLens s
-      (_, put') = applyLens idLens (put b)
-   in put' b' == put b'
 
 uniformLensLaw :: Int -> Bool
 uniformLensLaw s =
@@ -174,10 +162,8 @@ lensAxioms =
     Axiom "lens left identity" "composeLens id f == f through get and put" lensLeftIdentity [-2, 0, 3],
     Axiom "lens associativity" "point-dependent lens composition associates" lensAssociativity [-2, 0, 3],
     Axiom "lens get-put" "put s (get s) == s for the first-component lens" lensGetPut [(a, b) | a <- [-1, 0, 4], b <- [2, 5]],
-    Axiom "lens put-get" "get (put s b) == b for the first-component lens" lensPutGet [(a, b, c) | a <- [-1, 0], b <- [2, 5], c <- [-3, 7]],
-    Axiom "lens put-put" "put (put s b1) b2 == put s b2 for the first-component lens" lensPutPut [(a, b, c, d) | a <- [-1, 0], b <- [2], c <- [-3, 7], d <- [1, 9]],
-    Axiom "lens view-after-put" "viewing after put observes the replacement" lensViewAfterPut [(s, b) | s <- [-2, 0, 3], b <- [-1, 2]],
-    Axiom "lens last-replacement-wins" "the last replacement wins" lensLastReplacementWins [(s, b, b') | s <- [-2, 0], b <- [-1, 2], b' <- [1, 4]],
+    Axiom "lens view-after-put" "get (put s b) == b for the first-component lens" lensViewAfterPut [(a, b, c) | a <- [-1, 0], b <- [2, 5], c <- [-3, 7]],
+    Axiom "lens last-replacement-wins" "put (put s b1) b2 == put s b2 for the first-component lens" lensLastReplacementWins [(a, b, c, d) | a <- [-1, 0], b <- [2], c <- [-3, 7], d <- [1, 9]],
     Axiom "uniform lens" "uniformLens backward map ignores the source position" uniformLensLaw [-2, 0, 5]
   ]
 

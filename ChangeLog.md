@@ -69,9 +69,6 @@ tensor structure, and channel-based machines.
   Dagger naming is now `dagger`, `daggerNet`, and `daggerSMC`. Hyper no longer
   exports `encodeFree`, `flatten`, `encodeEither`, or `runEither`; the
   function-category constant constructor is `baseHyper`.
-- `Circuit.Poly` removes `morphAt`, `parT`, and the value-level composition
-  unitors/associators. Use `ParT`, `CompUnit*`, and `CompAssoc*` through
-  `runMorphism`; `nestedToComp` / `compToNested` and the tensor unitors remain.
 - `Circuit.Category.(<|)`, `Circuit.Tensor.Braided`, `Action`, `ambient`, and
   `ambientBy` are removed. Symmetric and traced structure now use the current
   Tensor/Traced classes.
