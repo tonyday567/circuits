@@ -98,13 +98,13 @@
 -- >>> foldM 0 counter [1,1,1]
 -- 3
 --
--- A Moore machine can be hung on a polynomial interface — 'MooreP' types
--- the interface by a polynomial, here the monomial @Mono Int Int@,
--- directions in, positions out:
+-- A Moore machine can be hung on a monomial interface — 'MooreP' types
+-- the interface by a monomial, here @Mono Int Int@ with directions in and
+-- positions out:
 --
--- >>> let mac = Channel (\(n, d) -> n + monoDir d) (\n -> ((), (n, ()))) :: MooreP (,) Int (->) (Mono Int Int)
--- >>> case mac of Channel c e -> snd (e (c (0, monoIn 1)))
--- (1,())
+-- >>> let mac = Channel (\(n, d) -> n + d) (\n -> ((), n)) :: MooreP (,) Int (->) (Mono Int Int)
+-- >>> case mac of Channel c e -> snd (e (c (0, 1)))
+-- 1
 --
 -- === Representations and conversion loss
 --
@@ -188,7 +188,9 @@
 --
 -- === Helpers
 --
--- "Circuit.Poly" is the category @Poly@ of polynomials.
+-- "Circuit.Poly" is the monomial interface vocabulary: @Mono i o@
+-- (positions and directions), the derived Dirichlet product, monomial
+-- 'Eval', polynomial Moore round trips, cells, and pair lenses.
 -- "Circuit.Linear" is linear-logic connectives over a base category.
 -- "Circuit.Shared" fuses two bodies on one shared channel.
 -- "Circuit.Pullback" is linear cotangent maps, the base arrow for
