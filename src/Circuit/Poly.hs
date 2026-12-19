@@ -8,7 +8,7 @@
 -- | Monomial interfaces and the Dirichlet product.
 --
 -- 'Circuit.Poly' keeps only the load-bearing monomial fragment of the old
--- polynomial grammar. An interface @'Mono' i o@ is the monomial @o y^i@:
+-- polynomial grammar. An interface @Mono i o@ is the monomial @o y^i@:
 -- @i@ directions (inputs) and @o@ positions (outputs). 'Pos' and 'Dir' read
 -- the two coordinates directly; there is no @'Either' 'Void'@ or unit
 -- padding.
@@ -31,7 +31,8 @@
 -- Worked examples: $monomial-values, $moore-roundtrip, $dirichlet-tensor,
 module Circuit.Poly
   ( -- * Monomial interfaces
-    Poly (..),
+    Poly,
+    Mono,
     Pos,
     Dir,
     PTensor,
@@ -66,30 +67,33 @@ import Data.Kind (Type)
 -- >>> import Circuit.Poly
 -- >>> import Prelude
 
--- | The monomial kind: one object @'Mono' i o@ = @o y^i@, with directions
+-- | The monomial kind: one object @Mono i o@ = @o y^i@, with directions
 -- @i@ and positions @o@.
-data Poly = Mono Type Type
+data Poly = MonoI Type Type
+
+-- | The monomial interface @o y^i@: @i@ directions and @o@ positions.
+type Mono i o = 'MonoI i o
 
 -- | Position set: the outputs.
 type family Pos (p :: Poly) :: Type where
-  Pos ('Mono i o) = o
+  Pos ('MonoI i o) = o
 
 -- | Direction set: the inputs.
 type family Dir (p :: Poly) :: Type where
-  Dir ('Mono i o) = i
+  Dir ('MonoI i o) = i
 
 -- | The Dirichlet (parallel) product of monomial interfaces:
--- @'PTensor' ('Mono' i o) ('Mono' j p) = 'Mono' (i, j) (o, p)@.
+-- @'PTensor' (Mono i o) (Mono j p) = Mono (i, j) (o, p)@.
 --
 -- Both interfaces fire together: positions pair and directions pair. There
 -- is no choice ('Either') reading; a choice of interface is not a monomial.
 type family PTensor (p :: Poly) (q :: Poly) :: Poly where
-  PTensor ('Mono i o) ('Mono j p) = 'Mono (i, j) (o, p)
+  PTensor ('MonoI i o) ('MonoI j p) = 'MonoI (i, j) (o, p)
 
 -- | A monomial value: a chosen position @o@ together with an assignment of
 -- every direction @i@ into @x@.
 data Eval (p :: Poly) (x :: Type) where
-  EM :: o -> (i -> x) -> Eval ('Mono i o) x
+  EM :: o -> (i -> x) -> Eval ('MonoI i o) x
 
 instance Functor (Eval p) where
   fmap f (EM o k) = EM o (f . k)
@@ -106,10 +110,10 @@ instance Functor (Eval p) where
 -- (5,8)
 
 -- | The Dirichlet tensor is derived from the Mono pair, not primitive:
--- @'Eval' ('PTensor' ('Mono' i o) ('Mono' j p)) x@ and
--- @'Eval' ('Mono' (i, j) (o, p)) x@ are the same type, so the canonical
+-- @'Eval' ('PTensor' (Mono i o) (Mono j p)) x@ and
+-- @'Eval' (Mono (i, j) (o, p)) x@ are the same type, so the canonical
 -- isomorphism in both directions is 'id'.
-tensorMono :: Eval (PTensor ('Mono i o) ('Mono j p)) x -> Eval ('Mono (i, j) (o, p)) x
+tensorMono :: Eval (PTensor (Mono i o) (Mono j p)) x -> Eval (Mono (i, j) (o, p)) x
 tensorMono = id
 
 -- $dirichlet-tensor
@@ -140,11 +144,11 @@ type MooreP t ch arr (p :: Poly) = Moore t ch arr (Dir p) (Pos p)
 -- >>> let Channel c e = evalAsMooreP (moorePAsEval m)
 -- >>> (c (40, 2), e 40)
 -- (42,((),"40"))
-moorePAsEval :: MooreP (,) ch (->) ('Mono i o) -> ch -> Eval ('Mono i o) ch
+moorePAsEval :: MooreP (,) ch (->) (Mono i o) -> ch -> Eval (Mono i o) ch
 moorePAsEval (Channel c e) ch = EM (snd (e ch)) (\d -> c (ch, d))
 
 -- | Rebuild the independent Moore legs from a polynomial transition.
-evalAsMooreP :: (ch -> Eval ('Mono i o) ch) -> MooreP (,) ch (->) ('Mono i o)
+evalAsMooreP :: (ch -> Eval (Mono i o) ch) -> MooreP (,) ch (->) (Mono i o)
 evalAsMooreP f =
   Channel
     (\(ch, d) -> case f ch of EM _ k -> k d)
@@ -160,7 +164,7 @@ evalAsMooreP f =
 -- >>> let step (s, d) = s + d; out s = show s
 -- >>> case cellAsEval step out 7 of EM o k -> (o, k 3)
 -- ("7",10)
-cellAsEval :: ((s, i) -> s) -> (s -> o) -> s -> Eval ('Mono i o) s
+cellAsEval :: ((s, i) -> s) -> (s -> o) -> s -> Eval (Mono i o) s
 cellAsEval k o s = EM (o s) (\i -> k (s, i))
 
 -- | Recover cell commit and output functions from a monomial evaluation.
@@ -168,7 +172,7 @@ cellAsEval k o s = EM (o s) (\i -> k (s, i))
 -- >>> let cell s = EM ("cell:" <> show s) (\d -> s * s - d) :: Eval (Mono Int String) Int
 -- >>> let (step, out) = evalAsCell cell in (step (4, 1), out 4)
 -- (15,"cell:4")
-evalAsCell :: (s -> Eval ('Mono i o) s) -> ((s, i) -> s, s -> o)
+evalAsCell :: (s -> Eval (Mono i o) s) -> ((s, i) -> s, s -> o)
 evalAsCell f =
   ( \(s, i) -> case f s of EM _ k -> k i,
     \s -> case f s of EM o _ -> o
@@ -177,8 +181,8 @@ evalAsCell f =
 -- | A point-dependent lens from @s@ with directions @t@ to @a@ with
 -- directions @b@, as the pair @(get :: s -> a, put :: s -> b -> t)@.
 --
--- Equivalently, the monomial lens from the state interface @'Mono' t s@ to
--- the target interface @'Mono' b a@. The directions are the update channels:
+-- Equivalently, the monomial lens from the state interface @Mono t s@ to
+-- the target interface @Mono b a@. The directions are the update channels:
 -- consuming a @b@ produces a new @t@.
 newtype Lens s t a b = Lens (s -> a, s -> b -> t)
 
