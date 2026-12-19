@@ -175,7 +175,7 @@ which now owns its closed value grammar.
 ## gates and exact results
 
 ⟜ `fare gate --docspec` (in `~/haskell/circuits-coder1`):
-  `GATE PASS (12.8s): build 0.1s, ormolu 0.9s, hlint 8.3s, docspec 3.5s;
+  `GATE PASS (20.7s): build 3.7s, ormolu 0.9s, hlint 11.6s, docspec 4.5s;
   docspec scope: repository=circuits (linked local projects excluded)`.
 ⟜ `cabal run circuits-axioma -- poly`: 14 PASS, `All tests passed.`
 ⟜ downstream scratch projects live in

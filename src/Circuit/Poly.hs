@@ -3,8 +3,6 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE TypeFamilies #-}
 
--- \$lenses, $universal-pairing.
-
 -- | Monomial interfaces and the Dirichlet product.
 --
 -- 'Circuit.Poly' keeps only the load-bearing monomial fragment of the old
@@ -28,7 +26,8 @@
 -- A 'Lens' is the pair @(get, put)@ itself, not a term interpreted by a
 -- morphism evaluator.
 --
--- Worked examples: $monomial-values, $moore-roundtrip, $dirichlet-tensor,
+-- Worked examples appear as doctest chunks below: monomial values, the
+-- Dirichlet tensor, Moore round trips, lenses, and the universal pairing.
 module Circuit.Poly
   ( -- * Monomial interfaces
     Poly,
