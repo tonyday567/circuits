@@ -6,11 +6,19 @@ the consumer migration plan, and the gate evidence. Card `loom/mono.md` is
 owned by deep; this file lives in the candidate worktree.
 
 position ⟜ decision made and implemented in `~/haskell/circuits-coder1`
-(branch `race/coder1`, base `ecae079`). Keep the monomial/Dirichlet core;
-park the general polynomial grammar, choice objects, composition object,
-netlist, prism, and the `Morphism` GADT. Public vocabulary is plain
-positions/directions pairs: the `Either Void` and `((),)` encodings are gone.
-A Hom/curry/Mealy extension is not needed in Poly.
+(branch `race/coder1`, base `ecae079`). This is the round-2 stitched result:
+the coder1 core plus coder2's additions (extra lens laws view-after-put and
+last-replacement-wins, explicit PTensor Pos/Dir equality test, diagrams
+docspec witness and migration notes, committed cabal scaffolding). The
+losing branch `race/coder2` @ `967f8a4` is cited as residual, not deleted;
+its `ET`/`tensorEval` tensor value constructor and identity `monoIn`/
+`monoDir` handles are not merged because the stitched target keeps `Eval`
+as `EM` only, `PTensor` as the equated type family, and `monoIn`/`monoDir`
+deleted. Keep the monomial/Dirichlet core; park the general polynomial
+grammar, choice objects, composition object, netlist, prism, and the
+`Morphism` GADT. Public vocabulary is plain positions/directions pairs: the
+`Either Void` and `((),)` encodings are gone. A Hom/curry/Mealy extension is
+not needed in Poly.
 
 ## keep
 
@@ -22,6 +30,10 @@ A Hom/curry/Mealy extension is not needed in Poly.
 ⟜ `PTensor` as a derived type family:
   `PTensor (Mono i o) (Mono j p) = Mono (i, j) (o, p)`. `tensorMono = id`
   witnesses that the two sides are the same type, not two connected types.
+  `parallelProductReading` is the explicit Pos/Dir equality test:
+  `Dir (PTensor (Mono i o) (Mono j p))` and
+  `Pos (PTensor (Mono i o) (Mono j p))` are exactly the Mono pair's
+  coordinates.
 ⟜ monomial `Eval`: `EM :: o -> (i -> x) -> Eval (Mono i o) x`, with `Functor`.
 ⟜ `MooreP` and the round trips `moorePAsEval`/`evalAsMooreP`;
   `cellAsEval`/`evalAsCell`.
@@ -30,8 +42,11 @@ A Hom/curry/Mealy extension is not needed in Poly.
   (`composeLens g f` is `g . f`; a four-parameter lens cannot be a
   `Category` instance of kind `k -> k -> Type`, so composition is a named
   function).
-⟜ laws and round trips in `app/Axioma/Poly.hs` (14 axioms) plus doctests in
-  `src/Circuit/Poly.hs`.
+⟜ laws and round trips in `app/Axioma/Poly.hs` (17 axioms) plus doctests in
+  `src/Circuit/Poly.hs`: composition identity/associativity, get-put,
+  put-get, put-put, coder2's view-after-put and last-replacement-wins,
+  uniform lens, Moore and cell round trips, tensor mono/equality witnesses,
+  and the monomial universal pairing.
 
 ## park / delete
 
@@ -162,6 +177,11 @@ which now owns its closed value grammar.
     category laws use `composeLens` with a polymorphic `idLens`; string
     diagram boxes take `Lens`; `cellFromEval` uses `EM`; the `DiffP` bridge
     and `prismBox` phases keep their meaning.
+  ⟜ doctest/docspec witness: the `Circuit.Poly.Int` doctests are migrated
+    to pair lenses and `composeLens`; in the scratch project,
+    `cabal build lib:circuits-rel` then `cabal-docspec --module
+    Circuit.Poly.Int` reported Total 2503, Tried 1269, Success 1269,
+    Errors 0, Failures 0.
   ⟜ scratch result: library build PASS (4m57s including local dependencies);
     `circuits-diagrams-axioma` build PASS and oracle PASS (86 PASS, 0 FAIL,
     `All tests passed`).
@@ -174,31 +194,48 @@ which now owns its closed value grammar.
 
 ## gates and exact results
 
-⟜ `fare gate --docspec` (in `~/haskell/circuits-coder1`):
-  `GATE PASS (20.7s): build 3.7s, ormolu 0.9s, hlint 11.6s, docspec 4.5s;
+⟜ `fare gate --docspec` on the committed tree (commit `5b26fa1`):
+  `GATE PASS (8.5s): build 0.1s, ormolu 0.5s, hlint 5.4s, docspec 2.5s;
   docspec scope: repository=circuits (linked local projects excluded)`.
-⟜ `cabal run circuits-axioma -- poly`: 14 PASS, `All tests passed.`
+  `ormolu --mode check` on `src/Circuit/Poly.hs`, `app/Axioma/Poly.hs`,
+  `app/circuits-axioma.hs`, and `src/Circuit.hs` also passes.
+⟜ `cabal run circuits-axioma -- poly`: 17 PASS, `All tests passed.`
+  (including view-after-put, last-replacement-wins, and PTensor Pos/Dir
+  equality).
 ⟜ downstream scratch projects live in
   `~/.hermes/cache/scratch/mono-mig/<pkg>/`, each with a `cabal.project`
   pointing at `/Users/tonyday567/haskell/circuits-coder1/circuits.cabal` and
   the absolute local dependency paths. Commands and results recorded in
   `~/.hermes/cache/scratch/mono-mig/consumer-results.txt`.
-  ⟜ llm SSM: PASS (see above).
-  ⟜ pca: PASS (see above).
-  ⟜ prob: PASS (see above).
-  ⟜ rl: PASS (see above).
-  ⟜ inference: PASS (see above).
-  ⟜ sysl: PASS (see above).
-  ⟜ diagrams: PASS (see above; 86 checks).
+  ⟜ llm SSM: PASS (25 PASS, 0 FAIL).
+  ⟜ pca: PASS (25 ok, 0 FAIL).
+  ⟜ prob: PASS (33 PASS, 0 FAIL).
+  ⟜ rl: PASS (28 PASS, 0 FAIL).
+  ⟜ inference: PASS (16 PASS, 0 FAIL).
+  ⟜ sysl: PASS (`all green`, ten oracles S1–S10).
+  ⟜ diagrams: PASS (86 PASS, 0 FAIL).
+  ⟜ round-2 rerun against the stitched candidate: all seven oracles exit 0
+    with the same counts; log `round2-oracle-results.txt` alongside
+    `consumer-results.txt` and `retry-results.txt`.
 
 ## residual
 
 ⟜ `circuits-prob-axioma-pipeline` was not run; it imports no `Circuit.Poly`
   surface.
-⟜ the worktree's `cabal.project` carries `packages: circuits.cabal` so gates
-  can run; it is local scaffolding and is not part of the commits.
+⟜ `cabal.project` is committed scaffolding: the base commit tracked an empty
+  file, and it now carries `packages: circuits.cabal` so unqualified cabal
+  commands work in a clean worktree.
+⟜ losing branch `race/coder2` @ `967f8a4` remains as residual for placement
+  (not deleted, not merged wholesale): its `ET`/`tensorEval` tensor value
+  constructor, `monoToTensor`/`tensorToMono` value isos, `monoIn`/`monoDir`
+  identity handles, and identity-lens framing of the two extra laws are not
+  in the stitched core; the stitched core keeps `Eval` as `EM` only,
+  `PTensor` as the equated type family, and `monoIn`/`monoDir` deleted.
+  The two extra law names/descriptions are carried on the identity lens,
+  with the stronger `firstLens` put-get/put-put witnesses also retained.
 ⟜ the parked surface is deleted from the module, not preserved in this
   branch; the old implementation remains at base `ecae079` and in
   `~/haskell/circuits`.
 ⟜ `loom/mono.md` is owned by deep and is not edited here; no review is
-  claimed.
+  claimed, and the card is not marked done pending runner/hermes-tui
+  confirmation.
