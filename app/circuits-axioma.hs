@@ -28,7 +28,7 @@ topics =
     ("linear", "Linear oracles: Par, distributors, internal hom, and exponentials", linearTopic),
     ("machine", "Machine oracles", machineTopic),
     ("poles", "Poles oracles: memoryless channels and bodyAsStep", polesTopic),
-    ("poly", "Poly oracles: Morphism category, composition product, cells, and prisms", polyTopic),
+    ("poly", "Poly oracles: monomial interfaces, Dirichlet tensor, Moore round trips, and pair lenses", polyTopic),
     ("post", "Postal oracles: ancestry, delivery, logs, inboxes, and receipts", postTopic),
     ("pullback", "Pullback oracles: chain rule under feedback for cotangent nets", pullbackTopic),
     ("shared", "Shared-medium scheduling, centrality, and Channel These oracles", sharedTopic),

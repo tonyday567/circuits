@@ -55,6 +55,20 @@ lensPutPut (s0, s1, b1, b2) =
       (_, put) = applyLens firstLens s
    in put b2 == snd (applyLens firstLens (put b1)) b2
 
+-- | Viewing after a put observes the replacement (identity lens).
+lensViewAfterPut :: (Int, Int) -> Bool
+lensViewAfterPut (s, b) =
+  let (_, put) = applyLens idLens s
+      (a, _) = applyLens idLens (put b)
+   in a == b
+
+-- | The last replacement wins (identity lens).
+lensLastReplacementWins :: (Int, Int, Int) -> Bool
+lensLastReplacementWins (s, b, b') =
+  let (_, put) = applyLens idLens s
+      (_, put') = applyLens idLens (put b)
+   in put' b' == put b'
+
 uniformLensLaw :: Int -> Bool
 uniformLensLaw s =
   let l = uniformLens (+ 1) (subtract 1) :: Lens Int Int Int Int
@@ -107,6 +121,20 @@ tensorDirWitness = id
 tensorPosWitness :: (Bool, String) -> Pos (PTensor (Mono Int Bool) (Mono Char String))
 tensorPosWitness = id
 
+-- | Explicit Pos/Dir equations: the tensor directions and positions are
+-- definitionally the Mono pair's coordinates.
+parallelProductReading :: ((Int, Bool), (String, Int)) -> Bool
+parallelProductReading (ds, ps) =
+  let tensorDirs :: Dir (PTensor (Mono Int String) (Mono Bool Int))
+      tensorDirs = ds
+      tensorPositions :: Pos (PTensor (Mono Int String) (Mono Bool Int))
+      tensorPositions = ps
+      monoDirs :: Dir (Mono (Int, Bool) (String, Int))
+      monoDirs = tensorDirs
+      monoPositions :: Pos (Mono (Int, Bool) (String, Int))
+      monoPositions = tensorPositions
+   in monoDirs == ds && monoPositions == ps
+
 tensorValue :: Eval (PTensor (Mono Int Bool) (Mono Char String)) String
 tensorValue = EM (True, "pos") (\(d, c) -> show d ++ [c])
 
@@ -148,6 +176,8 @@ lensAxioms =
     Axiom "lens get-put" "put s (get s) == s for the first-component lens" lensGetPut [(a, b) | a <- [-1, 0, 4], b <- [2, 5]],
     Axiom "lens put-get" "get (put s b) == b for the first-component lens" lensPutGet [(a, b, c) | a <- [-1, 0], b <- [2, 5], c <- [-3, 7]],
     Axiom "lens put-put" "put (put s b1) b2 == put s b2 for the first-component lens" lensPutPut [(a, b, c, d) | a <- [-1, 0], b <- [2], c <- [-3, 7], d <- [1, 9]],
+    Axiom "lens view-after-put" "viewing after put observes the replacement" lensViewAfterPut [(s, b) | s <- [-2, 0, 3], b <- [-1, 2]],
+    Axiom "lens last-replacement-wins" "the last replacement wins" lensLastReplacementWins [(s, b, b') | s <- [-2, 0], b <- [-1, 2], b' <- [1, 4]],
     Axiom "uniform lens" "uniformLens backward map ignores the source position" uniformLensLaw [-2, 0, 5]
   ]
 
@@ -158,6 +188,7 @@ interfaceAxioms =
     Axiom "cell/eval round trip" "evalAsCell . cellAsEval preserves output and transition" cellRoundTrip [-2, 0, 3],
     Axiom "eval/cell round trip" "cellAsEval . evalAsCell preserves positions and pin maps" evalCellRoundTrip [-2, 0, 3],
     Axiom "tensor mono round trip" "PTensor (Mono i o) (Mono j p) is Mono (i,j) (o,p) at values" tensorMonoRoundTrip [()],
+    Axiom "PTensor Pos/Dir equality" "PTensor positions and directions are exactly the Mono pair" parallelProductReading [((i, b), (o, n)) | i <- [-2, 3], b <- [False, True], o <- ["x"], n <- [0, 7]],
     Axiom "tensor parallel Moore" "two heads fire together with paired directions and positions" tensorMooreRoundTrip [(1, 10), (0, -3)],
     Axiom "monomial universal pairing" "a monomial pairing is a pair lens; toMealy/fromMealy are inverse uncurrying" pairingRoundTrip [(1, 2), (0, 0), (-3, 5)]
   ]
