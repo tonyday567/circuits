@@ -1,0 +1,204 @@
+# mono decision — coder1 (race pair A)
+
+intent ⟜ record the keep/park decision for `Circuit.Poly`'s reduction to the
+Mono core, the public vocabulary, the PTensor and universal-pairing answers,
+the consumer migration plan, and the gate evidence. Card `loom/mono.md` is
+owned by deep; this file lives in the candidate worktree.
+
+position ⟜ decision made and implemented in `~/haskell/circuits-coder1`
+(branch `race/coder1`, base `ecae079`). Keep the monomial/Dirichlet core;
+park the general polynomial grammar, choice objects, composition object,
+netlist, prism, and the `Morphism` GADT. Public vocabulary is plain
+positions/directions pairs: the `Either Void` and `((),)` encodings are gone.
+A Hom/curry/Mealy extension is not needed in Poly.
+
+## keep
+
+⟜ `Mono i o` — the one polynomial object, `o y^i`: directions `i`, positions
+  `o`. The promoted constructor is `MonoI`; `Mono` is exported as a type
+  synonym so consumers keep importing `Mono` by name.
+⟜ `Pos`, `Dir` directly: `Dir (Mono i o) = i`, `Pos (Mono i o) = o`. No
+  `Either Void`, no `((),)` unit in signatures, no `monoIn`/`monoDir`.
+⟜ `PTensor` as a derived type family:
+  `PTensor (Mono i o) (Mono j p) = Mono (i, j) (o, p)`. `tensorMono = id`
+  witnesses that the two sides are the same type, not two connected types.
+⟜ monomial `Eval`: `EM :: o -> (i -> x) -> Eval (Mono i o) x`, with `Functor`.
+⟜ `MooreP` and the round trips `moorePAsEval`/`evalAsMooreP`;
+  `cellAsEval`/`evalAsCell`.
+⟜ `Lens s t a b` as the pair `(get :: s -> a, put :: s -> b -> t)` (a
+  newtype), with `lens`, `uniformLens`, `applyLens`, and `composeLens`
+  (`composeLens g f` is `g . f`; a four-parameter lens cannot be a
+  `Category` instance of kind `k -> k -> Type`, so composition is a named
+  function).
+⟜ laws and round trips in `app/Axioma/Poly.hs` (14 axioms) plus doctests in
+  `src/Circuit/Poly.hs`.
+
+## park / delete
+
+⟜ Poly grammar objects `Y`, `Konst`, `Exp`, `Sum`, `Prod`, `Comp`.
+⟜ `Eval` constructors `EY`, `EK`, `EE`, `ES`, `EP`, `ET`, `EC`.
+⟜ `Netlist`, `toNet`/`fromNet`, `netRoundTrip`, `tensorUnitorL/R` (and
+  primes), `tensorEval`, `nestedToComp`/`compToNested`, `compT`.
+⟜ flat `Dir` approximations for `Sum` and `Comp`.
+⟜ `Prism`, `prism`, `prismMatch`.
+⟜ `Morphism` GADT (all constructors, including `ParT`/`CompT`, `Depend`,
+  `Constant`, `Point`, `Tensor*`, `Comp*`) and `runMorphism`.
+⟜ `monoIn`/`monoDir` — vacuous when `Dir (Mono i o) = i`.
+
+reason ⟜ nothing in the fleet needed choice-as-object, composition-as-object,
+netlists, prisms, general bundle morphisms, or morphism composition. The two
+uses that touched `Morphism` are pair-level: a lens is `(get, put)`, and a
+parameter-indexed lens family is a function `p -> Lens` (diagrams' `DiffP`
+bridge). `Sum`/`Prod`/`Konst`/`Exp` survive only inside `circuits-sysl`,
+which now owns its closed value grammar.
+
+## PTensor answer
+
+⟜ yes: `PTensor` is the parallel-product reading of directions derived from
+  the Mono pair. `Mono i o ⊗ Mono j p ≅ Mono (i, j) (o, p)` is type equality
+  after reduction (`tensorMono = id`), positions pair and directions pair.
+  Two heads fire on one step, each with its own direction; there is no
+  `Either` choice reading. The old `PTensor` object becomes a normalising
+  spelling, and `Sum`/`Prod` choice objects drop out of the vocabulary.
+
+## forcing test answer
+
+⟜ no Hom/curry/apply/Mealy extension is needed in Poly.
+⟜ a Moore on `Mono i o` at state `s` is `Lens s s o i` (`get = observe`,
+  `put = commit`); its partner Mealy is `Lens (t, o) t i ()`; the closed step
+  is `applyLens` on both (doctest `$universal-pairing` in `Circuit.Poly`).
+⟜ the uncurried pairing `X ⊗ O y^I ⇒ Y` for monomial `X = Mono da a` is a
+  function `(a, o) -> (da, i)`, i.e. `Lens (a, o) (da, i) () ()`; `toMealy`
+  and `fromMealy` are inverse uncurrying (`pairingRoundTrip` axiom). With the
+  `Either Void`/unit noise gone there is no bookkeeping left beyond
+  uncurrying.
+⟜ the old Poly could not express a general pairing inside `Morphism` without
+  a bundle representation, Hom and curry/apply. The reduced core does not
+  need one: the pairing and the theorem live over `Channel`/`Step` and pair
+  lenses. The arbitrary-`X` statement, behaviour preservation and finite
+  uniqueness stay with `loom/universal-pairing.md`; if a later client wants
+  an internal hom inside Poly, add it with those behavioural oracles, not as
+  a general `Morphism` GADT rebuild.
+
+## migration plan — every consumer
+
+`circuits-llm`
+  ⟜ `src/Circuit/LLM/SSM.hs`: import `Dir, Mono, PTensor, Pos` (drop `Eval`,
+    `monoIn`, `monoDir`, `Data.Void`); `mooreMorphism` and `ssmSystemVec`
+    lose `Either Void` and the output unit; multi-head and coupled systems
+    pattern-match `((h1, h2), (aff1, aff2))` directly and emit `(h1', h2')`.
+  ⟜ `app/ssm-axioma.hs`: drop `monoIn`, call `f ((x, y), (a1, a2))` and
+    destructure `(o1, o2)`.
+  ⟜ scratch result: build PASS (47s), `circuits-llm-ssm-axioma` oracle PASS
+    (25 checks, multi-head tensor/shared/coupled included).
+
+`circuits-pca`
+  ⟜ no source change: `Lens`, `lens`, `applyLens` names and semantics are
+    unchanged. `Circuit.Poly.Lens` comments remain true.
+  ⟜ scratch result: build PASS (2m14s), `circuits-pca-axioma` oracle PASS
+    (`all ok`, 25 checks, including the `Circuit.Poly.lens` row face).
+
+`circuits-prob`
+  ⟜ `app/axioma.hs` only: import `Mono, MooreP`; drop `monoIn`; emit legs
+    return `((), s)` instead of `((), (s, ()))`; commit inputs `((), (s, i))`;
+    continuation probes lose the extra `((),)` layer; value-level doctests
+    unchanged.
+  ⟜ scratch result: build PASS (44s), `circuits-prob-axioma` oracle PASS
+    (`All tests passed.`, 33 checks).
+
+`circuits-rl`
+  ⟜ `src/Circuit/RL/GridWorld.hs`: import `Dir, Mono, Pos`; drop
+    `Data.Void`/`monoIn`/`monoDir`; `expectSystem :: ... i o` keeps the
+    probe pattern `((), (s'', _))` because `Step` still pairs new state with
+    output; `gridSystem :: ... Action State`;
+    `mdpSystem :: ... Action (State, Double)`; `pomdpSystem` uses
+    `Mono Action (State, Observation)` (formerly
+    `Prod (Konst State) (Mono Action Observation)`), directions plain
+    `Action`, positions `(State, Observation)`; probe patterns lose one
+    tuple layer.
+  ⟜ `app/axioma.hs`: POMDP shape label renamed to
+    `Mono Action (State, Observation)`.
+  ⟜ scratch result: build PASS, `circuits-rl-axioma` oracle PASS (all 28
+    checks, including both MDP/POMDP shape checks).
+
+`circuits-inference`
+  ⟜ `src/Circuit/Inference/HMC.hs`: `observeLeg s = s` in `leapfrogSystem`
+    and `yoshida4System` (drop the `(s, ())` position unit).
+  ⟜ `src/Circuit/Inference/SMC.hs`: import `Dir, Mono, MooreP`; drop
+    `Poly (..)` and `Data.Void`; `SMCPoly = Mono () (State, Double)` (the old
+    `Prod (Prod (Konst State) (Exp ())) (Konst Double)`); `smcIn = id`;
+    `commitLeg` drops the `absurd` branches and matches `(x, (s, ()))`;
+    `emitLeg = embed (\s' -> ((), (s', obsProb o s')))`; the total-weight
+    probe pattern still binds `w`.
+  ⟜ `app/axioma.hs`: `commitLeg (seed, Right seed)` becomes
+    `commitLeg (seed, seed)` in the leapfrog and Yoshida checks.
+  ⟜ scratch result: build PASS, `circuits-inference-axioma` oracle PASS
+    (16 checks: SMC polynomial shape, HMC/Yoshida
+    agreement/reversibility/order; all checks passed).
+
+`circuits-sysl`
+  ⟜ `src/Circuit/SysL.hs`: SysL owns its closed value grammar
+    `data SysLVal (t :: Ty) (v :: Type)` with `SOne/STimes/SZero/SLeft/SRight`;
+    `PolyVal` converts `Val <-> SysLVal t`; `SysLTy` and `GradedPoly` are
+    dropped (`Domain` is the closed type interpretation); `thenLens` and
+    `applyThen` use `Lens`; imports reduce to `Lens, applyLens, lens`.
+  ⟜ `README.md`: replace the `SysLTy` polynomial table and `Eval` view text
+    with `Domain`/`SysLVal` wording.
+  ⟜ scratch result: build PASS (36s), `circuits-sysl-axioma` oracle PASS
+    (1s, `all green`: the ten oracles S1–S10).
+
+`circuits-diagrams`
+  ⟜ `src/Circuit/Poly/Int.hs`: `Lens a da b db` in `causal`, `composeLens`
+    in the knot doctest, imports `Lens, applyLens, composeLens, lens`.
+  ⟜ `src/Circuit/Poly/DiffP.hs`: `diffPAt :: DiffP p a b -> p -> Lens a a b b`;
+    `diffPAsFamily = diffPAt` (the `Depend` copower is gone);
+    `diffPFromFamily` takes `p -> Lens a a b b`.
+  ⟜ `src/Circuit/Poly/StringDiagram.hs`: `Box_`, `box`, `boxLabelled` take
+    `Lens a da b db`; `prismBox` already owns its `PrismBox_`.
+  ⟜ `app/axioma.hs`: parked-Poly phases removed — cartesian structure,
+    netlist round trips, composition-product iso and monoidal structure,
+    `runMorphism` naturality, and the Poly `prism`/`prismMatch` block; the
+    tensor phase is rewritten over `tensorMono` and a two-head Moore; lens
+    category laws use `composeLens` with a polymorphic `idLens`; string
+    diagram boxes take `Lens`; `cellFromEval` uses `EM`; the `DiffP` bridge
+    and `prismBox` phases keep their meaning.
+  ⟜ scratch result: library build PASS (4m57s including local dependencies);
+    `circuits-diagrams-axioma` build PASS and oracle PASS (86 PASS, 0 FAIL,
+    `All tests passed`).
+
+`trystero`
+  ⟜ imports `Circuit.Poly.StringDiagram ()` only; no change.
+
+`numhask`
+  ⟜ `NumHask.Data.Poly` is an unrelated module; no change.
+
+## gates and exact results
+
+⟜ `fare gate --docspec` (in `~/haskell/circuits-coder1`):
+  `GATE PASS (12.8s): build 0.1s, ormolu 0.9s, hlint 8.3s, docspec 3.5s;
+  docspec scope: repository=circuits (linked local projects excluded)`.
+⟜ `cabal run circuits-axioma -- poly`: 14 PASS, `All tests passed.`
+⟜ downstream scratch projects live in
+  `~/.hermes/cache/scratch/mono-mig/<pkg>/`, each with a `cabal.project`
+  pointing at `/Users/tonyday567/haskell/circuits-coder1/circuits.cabal` and
+  the absolute local dependency paths. Commands and results recorded in
+  `~/.hermes/cache/scratch/mono-mig/consumer-results.txt`.
+  ⟜ llm SSM: PASS (see above).
+  ⟜ pca: PASS (see above).
+  ⟜ prob: PASS (see above).
+  ⟜ rl: PASS (see above).
+  ⟜ inference: PASS (see above).
+  ⟜ sysl: PASS (see above).
+  ⟜ diagrams: PASS (see above; 86 checks).
+
+## residual
+
+⟜ `circuits-prob-axioma-pipeline` was not run; it imports no `Circuit.Poly`
+  surface.
+⟜ the worktree's `cabal.project` carries `packages: circuits.cabal` so gates
+  can run; it is local scaffolding and is not part of the commits.
+⟜ the parked surface is deleted from the module, not preserved in this
+  branch; the old implementation remains at base `ecae079` and in
+  `~/haskell/circuits`.
+⟜ `loom/mono.md` is owned by deep and is not edited here; no review is
+  claimed.
