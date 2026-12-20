@@ -116,7 +116,7 @@ import Prelude hiding (id, init, (.))
 -- >>> import Circuit.Category ((.>))
 -- >>> import Circuit.Channel
 -- >>> import Circuit.Syntax (run)
--- >>> import Circuit.Tensor (payload)
+-- >>> import Circuit.Tensor (Const (..), payload)
 -- >>> import Circuit.Traced (trace)
 -- >>> import Data.List.NonEmpty (NonEmpty (..))
 
@@ -482,6 +482,19 @@ import Prelude hiding (id, init, (.))
 --   circular. At 'Either' the trace iterates strictly and productivity is
 --   free.
 --
+-- == Counter and runners
+--
+-- The counter as a Moore machine: commit adds input to the channel, emit
+-- reads it, and the seed belongs to the runner:
+--
+-- >>> let counter = Channel (\(n, i) -> n + i) (\n -> ((), n)) :: Moore (,) Int (->) Int Int
+-- >>> scanM 0 counter [1,1,1]
+-- [0,1,2,3]
+-- >>> foldM 0 counter [1,1,1]
+-- 3
+-- >>> case counter of Channel c e -> snd (e (c (0, 1)))
+-- 1
+--
 -- == A worked example
 --
 -- The recent-window step is both Moore-disciplined (the window reads the
@@ -511,6 +524,12 @@ import Prelude hiding (id, init, (.))
 -- the library convention; the underlying arrow remains runnerless and
 -- unsealed. Category composition uses the diagonal channel and tensor, so
 -- consecutive Steps compose through the same interface @arr i o@.
+--
+-- As a single step, the counter is one morphism @(Int, Int) -> (Int, Int)@:
+--
+-- >>> let counterStep = Step (\(n, i) -> (n + i, n)) :: Step (,) (,) Int Int (->) Int Int
+-- >>> case counterStep of Step f -> f (0, 1)
+-- (1,0)
 newtype Step t t' ch ch' arr i o = Step {step :: arr (t ch i) (t' ch' o)}
 
 -- | Hide the diagonal channel of a fused 'Step' as a 'Knot'.
@@ -712,6 +731,13 @@ proAsStep (Pro a n o) = Step (a .> n .> o .> constIn)
 
 -- | The memoryless @(Const, Const)@ 'Channel' alias: one write leg and one
 -- read leg, with no previous channel entering either operation.
+--
+-- A 'Poles' channel over the unit carrier fuses with 'bodyAsStep'; the
+-- 'Const' wrappers are removed at the function boundary:
+--
+-- >>> let p = Channel (const ()) (const (Const 42)) :: Poles () (->) () Int
+-- >>> case bodyAsStep p of Step f -> payload (f (Const ()))
+-- 42
 type Poles ch arr i o = Channel Const Const ch ch ch ch arr i o
 
 -- | Observe the supplied channel before consuming input, then run every input

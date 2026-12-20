@@ -10,7 +10,12 @@ hide the Prelude versions:
 
 ```haskell
 import Prelude hiding (id, (.))
-import Circuit
+import Circuit.Category (id, (.), (.>))
+import Circuit.Channel (Channel (..), Moore, Step (..), foldM, scanM, stepAsKnot)
+import Circuit.Syntax (Layer (..), Syntax (Lift))
+import Circuit.Tensor (SemiTensor (tensor), Symmetric (braid), innerSwap)
+import Circuit.Trace (Knot (..))
+import Circuit.Traced (assoc', outerSwap, trace)
 ```
 
 A **channel** is the open two-lane body `arr (t ch i) (t' ch' o)`: one lane is

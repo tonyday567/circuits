@@ -44,7 +44,6 @@ library
   default-language: GHC2024
   hs-source-dirs: src
   exposed-modules:
-    Circuit
     Circuit.Axioma.Test
     Circuit.Bimonoid
     Circuit.Category

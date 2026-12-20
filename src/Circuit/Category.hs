@@ -23,6 +23,13 @@
 -- * @.@ means /compose/ morphisms: @('.>')@ is forward composition,
 --   @('.')@ is backward composition as usual, and @('<.')@ is the same
 --   backward composition under a non-Prelude name.
+--
+-- The function category @(->)@ is the basic instance. At this level a
+-- stateful counter is just an update paired with an observation:
+--
+-- >>> let counter (n, i) = (n + i, n)
+-- >>> counter (0, 1)
+-- (1,0)
 module Circuit.Category
   ( Category (..),
     (.>),

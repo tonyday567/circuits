@@ -40,7 +40,13 @@ From a checkout, start `cabal repl`, then:
 
 ```haskell
 import Prelude hiding (id, (.))
-import Circuit
+import Circuit.Category (id, (.), (.>))
+import Circuit.Channel (Channel (..), Moore, Step (..), bodyAsStep, foldM, scanM, stepAsKnot)
+import Circuit.Hyper (encode, observe)
+import Circuit.Syntax (Syntax (Lift))
+import Circuit.Tensor (Symmetric (braid), innerSwap)
+import Circuit.Trace (FreeTrace, Knot (..))
+import Circuit.Traced (assoc', outerSwap, trace)
 ```
 
 The umbrella uses the library's own category operations, hence the hidden

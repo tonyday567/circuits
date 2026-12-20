@@ -33,10 +33,12 @@ import Data.Bifunctor
 import Prelude hiding (id, (.))
 
 -- $setup
--- >>> import Circuit.Category (Category (..))
+-- >>> import Circuit.Category (Category (..), (.>))
 -- >>> import Circuit.Bimonoid (Copy, Discard, Merge, Zero, copy, discard, merge, zero)
 -- >>> import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 -- >>> import Circuit.Tensor (Symmetric (..), SemiTensor (..), Tensor, Unital (..))
+-- >>> import Circuit.Net (Net)
+-- >>> import Circuit.Syntax (Syntax (Lift))
 -- >>> import Prelude hiding (id, (.))
 
 -- | A linear map from output cotangents to input cotangents, read as
@@ -164,6 +166,11 @@ instance (Zero (->) a) => ZeroT (,) Pullback a where
 -- closed form (@b ⋅ star a ⋅ c@) and composed downstream like any other
 -- cotangent map.  Guarded by the pullback topic of @circuits-axioma@
 -- ("Axioma.Pullback").
+--
+-- Composing linear pullbacks in a net is plain arrow composition:
+--
+-- >>> evalPullback (Lift (Pullback (* 2)) .> Lift (Pullback (* 3)) :: Net (,) Pullback Int Int) 1
+-- 6
 evalPullback :: Net (,) Pullback b a -> b -> a
 evalPullback n = runPullback (run n)
 {-# INLINE evalPullback #-}
