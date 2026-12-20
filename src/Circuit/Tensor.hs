@@ -20,7 +20,7 @@
 -- independent of these structural details.
 --
 -- 'SemiTensor' / 'Tensor' / 'Symmetric' are kind-polymorphic, forming the
--- ladder from parallel composition through unitors to braiding; 'Const'
+-- ladder from parallel composition through unitors to braiding; @Const@
 -- is the forgetful semigroupoidal tensor that stops at the first rung.
 module Circuit.Tensor
   ( -- * Schedule bias (also used by additive disjunction)
@@ -199,7 +199,7 @@ class (Category arr) => Unital t arr where
 -- 'tensor' is the tensor product of morphisms. Reassociation is inherited
 -- from the 'Assoc' superclass; the unitors, for tensors that have them,
 -- live in 'Unital', and the braiding in 'Symmetric'. Not every tensor climbs
--- the whole ladder: 'Const' is semigroupoidal only, since its would-be
+-- the whole ladder: @Const@ is semigroupoidal only, since its would-be
 -- right unitor would have to manufacture a payload from nothing.
 --
 -- Kind-polymorphic: @t@ and @arr@ share object kind (inferred via PolyKinds).
@@ -258,18 +258,18 @@ innerSwap = braid .> outerSwap .> assoc'
 -- left input map is absorbed (committed from the input alone) rather than
 -- run: on the left wire nothing is observable, by construction.
 --
--- 'Const' is semigroupoidal only. There is no unit: the right unitor is
+-- @Const@ is semigroupoidal only. There is no unit: the right unitor is
 -- impossible, because it would have to eliminate a phantom unit by
 -- manufacturing a payload from nothing; the left unitor, which merely
 -- projects the sole payload, would be free, but one unitor is not a unit.
 -- Braiding is impossible as well — a payload cannot be swapped with a
--- phantom. 'Const' therefore receives 'SemiTensor' and 'Assoc' instances
+-- phantom. @Const@ therefore receives 'SemiTensor' and 'Assoc' instances
 -- only, never 'Unital', 'Tensor', or 'Symmetric', and the witnesses in
 -- "Axioma.SemiTensor" are named for these counterexamples.
 newtype Const ch p = Const {payload :: p}
   deriving (Eq, Show)
 
--- | Reassociation for 'Const' is the payload identity: both directions
+-- | Reassociation for @Const@ is the payload identity: both directions
 -- carry the payload across unchanged and only re-nest the phantoms around
 -- it.
 --
@@ -282,7 +282,7 @@ instance Assoc Const (->) where
   assoc (Const x) = Const (Const x)
   assoc' (Const (Const x)) = Const x
 
--- | The 'Const' tensor discards its first arrow and maps the payload with
+-- | The @Const@ tensor discards its first arrow and maps the payload with
 -- the second — the left leg is the absorb.
 --
 -- >>> tensor (succ :: Char -> Char) (* 2) (Const 7 :: Const Char Int)
@@ -605,13 +605,13 @@ class (Tensor t arr) => Cocartesian t arr where
   injectR :: arr b (t a b)
   elim :: arr a c -> arr b c -> arr (t a b) c
 
--- | Eliminate a 'These' sum into an arrow. The three legs cover the
--- 'This', 'That', and 'These' constructors respectively; the third leg
+-- | Eliminate a @These@ sum into an arrow. The three legs cover the
+-- 'This', 'That', and @These@ constructors respectively; the third leg
 -- consumes the pair of simultaneous values.
 class (Category arr) => TheseElim arr where
   theseElim :: arr a c -> arr b c -> arr (a, b) c -> arr (These a b) c
 
--- | Inject a payload into the phantom 'Const' grammar. The channel slot
+-- | Inject a payload into the phantom @Const@ grammar. The channel slot
 -- is parametric: @ConstInject@ gives one arrow @o -> Const ch o@ for
 -- every phantom @ch@.
 class (Category arr) => ConstInject arr where
@@ -626,12 +626,12 @@ instance Cocartesian Either (->) where
   elim f g = either f g
   {-# INLINE elim #-}
 
--- | @(->)@ eliminates 'These'.
+-- | @(->)@ eliminates @These@.
 instance TheseElim (->) where
   theseElim f g h = these f g (curry h)
   {-# INLINE theseElim #-}
 
--- | @(->)@ injects into 'Const'.
+-- | @(->)@ injects into @Const@.
 instance ConstInject (->) where
   constIn = Const
   {-# INLINE constIn #-}
@@ -645,7 +645,7 @@ instance (Monad m) => Cocartesian Either (K m) where
   elim (K f) (K g) = K $ either f g
   {-# INLINE elim #-}
 
--- | @K m@ eliminates 'These'.
+-- | @K m@ eliminates @These@.
 instance (Monad m) => TheseElim (K m) where
   theseElim (K f) (K g) (K h) =
     K $ \case
@@ -654,7 +654,7 @@ instance (Monad m) => TheseElim (K m) where
       These a b -> h (a, b)
   {-# INLINE theseElim #-}
 
--- | @K m@ injects into 'Const'.
+-- | @K m@ injects into @Const@.
 instance (Monad m) => ConstInject (K m) where
   constIn = K $ pure . Const
   {-# INLINE constIn #-}
@@ -705,10 +705,10 @@ instance
 -- where @pre@ and @post@ rearrange the paired channel via associators
 -- and braiding.
 --
--- Both inputs are normalised through the 'Knot' existential normal form
+-- Both inputs are normalised through the @Knot@ existential normal form
 -- ('evalInto' 'Arr') before the match, so fusion does not depend on the input
 -- being a literal top-level 'trace': a loop with a lifted arrow in front,
--- @trace f . Lift g@, is one 'Knot' after normalisation and fuses like any
+-- @trace f . Lift g@, is one @Knot@ after normalisation and fuses like any
 -- other loop.  The result is again a single trace over one lifted base
 -- arrow.  There is no silent fallback to independent evaluation — every
 -- input shape takes the sharing-preserving path, and the 'Tensor'

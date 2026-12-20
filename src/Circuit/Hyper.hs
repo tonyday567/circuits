@@ -18,7 +18,7 @@
 -- The two named targets are:
 --
 -- * @Hyper@ — arrows are plain functions and knots tie by Haskell laziness.
--- * @'HyperA' ('K' m)@ — arrows are Kleisli arrows and knots tie with 'mfix'.
+-- * @HyperA (K m)@ — arrows are Kleisli arrows and knots tie with 'mfix'.
 --
 -- They share the same newtype, but the constructors and eliminators are
 -- specialised because the two bases have different notions of observation and
@@ -202,10 +202,10 @@ instance (MonadFix m) => Trace (,) (HyperA (K m)) where
 
 -- * Bridges from initial syntax
 
--- | Encode a function-category 'FreeTrace' into a 'Hyper'.
+-- | Encode a function-category 'FreeTrace' into a @Hyper@.
 --
 -- This is the unique traced functor from the initial syntax ('FreeTrace')
--- to the final object ('Hyper'), satisfying the commuting triangle
+-- to the final object (@Hyper@), satisfying the commuting triangle
 -- @'observe' . 'encode' = 'Circuit.Syntax.eval'@.
 --
 -- 'baseHyper' and 'baseK' constructors embed directly via 'lift'; the
@@ -222,7 +222,7 @@ encode (Syn.Lift f) = lift f
 encode (Syn.Oper (L (SigCompose g f))) = encode g . encode f
 encode (Syn.Oper (R (SigTrace body))) = trace (encode body)
 
--- | Encode a Kleisli 'FreeTrace' into a @'HyperA' ('K' m)@.
+-- | Encode a Kleisli 'FreeTrace' into a @HyperA (K m)@.
 encodeK ::
   (MonadFix m) =>
   FreeTrace (,) (K m) a b ->

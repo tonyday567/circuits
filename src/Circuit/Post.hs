@@ -53,7 +53,7 @@ data Post stamp f name post = Post
 
 -- | An open post fragment awaiting its ancestry node identity. Authors,
 -- routes, claimed parent edges, and payload are already fixed in the resulting
--- 'Post'. In isolation, the parent stamps are opaque references to an external
+-- @Post@. In isolation, the parent stamps are opaque references to an external
 -- ancestry graph: this fragment cannot resolve them, establish acyclicity,
 -- compute ancestry, or allocate its own fresh identity. A commit runner supplies
 -- that identity and the graph context in which the claims are interpreted.

@@ -206,10 +206,10 @@ scanFoldAgreement =
 
 scanMPostOnly :: Bool
 scanMPostOnly =
-  scanM_ sumMachine 0 [] == []
-    && scanM_ sumMachine 0 [7] == [7]
-    && scanM_ sumMachine 0 [1, 2, 3] == [1, 3, 6]
-    && scanM_ sumMachine 0 [1, 2, 3, 4] == [1, 3, 6, 10]
+  scanM_ 0 sumMachine [] == []
+    && scanM_ 0 sumMachine [7] == [7]
+    && scanM_ 0 sumMachine [1, 2, 3] == [1, 3, 6]
+    && scanM_ 0 sumMachine [1, 2, 3, 4] == [1, 3, 6, 10]
 
 -- * Channel story witnesses
 

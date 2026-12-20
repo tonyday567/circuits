@@ -17,7 +17,7 @@
 -- | The free symmetric monoidal category with a bimonoid over a primitive set.
 --
 -- This module hosts the whole widen chain.  The symmetric-monoidal layer
--- ('SigPar', 'SigSwap', the 'SMC' syntax and its 'daggerSMC') is
+-- (@SigPar@, @SigSwap@, the 'SMC' syntax and its 'daggerSMC') is
 -- the layer on top of the generic free-construction substrate in
 -- "Circuit.Syntax"; 'Net' extends it with structural rows for the bimonoid
 -- operations: copy, discard, addition, and zero. 'FreeTrace' retains 'Lift'
@@ -27,7 +27,7 @@
 -- base-arrow body.
 --
 -- The bimonoid rows are the dagger's fixed structure: they live in
--- "Circuit.Bimonoid" alongside the 'Dagger' type, and 'Bm.BimonoidT' is
+-- "Circuit.Bimonoid" alongside the @Dagger@ type, and 'Bm.BimonoidT' is
 -- exactly the precondition that lets 'Net' dagger bimonoid rows over
 -- @Dagger arr@ (see 'daggerNet').
 --
@@ -105,16 +105,16 @@ import Prelude hiding (id, (.))
 -- sum is
 --
 -- @
--- 'SigCompose' ':+:' 'SigPar' w ':+:' 'SigSwap' w
+-- @SigCompose@ ':+:' @SigPar@ w ':+:' @SigSwap@ w
 -- @
 --
--- where 'SigCompose' provides sequential composition, 'SigPar' w provides
--- parallel composition over the wiring tensor @w@, and 'SigSwap' w provides
+-- where @SigCompose@ provides sequential composition, @SigPar@ w provides
+-- parallel composition over the wiring tensor @w@, and @SigSwap@ w provides
 -- the symmetry / braiding.
 --
 -- The 'Tensor' and 'Symmetric' instances are the syntactic constructors:
--- @'Tensor.tensor' f g@ builds a 'SigPar' node and @'Symmetric.braid'@ builds
--- a 'SigSwap' node. Folding uses 'Circuit.Syntax.eval' or
+-- @'Tensor.tensor' f g@ builds a @SigPar@ node and @'Symmetric.braid'@ builds
+-- a @SigSwap@ node. Folding uses 'Circuit.Syntax.eval' or
 -- 'Circuit.Syntax.evalInto'.
 
 -- ** Signatures
@@ -183,7 +183,7 @@ widen (Oper op) = case op of
   R (L (SigPar f g)) -> Oper (R (L (SigPar (widen f) (widen g))))
   R (R SigSwap) -> Oper (R (R (L SigSwap)))
 
--- | Mirror an 'SMC' built over 'Dagger'.
+-- | Mirror an 'SMC' built over @Dagger@.
 --
 -- Reverses composition, daggers each Lifted arrow, and leaves 'Circuit.Tensor.tensor'
 -- and 'Circuit.Tensor.braid' self-dual. This is the structural dagger of the SMC
@@ -234,7 +234,7 @@ instance (Strength t arr, Symmetric w arr) => Strength t (SMC w arr) where
 -- new syntax: the codiagonal is @trace (either g g) = trace (g . mergeT)@.
 --
 -- The codiagonal joins an iteration's entry and feedback wires.
--- The 'SigMerge' node 'Net' already supplies the join, and the
+-- The @SigMerge@ node 'Net' already supplies the join, and the
 -- 'Circuit.Trace.SigTrace' node supplies the loop. The body melts Net to a
 -- function through the 'Circuit.Bimonoid.MergeT' Either dictionary, lifts
 -- into 'FreeTrace', and folds through 'Trace' Either:
@@ -258,7 +258,7 @@ instance (Trace t arr, Symmetric w arr) => Trace t (SMC w arr) where
 -- 'Net' is the free 'Syntax' over the signature sum
 --
 -- @
--- 'SigCompose' ':+:' 'SigPar' w ':+:' 'SigSwap' w ':+:' 'SigCopy' w ':+:' 'SigDiscard' w ':+:' 'SigMerge' w ':+:' 'SigZero' w
+-- @SigCompose@ ':+:' @SigPar@ w ':+:' @SigSwap@ w ':+:' @SigCopy@ w ':+:' @SigDiscard@ w ':+:' @SigMerge@ w ':+:' @SigZero@ w
 -- @
 --
 -- The 'Lift' constructor embeds a base arrow; the 'Oper' constructor holds
@@ -267,15 +267,15 @@ type Net (w :: Type -> Type -> Type) arr =
   Syntax (SigCompose :+: SigPar w :+: SigSwap w :+: SigCopy w :+: SigDiscard w :+: SigMerge w :+: SigZero w) arr
 
 -- | The 'Category' instance is the generic free-category instance:
--- 'id' is a lifted identity and composition is a 'SigCompose' node.
+-- 'id' is a lifted identity and composition is a @SigCompose@ node.
 instance (Category arr) => Category (Net w arr) where
   id = Lift id
   f . g = Oper (L (SigCompose f g))
 
--- | Mirror a 'Net' over 'Dagger'.
+-- | Mirror a 'Net' over @Dagger@.
 --
--- The dagger dualizes the bimonoid rows: 'SigCopy' becomes 'SigMerge',
--- 'SigDiscard' becomes 'SigZero', and vice versa.  Composition is reversed;
+-- The dagger dualizes the bimonoid rows: @SigCopy@ becomes @SigMerge@,
+-- @SigDiscard@ becomes @SigZero@, and vice versa.  Composition is reversed;
 -- parallel composition and the braiding are self-dual.
 --
 -- This operation is total exactly when the base arrow carries a bimonoid
@@ -304,7 +304,7 @@ daggerNet (Oper op) = case op of
 --
 -- The interpretation from the free symmetric monoidal category with a
 -- bimonoid to the free traced monoidal category, at one tensor: structural
--- rows ('SigPar', 'SigCopy', 'SigMerge', etc.) become opaque base-arrow
+-- rows (@SigPar@, @SigCopy@, @SigMerge@, etc.) become opaque base-arrow
 -- operations wrapped in 'Lift'; @SigCompose@ uses the 'Category' instance
 -- of 'FreeTrace'. Totality is free — 'Net' has no feedback constructor, so
 -- the domain is a finite wiring tree and 'evalInto' is structural.
@@ -342,7 +342,7 @@ melt = evalInto Lift
 -- composition uses 'Circuit.Tensor.tensor', braiding uses
 -- 'Circuit.Tensor.braid', and the bimonoid
 -- generators are the images under @h@ of the source dictionaries carried
--- by the 'SigCopy', 'SigDiscard', 'SigMerge', and 'SigZero' constructors.
+-- by the @SigCopy@, @SigDiscard@, @SigMerge@, and @SigZero@ constructors.
 --
 -- [Conditional] 'bind' @h@ interprets bimonoid generators as images under
 -- @h@ of the source arrow's dictionaries.  This is the free-PROP fold

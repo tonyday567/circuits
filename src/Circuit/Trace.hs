@@ -18,10 +18,10 @@
 -- free-construction substrate in "Circuit.Syntax". The signature sum is
 --
 -- @
--- 'SigCompose' ':+:' 'SigTrace' t
+-- @SigCompose@ ':+:' @SigTrace@ t
 -- @
 --
--- where 'SigCompose' provides sequential composition and 'SigTrace' provides
+-- where @SigCompose@ provides sequential composition and @SigTrace@ provides
 -- feedback / trace over the channel tensor @t@.
 --
 -- Higher-level signatures (parallel composition, braid, copy\/discard,
@@ -36,6 +36,9 @@ module Circuit.Trace
 
     -- * One-knot normal form
     Knot (..),
+
+    -- * Examples
+    -- $examples
   )
 where
 
@@ -56,7 +59,7 @@ import Prelude hiding (id, (.))
 
 -- | Feedback loop / trace over tensor @t@.
 --
--- The type and its constructor are both 'SigTrace', matching every other
+-- The type and its constructor are both @SigTrace@, matching every other
 -- @Sig*@ family; the constructor wraps the loop body.
 data SigTrace (t :: Type -> Type -> Type) arr rec a b where
   SigTrace ::
@@ -134,13 +137,13 @@ instance (Category arr, OuterSwap t arr, Strength t arr) => Trace t (Syntax (Sig
 -- Two constructors:
 --
 --   * 'Arr' — a plain base arrow.
---   * 'Knot' — a feedback loop with hidden channel @s@.
+--   * @Knot@ — a feedback loop with hidden channel @s@.
 --
 -- The 'Category' instance performs the traced-monoidal laws at
--- composition time: composing a 'Knot' with a 'Knot' reassociates the
+-- composition time: composing a @Knot@ with a @Knot@ reassociates the
 -- pair of channels, swaps one channel past the other body and back, and
 -- rejoins — vanishing (b) as a term rewrite.  Every value is therefore
--- already in normal form: at most one 'Knot' at the top, over a
+-- already in normal form: at most one @Knot@ at the top, over a
 -- base-arrow body.  The rewrite spends the base's 'Assoc', 'OuterSwap',
 -- and 'Strength' structure once per fusion.
 --
@@ -148,7 +151,7 @@ instance (Category arr, OuterSwap t arr, Strength t arr) => Trace t (Syntax (Sig
 -- maps are central — the Benton–Hyland Central Sliding side condition
 -- (see the 'Trace' law note in "Circuit.Traced").
 --
--- Interpreting a 'Knot' folds it into any base arrow with 'Trace', via
+-- Interpreting a @Knot@ folds it into any base arrow with 'Trace', via
 -- the 'Layer' instance: for the cartesian tensor this is the lazy knot,
 -- and for the cocartesian tensor it is iteration (see the 'Trace'
 -- instances in "Circuit.Traced").
@@ -189,7 +192,7 @@ data Knot (t :: Type -> Type -> Type) arr a b where
 
 -- | Composition in existential normal form.
 --
--- 'Knot' fused with 'Knot' is a single 'Knot' over the paired channel:
+-- @Knot@ fused with @Knot@ is a single @Knot@ over the paired channel:
 -- the composite body reassociates rightward, runs @g@ under the outer
 -- channel, swaps @f@'s channel out and back, and reassociates leftward.
 instance (Strength t arr) => Category (Knot t arr) where
@@ -199,16 +202,16 @@ instance (Strength t arr) => Category (Knot t arr) where
   Arr f . Knot g = Knot (g .> strength f)
   Knot f . Knot g = Knot (assoc .> strength g .> outerSwap .> strength f .> outerSwap .> assoc')
 
--- | Lift the base associator through 'Knot'.
+-- | Lift the base associator through @Knot@.
 instance (Strength t arr) => Assoc t (Knot t arr) where
   assoc = Arr assoc
   assoc' = Arr assoc'
 
--- | Lift the base outerSwap through 'Knot'.
+-- | Lift the base outerSwap through @Knot@.
 instance (Strength t arr) => OuterSwap t (Knot t arr) where
   outerSwap = Arr outerSwap
 
--- | Lift 'Strength' through 'Knot'.
+-- | Lift 'Strength' through @Knot@.
 --
 -- A traced body is slid so the new outer channel passes outside the
 -- loop, strengthened, and slid back.
@@ -216,9 +219,9 @@ instance (Strength t arr) => Strength t (Knot t arr) where
   strength (Arr f) = Arr (strength f)
   strength (Knot f) = Knot (outerSwap .> strength f .> outerSwap)
 
--- | Lift 'Trace' through 'Knot'.
+-- | Lift 'Trace' through @Knot@.
 --
--- 'trace' wraps a body as a 'Knot'; tracing a 'Knot' reassociates its two
+-- 'trace' wraps a body as a @Knot@; tracing a @Knot@ reassociates its two
 -- channels into one — vanishing (b) again.
 instance (Trace t arr) => Trace t (Knot t arr) where
   trace (Arr f) = Knot f
@@ -229,8 +232,8 @@ instance (Bifunctor t) => Functor (Knot t (->) a) where
   fmap f (Arr g) = Arr (g .> f)
   fmap f (Knot g) = Knot (g .> second f)
 
--- | 'Knot' is a free layer over a 'Trace'-able base: 'unit' embeds a base
--- arrow as 'Arr', and 'bind' folds a 'Knot' by tracing the mapped body.
+-- | @Knot@ is a free layer over a 'Trace'-able base: 'unit' embeds a base
+-- arrow as 'Arr', and 'bind' folds a @Knot@ by tracing the mapped body.
 instance Layer (Knot t) where
   type Law (Knot t) arr' = Trace t arr'
 

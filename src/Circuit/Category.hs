@@ -188,7 +188,7 @@ newtype Co w o = Co
 
 -- | Co-Kleisli arrows of a comonad, named locally.
 --
--- The dual seat of 'K'.  Note that @Op (K m)@ is a Kleisli arrow reversed
+-- The dual seat of @K@.  Note that @Op (K m)@ is a Kleisli arrow reversed
 -- (@b -> m a@), not a co-Kleisli arrow (@c a -> b@): the flip reverses the
 -- arrow but not the modality, so @CoK@ is genuinely new furniture.
 --

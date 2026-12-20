@@ -18,10 +18,10 @@
 -- belong to packagings and runners, not to the body itself.
 --
 -- A 'Mealy' machine is a state arrow: one transition from channel and input
--- to channel and output. A 'Moore' machine is an unfused 'Step': its commit
+-- to channel and output. A 'Moore' machine is an unfused @Step@: its commit
 -- and emit legs stay separate, with observation reading the current channel
 -- alone. Mealy and Moore are the same two-lane body under different
--- factorisations; tensors and 'Channel' are our guess at a pleasant API for
+-- factorisations; tensors and @Channel@ are our guess at a pleasant API for
 -- letting them meet. Pretty much everything — parsing, effects, machines,
 -- delimited continuations and state — can be expressed as this lazy-knot
 -- tying: the body supplies the open transition, and the runner ties the
@@ -29,25 +29,25 @@
 --
 -- The representations name what they preserve:
 --
--- * 'Channel' is the separated form: independent 'commit' and 'emit' legs
+-- * @Channel@ is the separated form: independent 'commit' and 'emit' legs
 --   with their own channel positions.
--- * 'Step' is the fused form of the same two-lane body, one arrow
+-- * @Step@ is the fused form of the same two-lane body, one arrow
 --   @arr (t ch i) (t' ch' o)@. 'stepAsKnot' hides its diagonal channel as a
---   'Knot' without changing the underlying arrow.
--- * 'Mealy' is the fused 'Step' machine alias. 'Moore' is the recurrent
+--   @Knot@ without changing the underlying arrow.
+-- * 'Mealy' is the fused @Step@ machine alias. 'Moore' is the recurrent
 --   separated alias @Channel t (,) ch ch ch () arr i o@; 'Poles' is the
---   memoryless @(Const, Const)@ 'Channel' alias.
+--   memoryless @(Const, Const)@ @Channel@ alias.
 -- * 'Body' is the diagonal open-transition alias; 'Lens' is the off-diagonal
 --   alias and hosts the function-corner helpers 'lens', 'uniformLens',
---   'applyLens', and 'composeLens'. 'Optic' and 'Pro' expose residual and
+--   'applyLens', and 'composeLens'. @Optic@ and @Pro@ expose residual and
 --   serial leg factorisations.
--- * 'Knot' hides the feedback channel existentially; "Circuit.Net" and
+-- * @Knot@ hides the feedback channel existentially; "Circuit.Net" and
 --   "Circuit.Trace" keep static wiring inspectable (@Net@, @FreeTrace@);
 --   "Circuit.Hyper" is the final continuation encoding.
 --
 -- Fused and separated channels share the two-lane body and its structural
 -- wiring; the separated form additionally exposes its legs for independent
--- use. Hiding changes capabilities: once 'Knot' has hidden a channel, an
+-- use. Hiding changes capabilities: once @Knot@ has hidden a channel, an
 -- external runner cannot seed or observe that channel directly. 'stepAsKnot'
 -- is total and lossless at the body level; there is no general inverse
 -- because the hidden channel type is not recoverable.
@@ -101,6 +101,9 @@ module Circuit.Channel
     scanM,
     scanM_,
     foldM,
+
+    -- * Secondary views: State, Store, currying, and factorisations
+    -- $secondaryViews
   )
 where
 
@@ -120,8 +123,8 @@ import Prelude hiding (id, init, (.))
 -- >>> import Circuit.Traced (trace)
 -- >>> import Data.List.NonEmpty (NonEmpty (..))
 
--- * Secondary views: State, Store, currying, and factorisations
-
+-- $secondaryViews
+--
 -- The leading account is the open two-lane body above. Currying that body
 -- into an internal hom is a secondary view of its interface, useful for
 -- State, Store, continuation, and hom-residual optic presentations; it does
@@ -164,19 +167,19 @@ import Prelude hiding (id, init, (.))
 -- This is an internal-hom/State reading: curry places an internal hom in an
 -- output slot, @ch -> (i -> (ch', o))@, and eval consumes that hom from an
 -- input slot. The hom-residual therefore mediates at the cut between a
--- producer's output slot and a consumer's input slot; the 'Optic' equations
+-- producer's output slot and a consumer's input slot; the @Optic@ equations
 -- below already exhibit it as the hom-residual presentation beside the
 -- value-residual one. This complements profunctor-style slot navigation
 -- (contravariant input side and covariant output side, with change-of-base
 -- movement) without making the concepts synonyms: at fixed
--- channel/tensor/arrow parameters 'Step' already has a 'Category' instance
+-- channel/tensor/arrow parameters @Step@ already has a 'Category' instance
 -- in @i@\/@o@, and an internal hom is a function-space reading of the pair
--- interface, not a definition of profunctoriality. 'Pro' below is one serial
+-- interface, not a definition of profunctoriality. @Pro@ below is one serial
 -- factorisation with profunctor-shaped navigation, not the essence of every
--- 'Step'.
+-- @Step@.
 --
 -- This shape also connects to the traced monoidal category provided in this
--- library (@loop@ for arrows, @unfirst@ for profunctors, where @unfirst f a = b where (b, d) = f (a, d)@, and @unleft@ is the 'Either' version), to a Mealy transition in the state machine literature with a typed change in internal state, to 'Knot', and to effects.
+-- library (@loop@ for arrows, @unfirst@ for profunctors, where @unfirst f a = b where (b, d) = f (a, d)@, and @unleft@ is the 'Either' version), to a Mealy transition in the state machine literature with a typed change in internal state, to @Knot@, and to effects.
 --
 -- A state is privilege; a channel is a commonality.
 --
@@ -202,9 +205,9 @@ import Prelude hiding (id, init, (.))
 --
 -- Both of these are represented by the use of tensors:
 --
--- Step t t' ch ch' ~ t ch i -> t ch' o
--- Step (,) (,) ch ch' ~ (ch,i) -> (ch',o)
--- Step Either Either ch ch' ~ Either ch i -> Either ch' o
+-- > Step t t' ch ch' arr ~ (t ch i) `arr` (t' ch' o)
+-- > Step (,) (,) ch ch' (->) ~ (ch, i) -> (ch', o)
+-- > Step Either Either ch ch' (->) ~ Either ch i -> Either ch' o
 --
 -- The final abstraction is to move from the universe of Haskell functions to abstract arrows or morphisms, giving us our actual Step abstraction:
 --
@@ -231,7 +234,7 @@ import Prelude hiding (id, init, (.))
 -- >   ≅ ch -> (ch', o)
 -- >   = State ch ch' o
 --
--- The unit specialisations are already visible directly at the 'Step' level:
+-- The unit specialisations are already visible directly at the @Step@ level:
 --
 -- > State  ch ch' o ≅ (ch, ()) -> (ch', o)  ≅ Step ch ch' () o
 -- > View   ch o     ≅ (ch, ()) -> ((),  o)  ≅ Step ch ()   () o
@@ -344,7 +347,7 @@ import Prelude hiding (id, init, (.))
 --
 -- Factorisations
 --
--- Bodies and lenses are two ways of busting up a 'Step'. Both preserve its
+-- Bodies and lenses are two ways of busting up a @Step@. Both preserve its
 -- channel parameters; one substitutes composition for pairing, the other
 -- substitutes fanout for composition:
 --
@@ -353,23 +356,17 @@ import Prelude hiding (id, init, (.))
 --
 -- Other recorded factorisations are similarly just legs and wiring:
 --
-
--- * seeded fold: @step .> copy .> tensor id extract@;
-
--- * Either source split: @collapse .> elim chLeg iLeg@;
-
--- * These source split: @theseElim chLeg iLeg bothLeg@;
-
--- * residual optic: @tensor focus id .> innerSwap .> tensor rebuild id@;
-
--- * serial profunctor: @pre .> pmap .> post .> constIn@.
-
+--   * seeded fold: @step .> copy .> tensor id extract@;
+--   * Either source split: @collapse .> elim chLeg iLeg@;
+--   * These source split: @theseElim chLeg iLeg bothLeg@;
+--   * residual optic: @tensor focus id .> innerSwap .> tensor rebuild id@;
+--   * serial profunctor: @pre .> pmap .> post .> constIn@.
 --
 -- Each is a way to assemble a Step, not another obligatory machine record.
 --
 -- Optics
 --
--- An 'Optic' busts up a transition with an existential residual @r@:
+-- An @Optic@ busts up a transition with an existential residual @r@:
 --
 -- > focus   :: ch -> (r, o)
 -- > rebuild :: (r, i) -> ch'
@@ -405,7 +402,7 @@ import Prelude hiding (id, init, (.))
 --
 -- Pro
 --
--- A 'Pro' is the serial factorisation with an explicit middle morphism:
+-- A @Pro@ is the serial factorisation with an explicit middle morphism:
 --
 -- > pre  :: arr (t ch i) ch
 -- > pmap :: arr ch ch'
@@ -430,7 +427,7 @@ import Prelude hiding (id, init, (.))
 --
 -- Thus Pro is the serial, explicit-middle-morphism factorisation; Optic is
 -- the residual-mediated factorisation. Pro is one factorisation, not the
--- essence of every Step. The hom-residual 'Optic' equations above place an
+-- essence of every Step. The hom-residual @Optic@ equations above place an
 -- internal hom at the cut: curry puts it in an output slot, eval consumes it
 -- from an input slot, and the residual mediates between the two; this
 -- complements profunctor-style slot navigation without collapsing the
@@ -519,8 +516,10 @@ import Prelude hiding (id, init, (.))
 -- [7,7,7]
 --
 -- Same step, two runs, different answers: the runner is the semantics.
-
--- | Package one two-lane morphism. The channel and interface names follow
+--
+-- == The fused step
+--
+-- @Step@ packages one two-lane morphism. The channel and interface names follow
 -- the library convention; the underlying arrow remains runnerless and
 -- unsealed. Category composition uses the diagonal channel and tensor, so
 -- consecutive Steps compose through the same interface @arr i o@.
@@ -532,11 +531,11 @@ import Prelude hiding (id, init, (.))
 -- (1,0)
 newtype Step t t' ch ch' arr i o = Step {step :: arr (t ch i) (t' ch' o)}
 
--- | Hide the diagonal channel of a fused 'Step' as a 'Knot'.
+-- | Hide the diagonal channel of a fused @Step@ as a @Knot@.
 --
 -- The underlying arrow is unchanged; 'Circuit.Syntax.run' eliminates the
--- resulting 'Knot' with 'Circuit.Traced.trace'. The conversion is total and
--- lossless at the body level. There is no general inverse: 'Knot' hides the
+-- resulting @Knot@ with 'Circuit.Traced.trace'. The conversion is total and
+-- lossless at the body level. There is no general inverse: @Knot@ hides the
 -- channel type existentially, so an outside runner cannot recover or seed it.
 --
 -- >>> run (stepAsKnot (Step (\(s, i) -> (i : s, take 3 (i : s))) :: Step (,) (,) [Int] [Int] (->) Int [Int])) 7
@@ -566,11 +565,11 @@ data Channel t t' prei posti preo posto arr i o = Channel
     emit :: arr preo (t' posto o)
   }
 
--- | The diagonal open-transition 'Channel' alias. Commit produces the fresh
+-- | The diagonal open-transition @Channel@ alias. Commit produces the fresh
 -- channel consumed and returned by emit.
 type Body t t' old new arr i o = Channel t t' old new new new arr i o
 
--- | The off-diagonal 'Channel' alias whose update produces @ch'@ while its
+-- | The off-diagonal @Channel@ alias whose update produces @ch'@ while its
 -- view observes the old @ch@ and closes the emitted channel at @()@. Hosts
 -- the function-corner lens helpers 'lens', 'uniformLens', 'applyLens', and
 -- 'composeLens'.
@@ -578,14 +577,14 @@ type Body t t' old new arr i o = Channel t t' old new new new arr i o
 -- At the value level, @Channel update view@ is the natural construction.
 type Lens ch ch' arr i o = Channel (,) (,) ch ch' ch () arr i o
 
--- | The fused 'Step' machine alias: one transition whose output may depend on
+-- | The fused @Step@ machine alias: one transition whose output may depend on
 -- both channel and input (Mealy). At the pair/function corner this is
 -- @(ch, i) -> (ch', o)@, pairing the transition and output functions of a
 -- Mealy machine. The tensor, arrow, and channel types are generalised; there
 -- is no finiteness restriction, and the initial channel belongs to the runner.
 type Mealy t t' ch ch' arr i o = Step t t' ch ch' arr i o
 
--- | The recurrent separated 'Channel' alias for a generalised Moore machine:
+-- | The recurrent separated @Channel@ alias for a generalised Moore machine:
 -- @Channel t (,) ch ch ch () arr i o@. At the pair/function corner, 'commit'
 -- and 'emit' are:
 --
@@ -600,7 +599,7 @@ type Mealy t t' ch ch' arr i o = Step t t' ch ch' arr i o
 -- channel; no finiteness restriction is imposed.
 type Moore t ch arr i o = Channel t (,) ch ch ch () arr i o
 
--- | Bust up a body into a 'Step' by substituting composition for pairing:
+-- | Bust up a body into a @Step@ by substituting composition for pairing:
 -- @commit .> emit@. Emit observes the fresh channel, and the body's channel
 -- parameters are preserved in the resulting Step.
 bodyAsStep :: (Category arr) => Body t t' old new arr i o -> Step t t' old new arr i o
@@ -634,7 +633,7 @@ glue :: (Category arr) => Body t t' old middle arr a b -> Body t' t'' middle new
 glue (Channel c e) (Channel c' e') =
   Channel (c .> e .> c') e'
 
--- | Bust up a lens into a 'Step' by fanout. Update and view both receive the
+-- | Bust up a lens into a @Step@ by fanout. Update and view both receive the
 -- old channel; their results are paired, preserving @ch'@ in the Step.
 --
 -- >>> let l = Channel (\(c, i) -> c + i) (\c -> ((), c * 2)) :: Lens Int Int (->) Int Int
@@ -703,7 +702,7 @@ composeLens (Channel ug vg) (Channel uf vf) =
 data Optic t ch ch' arr i o
   = forall r. Optic (arr ch (t r o)) (arr (t r i) ch')
 
--- | Bust up an optic into a 'Step': focus on the old channel, swap the output
+-- | Bust up an optic into a @Step@: focus on the old channel, swap the output
 -- past the input, and rebuild the fresh channel.
 --
 -- >>> let ob = Optic (\c -> (c, c * 2)) (\(c, i) -> c + i) :: Optic (,) Int Int (->) Int Int
@@ -720,8 +719,8 @@ data Pro t ch ch' arr i o = Pro
     post :: arr ch' o
   }
 
--- | Bust up a 'Pro' by composing its three legs and closing the output channel
--- at 'Const'.
+-- | Bust up a @Pro@ by composing its three legs and closing the output channel
+-- at @Const@.
 --
 -- >>> let pb = Pro (\(c, i) -> c + i) (* 10) (+ 1) :: Pro (,) Int Int (->) Int Int
 -- >>> case proAsStep pb of Step f -> payload (f (3, 4 :: Int))
@@ -729,11 +728,11 @@ data Pro t ch ch' arr i o = Pro
 proAsStep :: (ConstInject arr) => Pro t ch ch' arr i o -> Step t Const ch ch' arr i o
 proAsStep (Pro a n o) = Step (a .> n .> o .> constIn)
 
--- | The memoryless @(Const, Const)@ 'Channel' alias: one write leg and one
+-- | The memoryless @(Const, Const)@ @Channel@ alias: one write leg and one
 -- read leg, with no previous channel entering either operation.
 --
 -- A 'Poles' channel over the unit carrier fuses with 'bodyAsStep'; the
--- 'Const' wrappers are removed at the function boundary:
+-- @Const@ wrappers are removed at the function boundary:
 --
 -- >>> let p = Channel (const ()) (const (Const 42)) :: Poles () (->) () Int
 -- >>> case bodyAsStep p of Step f -> payload (f (Const ()))
@@ -794,12 +793,12 @@ scanM = scan
 -- Empty input produces no observations.
 --
 -- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
--- >>> scanM_ sumM 0 [1,2,3,4]
+-- >>> scanM_ 0 sumM [1,2,3,4]
 -- [1,3,6,10]
--- >>> scanM_ sumM 0 []
+-- >>> scanM_ 0 sumM []
 -- []
-scanM_ :: Moore (,) ch (->) i o -> ch -> [i] -> [o]
-scanM_ machine ch0 = drop 1 . scanM ch0 machine
+scanM_ :: ch -> Moore (,) ch (->) i o -> [i] -> [o]
+scanM_ ch0 machine = drop 1 . scanM ch0 machine
 
 -- | List-specialised 'fold'.
 --

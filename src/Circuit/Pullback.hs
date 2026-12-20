@@ -79,7 +79,7 @@ instance SemiTensor (,) Pullback where
   tensor (Pullback f) (Pullback g) = Pullback (Data.Bifunctor.bimap f g)
   {-# INLINE tensor #-}
 
--- | 'Tensor' for 'Pullback' is the conjunction: 'Unital' plus this
+-- | 'Tensor' for @Pullback@ is the conjunction: 'Unital' plus this
 -- 'SemiTensor'.
 instance Tensor (,) Pullback
 
@@ -102,7 +102,7 @@ instance Strength (,) Pullback where
 -- solved by the same lazy knot that a differentiable arrow uses.  For
 -- strict carriers with nonzero channel self-coupling this diverges,
 -- exactly as the lazy differentiable trace does.  Unlike the differentiable
--- case, though, the equation here is /always affine/ — 'Pullback' arrows are
+-- case, though, the equation here is /always affine/ — @Pullback@ arrows are
 -- linear by construction — so a knot over a star-semiring carrier can be
 -- eliminated outright rather than iterated.  Both regimes are guarded by
 -- the pullback topic of @circuits-axioma@ ("Axioma.Pullback").
@@ -123,7 +123,7 @@ instance Trace (,) Pullback where
 --
 -- These are not used by the transposition step of reverse-mode AD (which
 -- encodes structural rows as @Lift@s to avoid channel-type constraints), but
--- they make 'Pullback' a full bimonoid carrier.
+-- they make @Pullback@ a full bimonoid carrier.
 --
 -- >>> runPullback (copy :: Pullback Int (Int, Int)) 3
 -- (3,3)

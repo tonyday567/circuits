@@ -116,7 +116,7 @@ instance Assoc Either (->) where
 -- | Inclusive associator for @These@.
 --
 -- @These@ sits above both @(,)@ and 'Either': 'This' is the residual-only
--- branch, 'That' is the payload-only branch, and 'These' carries both.
+-- branch, 'That' is the payload-only branch, and @These@ carries both.
 instance Assoc These (->) where
   assoc (This (This a)) = This a
   assoc (This (That b)) = That (This b)
@@ -157,7 +157,7 @@ instance (Assoc t arr) => Assoc t (Op arr) where
 -- instance slides the loop wire out of a traced body and back, assuming
 -- the round trip cancels. The @circuits-axioma@ traced topic carries the
 -- pointwise outerSwap-involution witnesses at @(,)@, 'Either', @K m@,
--- @Op arr@, and 'These'; the these topic pins the hand-written 'These'
+-- @Op arr@, and @These@; the these topic pins the hand-written @These@
 -- instances against a reference derived from @(,)@ and 'Either'.
 class
   (Category arr) =>
@@ -231,7 +231,7 @@ instance Strength Either (->) where
 -- | Inclusive tensorial strength for @These@.
 --
 -- 'strength' applies the payload morphism to the 'That' branch and the
--- 'These' branch, leaving the 'This' residual branch untouched.
+-- @These@ branch, leaving the 'This' residual branch untouched.
 instance Strength These (->) where
   strength _ (This a) = This a
   strength f (That b) = That (f b)
@@ -405,17 +405,17 @@ instance Trace Either (->) where
 
 -- | The These trace schedules.  'This' feeds the residual back for another
 -- tick; 'That' halts with its payload, which is the trace's result;
--- 'These' also halts with its payload, offering the final residual for
+-- @These@ also halts with its payload, offering the final residual for
 -- inspection as it exits.  Only the residual channel is fed back — the
 -- payload slot is per-tick, exactly as with the @(,)@ and 'Either'
 -- instances, where the @c@ component is likewise never fed back.  This is
 -- the inclusive generalisation of the Either loop — 'Left' ~ 'This'
--- (continue), 'Right' ~ 'That' / 'These' (exit) — and it completes the
+-- (continue), 'Right' ~ 'That' / @These@ (exit) — and it completes the
 -- third feedback peer after @(,)@ and 'Either'.
 --
 -- The loop is iteration, not a lazy knot, so unlike the @(,)@ instance it
 -- needs no 'Control.Monad.Fix.mfix'.  Following the Either precedent there
--- is no @K m@ instance: effectful iteration over 'These' has no caller yet.
+-- is no @K m@ instance: effectful iteration over @These@ has no caller yet.
 --
 -- >>> :{
 -- let step = \case
@@ -435,7 +435,7 @@ instance Trace Either (->) where
 -- 70
 --
 -- Vanishing (a): tracing over the unit does nothing.  The unit is
--- 'Data.Void.Void' for the 'These' tensor.
+-- 'Data.Void.Void' for the @These@ tensor.
 --
 -- >>> trace (unitl' . (+ 1) . unitl :: These Void Int -> These Void Int) 5
 -- 6
@@ -465,7 +465,7 @@ instance (Monad m) => Assoc Either (K m) where
     Right (Left b) -> pure (Left (Right b))
     Right (Right c) -> pure (Right c)
 
--- | Inclusive associator for @K m@ with 'These'.
+-- | Inclusive associator for @K m@ with @These@.
 instance (Monad m) => Assoc These (K m) where
   assoc =
     K $
@@ -499,7 +499,7 @@ instance (Monad m) => OuterSwap Either (K m) where
     Right (Left b) -> pure (Left b)
     Right (Right c) -> pure (Right (Right c))
 
--- | Inclusive outer swap for @K m@ with 'These'.
+-- | Inclusive outer swap for @K m@ with @These@.
 instance (Monad m) => OuterSwap These (K m) where
   outerSwap =
     K $
@@ -557,7 +557,7 @@ instance (Monad m) => Strength Either (K m) where
       Left a -> pure (Left a)
       Right b -> Right <$> f b
 
--- | Inclusive tensorial strength for @K m@ with 'These'.
+-- | Inclusive tensorial strength for @K m@ with @These@.
 instance (Monad m) => Strength These (K m) where
   strength (K f) =
     K $ \case

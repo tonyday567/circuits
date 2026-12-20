@@ -9,7 +9,7 @@
 -- | Shared-medium fusion: two bodies interleaved on one shared channel.
 --
 -- The connective here is the multiplicative disjunction @⅋@ in operational
--- form: two sub-loops share a single channel, and a 'Schedule' resolves the
+-- form: two sub-loops share a single channel, and a @Schedule@ resolves the
 -- interleaving.  This is the mixed-mode counterpart to
 -- 'Circuit.Tensor.superpose', which keeps channels independent
 -- (the @⊗@ product).
@@ -62,7 +62,7 @@ import Prelude hiding (id, (.))
 -- * @PickR@ — advance the right body only; the left input is not consumed
 --   (corresponds to 'That').
 -- * @Both b@ — advance both bodies, with the bias choosing the order
---   (corresponds to 'These').
+--   (corresponds to @These@).
 data Pick = PickL | PickR | Both Bias
   deriving (Eq, Show)
 
@@ -80,7 +80,7 @@ newtype Schedule s = Schedule
 -- | Tensors that support shared-medium fusion of two knot bodies.
 --
 -- This is the operational content of the multiplicative disjunction: two
--- sub-loops share one channel, and a 'Schedule' resolves the interleaving.
+-- sub-loops share one channel, and a @Schedule@ resolves the interleaving.
 -- Contrast 'Circuit.Tensor.superpose', which keeps the channels independent (⊗).
 class (Tensor t arr) => Shared t arr where
   -- | Fuse two knot bodies over a shared channel.
@@ -95,13 +95,31 @@ class (Tensor t arr) => Shared t arr where
     arr (t s c) (t s d) ->
     arr (t s (t a c)) (t s (These b d))
 
+-- | Advance two function bodies by one schedule pick on a shared state.
+fuseShared ::
+  Pick ->
+  ((s, a) -> (s, b)) ->
+  ((s, c) -> (s, d)) ->
+  (s, (a, c)) ->
+  (s, These b d)
+fuseShared PickL f _ (s, (a, _)) = let (s', b) = f (s, a) in (s', This b)
+fuseShared PickR _ g (s, (_, c)) = let (s', d) = g (s, c) in (s', That d)
+fuseShared (Both LeftFirst) f g (s, (a, c)) =
+  let (s', b) = f (s, a)
+      (s'', d) = g (s', c)
+   in (s'', These b d)
+fuseShared (Both RightFirst) f g (s, (a, c)) =
+  let (s', d) = g (s, c)
+      (s'', b) = f (s', a)
+   in (s'', These b d)
+
 -- | Cartesian shared fusion on functions.
 --
 -- The schedule chooses which bodies advance and in what order.  @PickL@/@PickR@
 -- run only the chosen body and emit a partial 'This'/'That' product; the
 -- other body's input is discarded.  @Both LeftFirst@ / @Both RightFirst@ run
 -- both bodies, threading the shared state in the chosen order, and emit a
--- total 'These' product.  The two orders are observationally different
+-- total @These@ product.  The two orders are observationally different
 -- exactly when the bodies do not commute on the shared channel — premonoidal
 -- non-centrality, witnessed in @Axioma.Shared@: two commuting adders are
 -- order-invisible even though both read and write @s@.
@@ -113,23 +131,9 @@ class (Tensor t arr) => Shared t arr where
 -- >>> sharedBy (Schedule (\s -> (s, Both RightFirst))) l r (1, (2, 3))
 -- (5,These "f" "g")
 instance Shared (,) (->) where
-  sharedBy sched f g (s, (a, c)) =
+  sharedBy sched f g (s, x) =
     let (s', pick) = chooseS sched s
-     in case pick of
-          PickL ->
-            let (s'', b) = f (s', a)
-             in (s'', This b)
-          PickR ->
-            let (s'', d) = g (s', c)
-             in (s'', That d)
-          Both LeftFirst ->
-            let (s'', b) = f (s', a)
-                (s''', d) = g (s'', c)
-             in (s''', These b d)
-          Both RightFirst ->
-            let (s'', d) = g (s', c)
-                (s''', b) = f (s'', a)
-             in (s''', These b d)
+     in fuseShared pick f g (s', x)
   {-# INLINE sharedBy #-}
 
 -- | Cartesian shared fusion on @K@ arrows.
@@ -158,7 +162,7 @@ instance (Monad m) => Shared (,) (K m) where
 --
 -- Each tick is paired with the pick the schedule made at the pre-step
 -- state — the decision that caused this fusion step.  The payload is the
--- fusion's partial output, provenance-tagged by 'These'.  A scheduled
+-- fusion's partial output, provenance-tagged by @These@.  A scheduled
 -- run's honest transcript is receipt-shaped throughout: the first components
 -- are the schedule's picks, the second components are the bodies' outputs.
 transcriptSharedBy ::
@@ -172,16 +176,16 @@ transcriptSharedBy sched f g s0 = go s0
   where
     go _ [] = []
     go s (x : xs) =
-      let pick = snd (chooseS sched s)
-          (s', out) = sharedBy sched f g (s, x)
-       in (pick, out) : go s' xs
+      let (s', pick) = chooseS sched s
+          (s'', out) = fuseShared pick f g (s', x)
+       in (pick, out) : go s'' xs
 
 -- Shared-medium fusion signature
 
 -- | Shared-medium fusion (the tensor product ⅋), parameterised by a schedule.
 --
 -- The constructor takes two bodies that already share a feedback type @s@ and
--- produces the untraced shared body.  The surrounding 'SigTrace' closes the
+-- produces the untraced shared body.  The surrounding @SigTrace@ closes the
 -- feedback loop over @s@, yielding a morphism @t a c -> These b d@.
 data SigShared (t :: Type -> Type -> Type) arr rec i o where
   SigShared ::

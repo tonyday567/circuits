@@ -19,13 +19,13 @@
 -- and 'Bimonoid', with their lower-case methods — is derived at @(,)@; it adds
 -- no second dictionary route.
 --
--- The module also hosts the free dagger category ('Dagger', 'dagger'): a value
+-- The module also hosts the free dagger category (@Dagger@, 'dagger'): a value
 -- pairs a forward arrow with a backward arrow, composition runs covariant
 -- forward and contravariant backward, and 'dagger' swaps the directions. Its
 -- generic bimonoid instances dualise the structural rules: forward copy is
 -- backward merge, forward discard is backward zero, and vice versa.
 --
--- Design note: $copy-discard-design.
+-- Design note: see the copy/discard design note below.
 module Circuit.Bimonoid
   ( -- * Pair API
     Copy,
@@ -58,6 +58,9 @@ module Circuit.Bimonoid
     -- * Free dagger category
     Dagger (..),
     dagger,
+
+    -- * Design note
+    -- $copy-discard-design
   )
 where
 
@@ -350,7 +353,7 @@ instance (SemiTensor t arr) => SemiTensor t (Dagger arr) where
   tensor (Dagger f g) (Dagger f' g') = Dagger (tensor f f') (tensor g g')
   {-# INLINE tensor #-}
 
--- | 'Tensor' for 'Dagger' is the conjunction: the 'Unital' dagger above
+-- | 'Tensor' for @Dagger@ is the conjunction: the 'Unital' dagger above
 -- merge this 'SemiTensor' dagger.
 instance (Tensor t arr) => Tensor t (Dagger arr)
 
