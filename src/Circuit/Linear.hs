@@ -112,6 +112,11 @@ instance (Monad m) => Par Either (K m) where
 -- Note that @(_, Right c) = Right c@ discards the @a@; this is legal
 -- affinely but not in strict MLL. The distributors already live in the
 -- affine fragment.
+--
+-- >>> affineDistL (1 :: Int, Left "b")
+-- Left (1,"b")
+-- >>> affineDistL (1 :: Int, Right "c")
+-- Right "c"
 affineDistL :: (a, Either b c) -> Either (a, b) c
 affineDistL (a, Left b) = Left (a, b)
 affineDistL (_, Right c) = Right c

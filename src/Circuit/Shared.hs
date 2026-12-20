@@ -52,6 +52,8 @@ import Prelude hiding (id, (.))
 
 -- $setup
 -- >>> import Circuit.Shared
+-- >>> import Circuit.Tensor (Bias (..))
+-- >>> import Data.These (These (..))
 
 -- | A schedule decision: which poles advance on a shared channel.
 --
@@ -103,6 +105,13 @@ class (Tensor t arr) => Shared t arr where
 -- exactly when the bodies do not commute on the shared channel — premonoidal
 -- non-centrality, witnessed in @Axioma.Shared@: two commuting adders are
 -- order-invisible even though both read and write @s@.
+--
+-- >>> let l = (\(s, a) -> (s + a, "f")) :: (Int, Int) -> (Int, String)
+-- >>> let r = (\(s, c) -> (s * c, "g")) :: (Int, Int) -> (Int, String)
+-- >>> sharedBy (Schedule (\s -> (s, Both LeftFirst))) l r (1, (2, 3))
+-- (9,These "f" "g")
+-- >>> sharedBy (Schedule (\s -> (s, Both RightFirst))) l r (1, (2, 3))
+-- (5,These "f" "g")
 instance Shared (,) (->) where
   sharedBy sched f g (s, (a, c)) =
     let (s', pick) = chooseS sched s
