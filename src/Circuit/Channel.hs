@@ -14,7 +14,7 @@
 --
 -- where one lane carries the pre/post channel @ch@\/@ch'@ and the other
 -- carries the input/output interface @i@\/@o@ — the channel and the plan. The
--- body is open: seeding, observation, closure, feedback, and tape iteration
+-- body is open: seeding, observation, elimination, feedback, and tape iteration
 -- belong to packagings and runners, not to the body itself.
 --
 -- A 'Mealy' machine is a state arrow: one transition from channel and input
@@ -55,7 +55,7 @@
 -- Runners supply different semantics for the same body: 'scan' and 'fold'
 -- iterate an exposed 'Moore' channel over a 'Foldable' tape ('scanM' and
 -- 'foldM' are list specialisations; 'scanM_' drops the initial
--- observation), while 'Circuit.Traced.trace' closes a hidden channel as
+-- observation), while 'Circuit.Traced.trace' eliminates a hidden channel as
 -- feedback. Neither is the universal runner. A worked example below gives
 -- one body different answers under 'scanM' and 'Circuit.Traced.trace'.
 --
@@ -462,7 +462,7 @@ import Prelude hiding (id, init, (.))
 --   existentially, and its one run is 'Circuit.Traced.trace'.
 --
 -- 'Circuit.Traced.trace' ties the channel as a fixpoint — lazily at @(,)@,
--- by closed iteration at 'Either' — while 'Circuit.Channel.scanM' and
+-- by feedback iteration at 'Either' — while 'Circuit.Channel.scanM' and
 -- 'Circuit.Channel.foldM' iterate over a tape from a supplied channel.
 -- The runner is the semantics. Which steps fit which runs:
 --
@@ -521,7 +521,7 @@ import Prelude hiding (id, init, (.))
 --
 -- @Step@ packages one two-lane morphism. The channel and interface names follow
 -- the library convention; the underlying arrow remains runnerless and
--- unsealed. Category composition uses the diagonal channel and tensor, so
+-- open. Category composition uses the diagonal channel and tensor, so
 -- consecutive Steps compose through the same interface @arr i o@.
 --
 -- As a single step, the counter is one morphism @(Int, Int) -> (Int, Int)@:
@@ -542,8 +542,8 @@ newtype Step t t' ch ch' arr i o = Step {step :: arr (t ch i) (t' ch' o)}
 -- [7,7,7]
 --
 -- At the function corner @run (stepAsKnot (Step f)) = trace f@ for
--- productive feedback; the body is unchanged and only the hidden channel is
--- sealed.
+-- productive feedback; the body is unchanged and the channel remains merely
+-- hidden until the runner eliminates it.
 stepAsKnot :: Step t t s s arr a b -> Knot t arr a b
 stepAsKnot (Step f) = Knot f
 
@@ -570,7 +570,7 @@ data Channel t t' prei posti preo posto arr i o = Channel
 type Body t t' old new arr i o = Channel t t' old new new new arr i o
 
 -- | The off-diagonal @Channel@ alias whose update produces @ch'@ while its
--- view observes the old @ch@ and closes the emitted channel at @()@. Hosts
+-- view observes the old @ch@ and eliminates the emitted channel at @()@. Hosts
 -- the function-corner lens helpers 'lens', 'uniformLens', 'applyLens', and
 -- 'composeLens'.
 --
@@ -612,7 +612,7 @@ bodyAsStep (Channel k p) = Step (p . k)
 -- In particular, @glue (Channel c e) (Channel id id)@ is
 -- @Channel (c .> e) id@, which fuses the original legs into a step-like
 -- commit. Sliding the middle arrows into emit instead makes left identity
--- fail as @Channel id (c .> e)@. Sealing the middle channel as @SomeChannel@
+-- fail as @Channel id (c .> e)@. Hiding the middle channel as @SomeChannel@
 -- fixes neither law, so that category packaging is deliberately refused.
 --
 -- The two factorisations nevertheless have the same fused behaviour:
@@ -719,7 +719,7 @@ data Pro t ch ch' arr i o = Pro
     post :: arr ch' o
   }
 
--- | Bust up a @Pro@ by composing its three legs and closing the output channel
+-- | Bust up a @Pro@ by composing its three legs and eliminating the output channel
 -- at @Const@.
 --
 -- >>> let pb = Pro (\(c, i) -> c + i) (* 10) (+ 1) :: Pro (,) Int Int (->) Int Int

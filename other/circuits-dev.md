@@ -8,7 +8,7 @@ step ⟜ begin with the open two-lane, two-ended body `arr (t ch i) (t' ch' o)`
 
 channel ⟜ `Channel t t' prei posti preo posto arr i o` exposes separated `commit` and `emit` legs with independent positions
   ⟜ commit maps a pre-channel and input to a post-channel; emit maps a pre-output channel to a post-output channel and output; no order is imposed between them
-  ⟜ seeding, observation, closure, feedback and tape iteration belong to packagings and runners rather than the body
+  ⟜ seeding, observation, elimination, feedback and tape iteration belong to packagings and runners rather than the body
   ⟜ `Body t t' old new arr i o` is the diagonal fresh-channel corner `Channel t t' old new new new arr i o`; `bodyAsStep` composes commit then emit so output observes the fresh channel, while `lensAsStep`, `opticAsStep`, and `proAsStep` fan out or route the same fused `Step` differently
   ⟜ `glue` assembles bodies through the shared emit/commit boundary; it is assembly, not `Category` composition, and `bodyAsStep (glue ...)` recovers the shared fused behaviour
 
@@ -23,7 +23,7 @@ runner ⟜ a machine does not determine how it is run
   ⟜ `scan` and `fold` run a `Moore (,)` over any `Foldable`; `scanM`, `scanM_`, and `foldM` are list specialisations. The seed belongs to the runner or upstream channel, never to the bare machine
   ⟜ `scan` observes the supplied channel first and then every post-commit channel; empty input gives the singleton initial observation. `scanM_` drops that initial observation and gives none for empty input. `fold` observes only the final channel and gives the supplied channel for empty input; it forces each commit and requires finite input
   ⟜ `Knot` in `Circuit.Trace` hides the feedback channel existentially as `Arr` or one `Knot`; `run` (through the `Layer` instance) eliminates it with `trace`. `stepAsKnot :: Step t t s s arr a b -> Knot t arr a b` (`Step f` to `Knot f`) is the named Step/Knot seam in `Circuit.Channel`; it hides the channel without altering the underlying arrow, is total and lossless at the body level, has no general inverse, and `run (stepAsKnot (Step f))` agrees with `trace f` on productive feedback
-  ⟜ the same body can have different runs: the recent-window `Moore` body under `scanM [] window [1,2,3,4]` gives `[[],[1],[2,1],[3,2,1],[4,3,2]]` over an explicit tape, while `trace win 7` closes the hidden channel as a constant stream and gives `[7,7,7]`; a knot supplies no tape or seed, and productivity at `(,)` is required
+  ⟜ the same body can have different runs: the recent-window `Moore` body under `scanM [] window [1,2,3,4]` gives `[[],[1],[2,1],[3,2,1],[4,3,2]]` over an explicit tape, while `trace win 7` eliminates the hidden channel as a constant stream and gives `[7,7,7]`; a knot supplies no tape or seed, and productivity at `(,)` is required
 
 lens ⟜ function-corner lens helpers live in `Circuit.Channel` in `ch ch' i o` order
   ⟜ `lens view update`, `uniformLens view update`, `applyLens`, and `composeLens` build and run the pair-level update/view legs; `applyLens l s` returns the old-channel view and the update section, and `composeLens g f` runs `f` then `g` with views forward and updates threaded back
@@ -31,7 +31,7 @@ lens ⟜ function-corner lens helpers live in `Circuit.Channel` in `ch ch' i o` 
 
 static ⟜ running names the semantics of one run; the static representation is its dual
   ⟜ `Net` keeps symmetric-monoidal and bimonoid wiring inspectable without feedback; `FreeTrace` keeps `Lift`, sequential composition and trace syntax as a tree; `melt` sends `Net` to `FreeTrace` by making structural rows opaque base arrows, with `run @Net = eval . melt`
-  ⟜ `Knot` forgets the syntax tree and hides the channel, while `Hyper` is the final continuation encoding: `encode` maps function-based `FreeTrace` into it, `observe` extracts a function, and `observe . encode = eval`; `runHyper` closes a `Hyper a a` rather than acting as the generic `Layer` fold
+  ⟜ `Knot` forgets the syntax tree and hides the channel, while `Hyper` is the final continuation encoding: `encode` maps function-based `FreeTrace` into it, `observe` extracts a function, and `observe . encode = eval`; `runHyper` eliminates a `Hyper a a` rather than acting as the generic `Layer` fold
   ⟜ equal attention to wiring and running is the point: composition, tensor, braid and feedback moves share construction, but hiding the channel changes which external operations remain available
   ⟜ hiding is a capability change, not just a type wrapper: an external runner can no longer seed or observe the channel directly
 

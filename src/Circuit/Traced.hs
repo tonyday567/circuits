@@ -245,7 +245,7 @@ instance (Strength t arr) => Strength t (Op arr) where
 
 -- | A trace over a morphism @arr@ and tensor @t@.
 --
--- @trace@ closes the feedback loop, eliminating the tensor channel.
+-- @trace@ eliminates the tensor channel as feedback.
 -- It extends the 'Strength' structure with the feedback-fixing operation.
 --
 -- Object constraints on the feedback channel (@a@) used to let constrained
@@ -653,7 +653,7 @@ instance {-# OVERLAPPING #-} Trace Either (K IO) where
 -- @Op (trace f)@ — the same knot equation, read contravariantly. This
 -- completes the structural ladder: @Trace t (Op arr)@ holds wherever
 -- @Trace t arr@ does, so loops over codata bodies (@Body t ch (Op arr)@)
--- close with the same lazy knot and iteration as data bodies.
+-- are eliminated with the same lazy knot and iteration as data bodies.
 --
 -- The cartesian co-knot is the knot, verbatim:
 --

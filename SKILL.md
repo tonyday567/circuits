@@ -21,7 +21,7 @@ import Circuit.Traced (assoc', outerSwap, trace)
 
 A **channel** is the open two-lane body `arr (t ch i) (t' ch' o)`: one lane is
 the pre/post channel `ch`/`ch'`, the other the input/output interface `i`/`o`.
-The body is open — seeding, observation, closure, feedback, and tape iteration
+The body is open — seeding, observation, elimination, feedback, and tape iteration
 belong to packagings and runners. The names preserve different capabilities:
 
 - `Channel` is the separated form with independent `commit` and `emit` legs.
@@ -86,7 +86,7 @@ scanM 0 counter []
 
 ## Feedback is not tape running
 
-`trace` closes a channel: `arr (t a b) (t a c) -> arr b c`.
+`trace` eliminates a channel: `arr (t a b) (t a c) -> arr b c`.
 
 - At `(,)`, it ties a lazy knot. The body must produce the fresh channel's
   constructor before demanding the recursive value.
@@ -153,7 +153,7 @@ innerSwap ((1, 2), 3 :: Int) :: ((Int, Int), Int)
   `run @Net = eval . melt`.
 - `Hyper` is the final continuation encoding. `encode` maps function-based
   `FreeTrace` into it, `observe` extracts a function, and
-  `observe . encode = eval`. `runHyper` closes a `Hyper a a`; it is not the
+  `observe . encode = eval`. `runHyper` eliminates a `Hyper a a`; it is not the
   generic `run` fold.
 
 For `Syntax`, `eval` folds to the base arrow and `evalInto` to a chosen target.

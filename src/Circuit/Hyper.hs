@@ -121,7 +121,7 @@ baseHyper b = HyperA $ const b
 push :: (a -> b) -> Hyper a b -> Hyper a b
 push f h = HyperA $ \k -> f (invoke k h)
 
--- | Close the self-referential loop.
+-- | Eliminate the self-referential loop.
 --
 -- >>> runHyper (Hyper $ \_ -> 42 :: Int)
 -- 42
@@ -148,7 +148,7 @@ pushK f h = HyperA $ K $ \k -> do
   a_val <- runK (invoke k) h
   runK f a_val
 
--- | Close the self-referential loop using 'mfix'.
+-- | Eliminate the self-referential loop using 'mfix'.
 runHyperK :: (MonadFix m) => HyperA (K m) a a -> m a
 runHyperK h = mfix $ \a -> runK (invoke h) (baseK a)
 

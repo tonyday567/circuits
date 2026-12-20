@@ -185,8 +185,8 @@ transcriptSharedBy sched f g s0 = go s0
 -- | Shared-medium fusion (the tensor product ⅋), parameterised by a schedule.
 --
 -- The constructor takes two bodies that already share a feedback type @s@ and
--- produces the untraced shared body.  The surrounding @SigTrace@ closes the
--- feedback loop over @s@, yielding a morphism @t a c -> These b d@.
+-- produces the untraced shared body.  The surrounding @SigTrace@ eliminates
+-- the feedback channel over @s@, yielding a morphism @t a c -> These b d@.
 data SigShared (t :: Type -> Type -> Type) arr rec i o where
   SigShared ::
     Schedule s ->

@@ -9,7 +9,7 @@ arr (t ch i) (t' ch' o)
 
 One lane carries the pre/post channel `ch`/`ch'`; the other carries the
 input/output interface `i`/`o`. The body is open: seeding, observation,
-closure, feedback, and tape iteration belong to packagings and runners. You
+elimination, feedback, and tape iteration belong to packagings and runners. You
 bring the base arrow and choose the tensor, so the same structural account
 covers plain functions, Kleisli effects, iteration, and lazy dataflow.
 
