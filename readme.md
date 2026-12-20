@@ -158,7 +158,8 @@ The law behind this example is `observe . encode = eval`.
 
 The source Haddock contains executable examples and the design notes behind
 each boundary. [SKILL.md](SKILL.md) is the compact contributor and agent cold
-start, including the verification commands.
+start, including the verification commands. [other/circuits-dev.md](other/circuits-dev.md)
+is the fuller onboarding/design companion, kept as optional deeper reading.
 
 Companion repositories include
 [circuits-examples](https://github.com/tonyday567/circuits-examples) for longer
