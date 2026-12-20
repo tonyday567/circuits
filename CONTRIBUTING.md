@@ -16,8 +16,7 @@ cabal update
 cabal build all
 ```
 
-The contributor and verification tools are external to this package and are
-ordinary cabal-installable tools (not needed to build the library):
+The contributor and verification tools are ordinary cabal-installable tools:
 
 ```bash
 cabal install cabal-docspec ormolu hlint cabal-gild
@@ -43,10 +42,9 @@ done
   `Circuit.Hyper`, and `Circuit.Pullback` rather than duplicating a tutorial.
 - Update `readme.md` or `SKILL.md` when the public account changes, and add a
   `ChangeLog.md` entry for user-visible changes.
-- Keep the executable-private Axioma oracle kit (`app/Axioma/Test.hs`) and the
-  Axioma topics as the executable oracle surface: add or adjust checks beside
-  the behaviour they constrain, and avoid tautological or non-discriminating
-  witnesses.
+- Keep `Circuit.Axioma.Test` and the Axioma topics as the executable oracle
+  surface: add or adjust checks beside the behaviour they constrain, and avoid
+  tautological or non-discriminating witnesses.
 - No generated artifacts or private absolute paths in committed docs.
 
 ## Canonical examples and oracles

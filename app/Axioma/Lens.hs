@@ -6,7 +6,7 @@ module Axioma.Lens
   )
 where
 
-import Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
 import Circuit.Channel (Channel (..), Lens, Step (..), applyLens, composeLens, lens, lensAsStep, uniformLens)
 import Control.Monad (when)
 import Prelude

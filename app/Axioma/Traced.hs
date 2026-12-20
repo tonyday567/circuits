@@ -37,7 +37,7 @@ module Axioma.Traced
   )
 where
 
-import Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
+import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
 import Circuit.Bimonoid (SigMerge (..))
 import Circuit.Category (Op (..), id, runK, runOp, (.), (.>))
 import Circuit.Channel (Channel (..), Moore, foldM, scanM)

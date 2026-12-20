@@ -4,7 +4,7 @@ module Axioma.Post
   )
 where
 
-import Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
 import Circuit.Post
 import Data.Tuple (Solo)
 import Numeric.Natural (Natural)

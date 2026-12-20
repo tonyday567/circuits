@@ -9,7 +9,7 @@ module Axioma.Uniform
   )
 where
 
-import Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
 import Circuit.Uniform (Eval (At), Uniform)
 import Control.Monad (when)
 import Prelude

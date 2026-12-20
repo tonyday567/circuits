@@ -4,7 +4,7 @@ module Axioma.Poles
   )
 where
 
-import Axioma.Test (Axiom, Verbosity (..), assert, assertIO, checkAxiom)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, assertIO, checkAxiom)
 import Circuit.Category (K (..), runK)
 import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
 import Circuit.Tensor (Const (..))

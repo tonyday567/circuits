@@ -8,7 +8,7 @@ module Axioma.Shared
   )
 where
 
-import Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
 import Circuit.Category (id, (.), (.>))
 import Circuit.Shared (Pick (..), Schedule (..), SharedTrace, SigShared (..), sharedBy, transcriptSharedBy)
 import Circuit.Shared qualified as Shared
