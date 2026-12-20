@@ -182,7 +182,10 @@ transcriptSharedBy sched f g s0 = go s0
 
 -- Shared-medium fusion signature
 
--- | Shared-medium fusion (the tensor product ⅋), parameterised by a schedule.
+-- | Shared-medium fusion: the shared-carrier side of the @⊗@\/@⅋@ contrast,
+-- parameterised by a schedule.  Contrast 'Circuit.Tensor.superpose' (the @⊗@
+-- side, independent channels) and the multiplicative disjunction
+-- 'Circuit.Linear.Par'.
 --
 -- The constructor takes two bodies that already share a feedback type @s@ and
 -- produces the untraced shared body.  The surrounding @SigTrace@ eliminates
