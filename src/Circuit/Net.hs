@@ -230,27 +230,26 @@ instance (Category arr, OuterSwap t arr) => OuterSwap t (SMC w arr) where
 instance (Strength t arr, Symmetric w arr) => Strength t (SMC w arr) where
   strength f = Lift (strength (eval f))
 
-instance (Trace t arr, Symmetric w arr) => Trace t (SMC w arr) where
-  trace body = Lift (trace (eval body))
-
--- ** Iteration as a loop with joined wires
-
--- The codiagonal joins an iteration's entry and feedback wires:
--- @trace (either g g) = trace (g . mergeT)@. The composite needs no new
--- syntax: the 'SigMerge' node 'Net' already supplies the join, and the
+-- | Trace in the base arrow. Iteration as a loop with joined wires needs no
+-- new syntax: the codiagonal is @trace (either g g) = trace (g . mergeT)@.
+--
+-- The codiagonal joins an iteration's entry and feedback wires.
+-- The 'SigMerge' node 'Net' already supplies the join, and the
 -- 'Circuit.Trace.SigTrace' node supplies the loop. The body melts Net to a
 -- function through the 'Circuit.Bimonoid.MergeT' Either dictionary, lifts
 -- into 'FreeTrace', and folds through 'Trace' Either:
 --
 -- >>> import Circuit.Bimonoid (SigMerge (..))
--- >>> import Circuit.Syntax (Syntax (..))
+-- >>> import Circuit.Syntax (Syntax (..), (:+:) (..))
 -- >>> import Circuit.Traced (trace)
 -- >>> let down n = if n <= (0 :: Int) then Right n else Left (n - 1)
 -- >>> let body = Lift down . Oper (R (R (R (R (R (L SigMerge)))))) :: Net Either (->) (Either Int Int) (Either Int Int)
--- >>> run (trace (Lift (run body)) :: FreeTrace Either (->) Int Int) 5
+-- >>> eval (trace (Lift (run body)) :: FreeTrace Either (->) Int Int) 5
 -- 0
 -- >>> trace (either down down) 5
 -- 0
+instance (Trace t arr, Symmetric w arr) => Trace t (SMC w arr) where
+  trace body = Lift (trace (eval body))
 
 -- * Net
 

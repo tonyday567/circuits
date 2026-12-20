@@ -22,9 +22,9 @@ tested-with:
 extra-doc-files:
   ChangeLog.md
   LICENSE
+  other/circuits-dev.md
   readme.md
   SKILL.md
-  other/circuits-dev.md
 
 source-repository head
   type: git
