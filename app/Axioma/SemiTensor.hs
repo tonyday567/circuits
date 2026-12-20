@@ -97,20 +97,26 @@ smallRange = [-2 .. 2]
 -- recovery swap is observable.
 distlRoundTripOk :: Bool
 distlRoundTripOk =
-  let space = [(n, e) | n <- smallRange, e <- [Left 'a' :: Either Char Bool, Right False, Right True]]
+  let spaceIn = [(n, e) | n <- smallRange, e <- [Left 'a' :: Either Char Bool, Right False, Right True]]
+      spaceOut =
+        [Left (n, c) | n <- smallRange, c <- ['a' .. 'c']]
+          <> [Right (n, b) | n <- smallRange, b <- [False, True]]
       fwd = distl :: (Int, Either Char Bool) -> Either (Int, Char) (Int, Bool)
       bwd = distl' :: Either (Int, Char) (Int, Bool) -> (Int, Either Char Bool)
-   in all (\x -> bwd (fwd x) == x) space
-        && all ((\y -> fwd (bwd y) == y) . fwd) space
+   in all (\x -> bwd (fwd x) == x) spaceIn
+        && all (\y -> fwd (bwd y) == y) spaceOut
 
 -- | Right distributor round-trip, same witness shape.
 distrRoundTripOk :: Bool
 distrRoundTripOk =
-  let space = [(e, n) | e <- [Left 'a' :: Either Char Bool, Right False, Right True], n <- smallRange]
+  let spaceIn = [(e, n) | e <- [Left 'a' :: Either Char Bool, Right False, Right True], n <- smallRange]
+      spaceOut =
+        [Left (c, n) | c <- ['a' .. 'c'], n <- smallRange]
+          <> [Right (b, n) | b <- [False, True], n <- smallRange]
       fwd = distr :: (Either Char Bool, Int) -> Either (Char, Int) (Bool, Int)
       bwd = distr' :: Either (Char, Int) (Bool, Int) -> (Either Char Bool, Int)
-   in all (\x -> bwd (fwd x) == x) space
-        && all ((\y -> fwd (bwd y) == y) . fwd) space
+   in all (\x -> bwd (fwd x) == x) spaceIn
+        && all (\y -> fwd (bwd y) == y) spaceOut
 
 semiTensorAxioms :: [Axiom]
 semiTensorAxioms =

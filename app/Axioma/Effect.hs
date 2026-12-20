@@ -40,7 +40,9 @@ effectAxioms =
               pure ()
             post = trace (tensor @(,) @(K IO) g id . f)
             pre = trace (f . tensor @(,) @(K IO) g id)
-        (l, r) <- (,) <$> runK post () <*> runK pre ()
+        l <- runK post ()
+        writeIORef ref 1
+        r <- runK pre ()
         pure (l /= r),
     -- Step (,) (K IO) must compose as a category. This is the untested
     -- edge of parameterising Step over arr; Z2's FreeTrace-level witness

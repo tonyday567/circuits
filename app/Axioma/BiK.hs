@@ -87,11 +87,11 @@ spendListOk =
 biKAxioms :: [Axiom]
 biKAxioms =
   [ assert "right identity: a state-reading stage at three states; a state-blind dist routes every read to 0 and fails this clause" rightIdentityOk,
-    assert "right identity smell: a state-blind stage passes here and is the defined-to-pass shape the main clause must not stand alone" rightIdentitySmellOk,
+    assert "negative control (smell, not a law): a state-blind stage passes right identity; the main clause must not stand alone" rightIdentitySmellOk,
     assert "left identity: an order-permuting dist reverses the stage list and fails this clause" leftIdentityOk,
-    assert "left identity mutation: the order-reversing dist goes red on this witness" leftIdentityMutationRed,
+    assert "negative control (test-local reversed dist): the order-reversing dist goes red on this witness" leftIdentityMutationRed,
     assert "associativity: two branches per stage, every stage reading s, over lists" associativityOk,
-    assert "associativity mutation: the order-reversing dist goes red on this witness" associativityMutationRed,
+    assert "negative control (test-local reversed dist): the order-reversing dist goes red on this witness" associativityMutationRed,
     assert "spend: dist == strength (K id) at Maybe, over Nothing and two Justs" spendMaybeOk,
     assert "spend: dist == strength (K id) at lists, over the empty list and two nonempties" spendListOk
   ]

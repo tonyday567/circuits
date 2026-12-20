@@ -47,11 +47,15 @@ rightUnitorInverse :: Either Int Void -> Bool
 rightUnitorInverse x =
   (unitrP' (unitrP x) :: Either Int Void) == x
 
-leftDistributor :: ((Int, Either Bool Char), Either (Int, Bool) Char) -> Bool
-leftDistributor (input, expected) = affineDistL input == expected
+leftDistributor :: (Int, Either Bool Char) -> Bool
+leftDistributor (a, e) = case e of
+  Left b -> affineDistL (a, e) == Left (a, b)
+  Right c -> affineDistL (a, e) == Right c
 
-rightDistributor :: ((Either Bool Char, Int), Either Bool (Char, Int)) -> Bool
-rightDistributor (input, expected) = affineDistR input == expected
+rightDistributor :: (Either Bool Char, Int) -> Bool
+rightDistributor (e, a) = case e of
+  Left b -> affineDistR (e, a) == Left b
+  Right c -> affineDistR (e, a) == Right (c, a)
 
 curryUncurry :: (Int, Bool) -> Bool
 curryUncurry input =
@@ -126,20 +130,12 @@ distributorAxioms =
       "affine left distribution"
       "affineDistL preserves the left pair and discards it on the right"
       leftDistributor
-      [ ((0, Left False), Left (0, False)),
-        ((2, Left True), Left (2, True)),
-        ((3, Right 'x'), Right 'x'),
-        ((-1, Right 'z'), Right 'z')
-      ],
+      [(0, Left False), (2, Left True), (3, Right 'x'), (-1, Right 'z')],
     Axiom
       "affine right distribution"
       "affineDistR preserves the right pair and discards it on the left"
       rightDistributor
-      [ ((Left False, 0), Left False),
-        ((Left True, 2), Left True),
-        ((Right 'x', 3), Right ('x', 3)),
-        ((Right 'z', -1), Right ('z', -1))
-      ]
+      [(Left False, 0), (Left True, 2), (Right 'x', 3), (Right 'z', -1)]
   ]
 
 homAxioms :: [Axiom]
@@ -148,6 +144,9 @@ homAxioms =
     Axiom "uncurry/curry" "curryH . uncurryH == id pointwise" uncurryCurry [(-2, False), (-2, True), (3, False), (3, True)],
     Axiom "evaluation" "evalLinear (b, curryH f a) == f (a, b)" evalCurry [(-2, False), (-2, True), (3, False), (3, True)]
   ]
+
+whyNotIntroduce :: Bool
+whyNotIntroduce = all (\a -> introduce @(,) @(->) @Int a == [a]) [-2, 0, 3]
 
 exponentialAxioms :: [Axiom]
 exponentialAxioms =
@@ -167,7 +166,7 @@ exponentialAxioms =
         Right [],
         Right [-1, 4]
       ],
-    assert "whyNot introduction is a singleton, not an empty or repeated list" (introduce @(,) @(->) @Int 3 == [3])
+    assert "whyNot introduction is a singleton, not an empty or repeated list" whyNotIntroduce
   ]
 
 linearTopic :: Verbosity -> IO [Bool]

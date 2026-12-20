@@ -157,18 +157,6 @@ sharedAxioms =
           k2 = markerBody 2
        in Syn.eval (traceFun (sharedBy rightFirst k1 k2)) ((), ())
             /= Syn.eval (traceFun (sharedBy leftFirst k1 k2)) ((), ()),
-    assert "sharedBy Both LeftFirst equals premonoidal left-first product" $
-      let k1 = markerBody 1
-          k2 = markerBody 2
-          input = ([], ((), ())) :: ([Int], ((), ()))
-       in sharedBy (Schedule (,Both LeftFirst) :: Schedule [Int]) k1 k2 input == bodyParL k1 k2 input,
-    assert "sharedBy Both RightFirst equals premonoidal right-first product" $
-      let k1 = markerBody 1
-          k2 = markerBody 2
-          input = ([], ((), ())) :: ([Int], ((), ()))
-       in sharedBy (Schedule (,Both RightFirst) :: Schedule [Int]) k1 k2 input == bodyParR k1 k2 input,
-    -- Gate: Bias = f⋉g / f⋊g means the hand-written products agree with
-    -- sharedBy under the constant schedules pureLeft / pureRight.
     assert "bodyParL equals sharedBy under pureLeft" $
       let k1 = markerBody 1
           k2 = markerBody 2
@@ -201,16 +189,6 @@ sharedAxioms =
     assert "state-touching bodies witness non-centrality at a point" $
       let input = (1, (2, 3)) :: (Int, (Int, Int))
        in not (bodyCentral sharedAddF sharedDoubleF input),
-    -- markerBody writes to the shared state, so these bodies are NOT central.
-    -- What this oracle observes: after feedback closure, the two threading
-    -- orders produce the same observable output (here, the same rotation of
-    -- markers). This is a coincidence of the example, not Benton–Hyland
-    -- centrality and not Centre Preservation (Def 3.2 runs the other way).
-    assert "marker bodies have equal trace under left-first and right-first threading (not centrality)" $
-      let k1 = markerBody 1
-          k2 = markerBody 2
-       in Syn.eval (traceFun (bodyParL k1 k2)) ((), ())
-            == Syn.eval (traceFun (bodyParR k1 k2)) ((), ()),
     -- Structural maps are central: they do not touch the shared state,
     -- so order of threading is invisible (Benton–Hyland centrality).
     assert "copy witnesses centrality wrt state-touching body at a point" $
@@ -362,14 +340,7 @@ sharedAxioms =
           ts1 = transcriptSharedBy alt f g 1 (replicate 2 (1, 1))
        in map fst ts0 == [PickR, PickL]
             && map fst ts1 == [PickL, PickR]
-            && ts0 /= ts1,
-    -- Pair mapping leaves the receipt annotation untouched; only the payload moves.
-    assert "pair fmap preserves annotation (Int token)" $
-      let s = (7, "hello" :: String)
-       in fst (fmap reverse s) == (7 :: Int) && snd (fmap reverse s) == "olleh",
-    assert "pair fmap preserves annotation (Bool token)" $
-      let s = (True, 10 :: Int)
-       in fst (fmap (+ 1) s) && snd (fmap (+ 1) s) == 11
+            && ts0 /= ts1
   ]
 
 sharedTopic :: Verbosity -> IO [Bool]

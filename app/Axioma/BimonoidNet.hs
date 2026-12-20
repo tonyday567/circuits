@@ -232,7 +232,7 @@ bimonoidNetAxioms =
     assert "sharded fan-out agrees with the fold" shardAgreesOk,
     assert "copy then discard is the identity on either wire" copyDiscardOk,
     assert "zero is the empty sum for every shape" zeroOk,
-    assert "the left-biased merge disagrees (the oracle has teeth)" mutantDisagreesOk,
+    assert "negative control (named left-biased counterexample): the left-biased merge disagrees (the oracle has teeth)" mutantDisagreesOk,
     assert "regrouping the fan-in does not change the result" regroupOk,
     assert "daggerNet swaps universal copy and merge rows" universalCopySwapOk,
     assert "daggerNet is involutive on a universal copy row" universalCopyInvolutionOk,

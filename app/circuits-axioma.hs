@@ -26,7 +26,7 @@ topics =
     ("category", "Category, comonad, and FunctionLike oracles", categoryTopic),
     ("effect", "Effectful K IO and FreeTrace (,) (K IO) oracles", effectTopic),
     ("hyper", "Hyper oracles: initial-syntax to final-encoding triangles", hyperTopic),
-    ("lens", "Lens oracles: function-corner lens helpers, laws, orientation witness, and the monomial universal pairing", lensTopic),
+    ("lens", "Lens oracles: function-corner lens helpers, laws, and orientation witness", lensTopic),
     ("linear", "Linear oracles: Par, distributors, internal hom, and exponentials", linearTopic),
     ("machine", "Machine and channel oracles: runners, Step/Knot seam, Lens/Body observations, and effects", machineTopic),
     ("poles", "Poles oracles: memoryless channels and bodyAsStep", polesTopic),
@@ -37,7 +37,7 @@ topics =
     ("syntax", "Syntax oracles: free-layer beta, eta, and run/bind coherence", syntaxTopic),
     ("these", "These oracles: hand-written instances vs the derived (,) + Either reference", theseTopic),
     ("traced", "Traced oracles: base structural laws and their composite spends", tracedTopic),
-    ("uniform", "Uniform oracles: Pos/Dir, Dirichlet pairing, and Eval", uniformTopic)
+    ("uniform", "Uniform oracles: Eval functor behaviour (Pos/Dir/Dirichlet are type-level definitions)", uniformTopic)
   ]
 
 main :: IO ()

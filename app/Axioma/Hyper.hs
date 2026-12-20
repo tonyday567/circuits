@@ -3,7 +3,7 @@ module Axioma.Hyper
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
+import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
 import Circuit.Category (K (..), (.))
 import Circuit.Hyper
 import Circuit.Syntax (SigCompose (..), Syntax (..), eval, (:+:) (..))
@@ -57,13 +57,34 @@ encodeKTrace () =
     == runIdentity (runK (eval loopedK) ())
     && runIdentity (runK (eval loopedK) ()) == [0, 0, 0]
 
+-- | Function-category helpers: lift/observe/push/baseHyper/runHyper and the
+-- bidirectional pattern must agree on values, constants, and loop closure.
+hyperHelpersOk :: Bool
+hyperHelpersOk =
+  observe (lift (* 2) :: Hyper Int Int) 5 == 10
+    && observe (push (+ 1) (lift (* 2) :: Hyper Int Int)) 5 == 6
+    && observe (baseHyper 42 :: Hyper Int Int) (error "baseHyper forced its input") == 42
+    && runHyper (Hyper (\_ -> 42 :: Int)) == 42
+
+-- | Kleisli helpers mirror the function-category boundary under Identity.
+hyperKHelpersOk :: Bool
+hyperKHelpersOk =
+  let times2 = K (Identity . (* 2)) :: K Identity Int Int
+      plus1 = K (Identity . (+ 1)) :: K Identity Int Int
+      constant = baseK (42 :: Int) :: HyperA (K Identity) Int Int
+   in runIdentity (observeK (liftK times2) 5) == 10
+        && runIdentity (observeK (pushK plus1 (liftK times2)) 5) == 6
+        && runIdentity (runHyperK constant) == 42
+
 hyperAxioms :: [Axiom]
 hyperAxioms =
   [ Axiom "encode composition triangle" "observe . encode == eval at SigCompose" encodeComposition [-2, 0, 3],
     Axiom "encode trace triangle" "observe . encode == eval at SigTrace, with a productive lazy loop" encodeTrace [()],
     Axiom "encodeK lift triangle" "observeK . encodeK == eval at Lift" encodeKLift [-2, 0, 3],
     Axiom "encodeK composition triangle" "observeK . encodeK == eval at SigCompose" encodeKComposition [-2, 0, 3],
-    Axiom "encodeK trace triangle" "observeK . encodeK == eval at SigTrace through mfix" encodeKTrace [()]
+    Axiom "encodeK trace triangle" "observeK . encodeK == eval at SigTrace through mfix" encodeKTrace [()],
+    assert "function hyperfunction helpers: lift/observe/push/baseHyper/runHyper and pattern Hyper" hyperHelpersOk,
+    assert "Kleisli hyperfunction helpers: liftK/observeK/pushK/baseK/runHyperK" hyperKHelpersOk
   ]
 
 hyperTopic :: Verbosity -> IO [Bool]

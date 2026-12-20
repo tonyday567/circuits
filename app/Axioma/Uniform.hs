@@ -1,39 +1,18 @@
-{-# LANGUAGE TypeFamilies #-}
-
--- | Uniform interface oracles: Pos/Dir projection, Dirichlet pairing, and Eval.
+-- | Uniform oracles: the runtime interface value ('Eval') and its functor.
+--
+-- 'Pos', 'Dir', and 'Dirichlet' are type-level definitions over the phantom
+-- 'Uniform' tag; they are checked by typechecking their exported aliases, not
+-- by tautological identity assertions. The executable obligations here are
+-- 'At' construction/matching and the 'Functor' laws on 'Eval'.
 module Axioma.Uniform
   ( uniformTopic,
   )
 where
 
 import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
-import Circuit.Uniform (Dir, Dirichlet, Eval (At), Pos, Uniform)
+import Circuit.Uniform (Eval (At), Uniform)
 import Control.Monad (when)
 import Prelude
-
--- * Pos and Dir are the parameters of Uniform
-
-dirWitness :: Dir (Uniform Int String) -> Int
-dirWitness = id
-
-posWitness :: Pos (Uniform Int String) -> String
-posWitness = id
-
-posDirReduction :: (Int, String) -> Bool
-posDirReduction (d, p) = dirWitness d == d && posWitness p == p
-
--- * Dirichlet (Day-×) pairs positions and pairs directions
-
-dirichletSameType ::
-  Eval (Dirichlet (Uniform Int Bool) (Uniform Char String)) String ->
-  Eval (Uniform (Int, Char) (Bool, String)) String
-dirichletSameType = id
-
-dirichletPairs :: ((Bool, String), (Int, Char)) -> Bool
-dirichletPairs (pos, dir) =
-  case (At pos (\(n, c) -> show n ++ [c]) :: Eval (Dirichlet (Uniform Int Bool) (Uniform Char String)) String) of
-    At p k -> case dirichletSameType (At p k) of
-      At p' k' -> p' == pos && k dir == show (fst dir) ++ [snd dir] && k' dir == k dir
 
 -- * Eval is the interface value at a context
 
@@ -42,28 +21,24 @@ evalFunctor n =
   case fmap (* 2) (At (even n) (\d -> d + n) :: Eval (Uniform Int Bool) Int) of
     At p k -> p == even n && k 3 == (3 + n) * 2
 
--- * Named interface aliases reduce through Pos/Dir
-
-type SMCPoly = Uniform () (Int, Double)
-
-smcDir :: () -> Dir SMCPoly
-smcDir = id
-
-smcPos :: (Int, Double) -> Pos SMCPoly
-smcPos = id
-
-aliasProjections :: ((), (Int, Double)) -> Bool
-aliasProjections (d, p) = smcDir d == () && smcPos p == p
+{- HLINT ignore "Functor law" -}
+evalFunctorComposition :: Int -> Bool
+evalFunctorComposition n =
+  let base = At (even n) (\d -> d + n) :: Eval (Uniform Int Bool) Int
+   in case (fmap (* 2) (fmap (+ 1) base), fmap ((* 2) . (+ 1)) base) of
+        (At p1 k1, At p2 k2) ->
+          p1 == even n
+            && p2 == even n
+            && k1 3 == (3 + n + 1) * 2
+            && k2 3 == (3 + n + 1) * 2
 
 interfaceAxioms :: [Axiom]
 interfaceAxioms =
-  [ Axiom "Pos/Dir reduction" "Dir and Pos are the parameters of Uniform" posDirReduction [(i, s) | i <- [-2, 0, 5], s <- ["x", "pos"]],
-    Axiom "Dirichlet pairing" "Dirichlet pairs positions and pairs directions, definitionally the Uniform pair" dirichletPairs [((False, "a"), (1, 'x')), ((True, "o"), (-3, 'q'))],
-    Axiom "Eval functor" "fmap acts on the direction map and preserves the position" evalFunctor [-2, 0, 4],
-    Axiom "interface alias projections" "Dir/Pos reduce through a named Uniform alias" aliasProjections [((), (3, 1.5)), ((), (-2, 0.0))]
+  [ Axiom "Eval functor" "fmap acts on the direction map and preserves the position" evalFunctor [-2, 0, 4],
+    Axiom "Eval functor composition" "fmap f . fmap g == fmap (f . g) and the position is preserved" evalFunctorComposition [-2, 0, 4]
   ]
 
 uniformTopic :: Verbosity -> IO [Bool]
 uniformTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Uniform oracles: Pos/Dir, Dirichlet pairing, and Eval"
+  when (verbosity == Axioms) $ putStrLn "Uniform oracles: Eval functor behaviour (Pos/Dir/Dirichlet are type-level definitions)"
   mapM (checkAxiom verbosity) interfaceAxioms

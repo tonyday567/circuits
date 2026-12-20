@@ -422,6 +422,60 @@ strengthAxioms =
       [This 'a', That 0, That (1 :: Int), These 'b' 2, These 'c' (-1)]
   ]
 
+-- * Naturality and coherence laws for braid and assoc
+
+pairBraidNaturality :: (Int, Bool) -> Bool
+pairBraidNaturality x =
+  (braid . tensor ((+ 1) :: Int -> Int) not) x
+    == (tensor not ((+ 1) :: Int -> Int) . braid) x
+
+eitherBraidNaturality :: Either Int Bool -> Bool
+eitherBraidNaturality x =
+  (braid . tensor ((+ 1) :: Int -> Int) not) x
+    == (tensor not ((+ 1) :: Int -> Int) . braid) x
+
+theseBraidNaturality :: These Int Bool -> Bool
+theseBraidNaturality x =
+  (braid . tensor ((+ 1) :: Int -> Int) not) x
+    == (tensor not ((+ 1) :: Int -> Int) . braid) x
+
+pairAssocNaturality :: ((Int, Bool), Char) -> Bool
+pairAssocNaturality x =
+  (assoc . tensor (tensor ((+ 1) :: Int -> Int) not) (succ :: Char -> Char)) x
+    == (tensor ((+ 1) :: Int -> Int) (tensor not (succ :: Char -> Char)) . assoc) x
+
+eitherAssocNaturality :: Either (Either Int Bool) Char -> Bool
+eitherAssocNaturality x =
+  (assoc . tensor (tensor ((+ 1) :: Int -> Int) not) (succ :: Char -> Char)) x
+    == (tensor ((+ 1) :: Int -> Int) (tensor not (succ :: Char -> Char)) . assoc) x
+
+braidHexagon :: ((Int, Bool), Char) -> Bool
+braidHexagon x =
+  (assoc . braid . assoc) x
+    == (tensor id braid . assoc . tensor braid id) x
+
+braidHexagon' :: (Int, (Bool, Char)) -> Bool
+braidHexagon' x =
+  (assoc' . braid . assoc') x
+    == (tensor braid id . assoc' . tensor id braid) x
+
+assocPentagon :: (((Int, Bool), Char), Double) -> Bool
+assocPentagon x =
+  (assoc . assoc) x
+    == (tensor id assoc . assoc . tensor assoc id) x
+
+structuralNaturalityAxioms :: [Axiom]
+structuralNaturalityAxioms =
+  [ Axiom "braid naturality" "tensor f g .> braid = braid .> tensor g f at (,)" pairBraidNaturality [(0, False), (3, True)],
+    Axiom "braid naturality" "tensor f g .> braid = braid .> tensor g f at Either" eitherBraidNaturality [Left 0, Left 3, Right False, Right True],
+    Axiom "braid naturality" "tensor f g .> braid = braid .> tensor g f at These" theseBraidNaturality [This 0, That False, That True, These 3 False],
+    Axiom "assoc naturality" "tensor (tensor f g) h .> assoc = assoc .> tensor f (tensor g h) at (,)" pairAssocNaturality [((0, False), 'a'), ((3, True), 'z')],
+    Axiom "assoc naturality" "tensor (tensor f g) h .> assoc = assoc .> tensor f (tensor g h) at Either" eitherAssocNaturality [Left (Left 0), Left (Right False), Right 'z'],
+    Axiom "braid hexagon" "assoc .> braid .> assoc = tensor braid id .> assoc .> tensor id braid at (,)" braidHexagon [((0, False), 'a'), ((3, True), 'z')],
+    Axiom "braid hexagon'" "assoc' .> braid .> assoc' = tensor id braid .> assoc' .> tensor braid id at (,)" braidHexagon' [(0, (False, 'a')), (3, (True, 'z'))],
+    Axiom "assoc pentagon" "assoc .> assoc = tensor assoc id .> assoc .> tensor id assoc at (,)" assocPentagon [(((0, False), 'a'), 1.5), (((3, True), 'z'), 2.5)]
+  ]
+
 -- * Uniformity / sliding oracles for Either feedback
 
 --
@@ -631,6 +685,7 @@ tracedTopic verbosity = do
       <> assocAxioms
       <> compositeAxioms
       <> strengthAxioms
+      <> structuralNaturalityAxioms
       <> uniformityAxioms
       <> slidingAxioms
       <> runnerAxioms

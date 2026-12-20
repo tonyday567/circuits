@@ -75,9 +75,19 @@ postAxioms =
             emptyRoutes = Post (Just "a") Nothing 0 Nothing () :: Post Natural Maybe String ()
             one = Post (pure "a") (pure "room") 0 (pure 0) () :: Post Natural Solo String ()
          in deliversTo p ["room"]
+              && not (deliversTo p ["a"])
               && not (deliversTo emptyRoutes ["room"])
-              && from one == pure "a"
-              && to one == pure "room"
+              && deliversTo one ["room"]
+              && not (deliversTo one ["other"])
+      ),
+    assert
+      "reply-all with no parents is an unaddressed root reply"
+      ( let r = closePost 0 (replyAll ["alice"] [] "root" :: OPost Natural [] String String)
+         in node r == 0
+              && from r == ["alice"]
+              && to r == []
+              && edge r == []
+              && post r == "root"
       ),
     assert
       "delivery uses only explicit routes"
@@ -92,12 +102,20 @@ postAxioms =
          in not (any (deliversTo p) [[], ["a"], ["room"], [""]])
       ),
     assert
-      "provenance is exactly the producer's claim, including an unresolvable reference"
+      "post graphs accept unresolved provenance references and cycles without resolving them"
       ( let p = Post ["a"] [] 8 [3, 7] () :: Post Natural [] String ()
             root = Post ["a"] [] 9 [] () :: Post Natural [] String ()
-         in edge p == [3, 7]
-              && all (< node p) (edge p)
-              && edge root == []
+            a = Post ["a"] [] 0 [1] () :: Post Natural [] String ()
+            b = Post ["b"] [] 1 [0] () :: Post Natural [] String ()
+            unresolved = fromPosts [p, root]
+            cyclic = fromPosts [a, b]
+         in case (unresolved, cyclic) of
+              (Right g, Right c) ->
+                toPosts g == [p, root]
+                  && nextStamp g == 10
+                  && toPosts c == [a, b]
+                  && nextStamp c == 2
+              _ -> False
       ),
     assert
       "payload mapping preserves identity, authorship, routes, and provenance"

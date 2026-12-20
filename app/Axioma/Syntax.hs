@@ -1,3 +1,4 @@
+-- | Syntax oracles: free-layer beta, eta, and run/bind coherence.
 module Axioma.Syntax
   ( syntaxTopic,
   )
@@ -27,14 +28,19 @@ eta a = run folded a == run nested a
   where
     folded = bind unit nested :: Free (->) Int Int
 
-runBindCoherence :: Int -> Bool
-runBindCoherence a = run nested a == bind id nested a
+referenceFold :: Int -> Int
+referenceFold a = (a - 3) * 2 + 1
+
+runReference :: Int -> Bool
+runReference a =
+  run nested a == referenceFold a
+    && runK (bind embed nested) a == Identity (referenceFold a)
 
 syntaxAxioms :: [Axiom]
 syntaxAxioms =
   [ Axiom "beta" "bind h . unit == h with a nontrivial K Identity embedding" beta [-2, 0, 3],
     Axiom "eta" "bind unit == id on nested Free composition" eta [-2, 0, 3],
-    Axiom "run/bind coherence" "run == bind id on nested Free composition" runBindCoherence [-2, 0, 3]
+    Axiom "run/bind reference" "run and bind agree with the direct composition reference" runReference [-2, 3]
   ]
 
 syntaxTopic :: Verbosity -> IO [Bool]

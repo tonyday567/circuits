@@ -8,7 +8,7 @@ where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, assertIO, checkAxiom)
 import Circuit.Category (K (..), runK, (.>))
-import Circuit.Channel (Body, Channel (..), Lens, Moore, Step (..), bodyAsStep, foldM, lens, lensAsStep, scanM, stepAsKnot)
+import Circuit.Channel (Body, Channel (..), Lens, Moore, Step (..), bodyAsStep, foldM, lens, lensAsStep, scanM, scanM_, stepAsKnot)
 import Circuit.Syntax (run)
 import Circuit.Tensor (Const (..))
 import Circuit.Traced (trace)
@@ -204,6 +204,13 @@ scanFoldAgreement =
     (\inputs -> foldM 0 sumMachine inputs == last (scanM 0 sumMachine inputs))
     [[], [7], [1, 2, 3, 4]]
 
+scanMPostOnly :: Bool
+scanMPostOnly =
+  scanM_ sumMachine 0 [] == []
+    && scanM_ sumMachine 0 [7] == [7]
+    && scanM_ sumMachine 0 [1, 2, 3] == [1, 3, 6]
+    && scanM_ sumMachine 0 [1, 2, 3, 4] == [1, 3, 6, 10]
+
 -- * Channel story witnesses
 
 -- | A non-boolean separated body with distinct channel and interface types:
@@ -318,6 +325,7 @@ machineAxioms =
     assert "foldM observes the final commit-produced channel" carryFoldM,
     assert "foldM empty input emits the seed without commit" emptyFoldM,
     assert "foldM agrees with the final scanM observation" scanFoldAgreement,
+    assert "scanM_ observes only post-commit channels (empty input gives no observation)" scanMPostOnly,
     assert "foldM does not force a seed its commits ignore" lazyFoldRun,
     assert "scanM restores a direct delay channel" directDelayScan,
     assert "scanM restores delay1 1 . delay1 2 as [1,1,2,0]" composedDelayScan,

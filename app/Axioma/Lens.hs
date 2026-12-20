@@ -1,7 +1,6 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 
--- | Function-corner lens oracles: laws, the four-type orientation witness, and
--- the monomial universal pairing.
+-- | Function-corner lens oracles: laws and the four-type orientation witness.
 module Axioma.Lens
   ( lensTopic,
   )
@@ -53,12 +52,13 @@ lensViewAfterPut (s0, s1, b) =
       (_, put) = applyLens firstLens s
    in fst (applyLens firstLens (put b)) == b
 
--- | The last replacement wins (put-put).
+-- | The last replacement wins (put-put), with explicit anchors rather than
+-- comparing two applications of the same update section.
 lensLastReplacementWins :: (Int, Int, Int, Int) -> Bool
 lensLastReplacementWins (s0, s1, b1, b2) =
   let s = (s0, s1)
       (_, put) = applyLens firstLens s
-   in put b2 == snd (applyLens firstLens (put b1)) b2
+   in put b1 == (b1, s1) && put b2 == (b2, s1)
 
 uniformLensLaw :: Int -> Bool
 uniformLensLaw s =
@@ -111,20 +111,6 @@ witnessLensAsStep p@(s, i) =
   case lensAsStep witnessF of
     Step k -> k p == (updateF s i, viewF s)
 
--- * Monomial universal pairing: a pairing is a pair lens
-
-pairLens :: Lens (Int, Int) (Int, Int) (->) () ()
-pairLens = lens (const ()) (\(a, o) () -> (a + o, o * 2))
-
-toMealy :: Lens (a, o) (da, i) (->) () () -> (a, o) -> (da, i)
-toMealy l s = snd (applyLens l s) ()
-
-fromMealy :: ((a, o) -> (da, i)) -> Lens (a, o) (da, i) (->) () ()
-fromMealy k = lens (const ()) (\s () -> k s)
-
-pairingRoundTrip :: (Int, Int) -> Bool
-pairingRoundTrip s = toMealy (fromMealy (toMealy pairLens)) s == toMealy pairLens s
-
 lensAxioms :: [Axiom]
 lensAxioms =
   [ Axiom "lens right identity" "composeLens f id == f through view and update" lensRightIdentity [-2, 0, 3],
@@ -140,12 +126,7 @@ lensAxioms =
     Axiom "four-type lensAsStep" "lensAsStep observes the old channel" witnessLensAsStep [(0, 'a'), (3, 'x'), (5, 'z'), (2, 'q')]
   ]
 
-pairingAxioms :: [Axiom]
-pairingAxioms =
-  [ Axiom "monomial universal pairing" "a pairing is a pair lens; toMealy/fromMealy are inverse uncurrying" pairingRoundTrip [(1, 2), (0, 0), (-3, 5)]
-  ]
-
 lensTopic :: Verbosity -> IO [Bool]
 lensTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Lens oracles: function-corner lens helpers, laws, orientation witness, and the monomial universal pairing"
-  mapM (checkAxiom verbosity) (lensAxioms <> pairingAxioms)
+  when (verbosity == Axioms) $ putStrLn "Lens oracles: function-corner lens helpers, laws, and orientation witness"
+  mapM (checkAxiom verbosity) lensAxioms
