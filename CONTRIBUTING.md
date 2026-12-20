@@ -16,7 +16,8 @@ cabal update
 cabal build all
 ```
 
-The contributor and verification tools are ordinary cabal-installable tools:
+The contributor and verification tools are external to this package and are
+ordinary cabal-installable tools (not needed to build the library):
 
 ```bash
 cabal install cabal-docspec ormolu hlint cabal-gild

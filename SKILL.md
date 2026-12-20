@@ -175,7 +175,9 @@ observe (encode (Lift (+1) :: FreeTrace (,) (->) Int Int)) 41
 
 Use GHC2024 and pin ambiguous tensor/base-arrow choices explicitly, for example
 `:: FreeTrace (,) (->) Int Int`. Build before running docspec so it sees the
-current library.
+current library. `cabal-docspec`, `ormolu`, `hlint`, and `cabal-gild` are
+external tools (install with `cabal install cabal-docspec ormolu hlint
+cabal-gild`); see [CONTRIBUTING.md](CONTRIBUTING.md) for setup.
 
 ```bash
 cabal build all

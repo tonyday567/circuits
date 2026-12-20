@@ -3,7 +3,8 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 
 -- | Shared oracle channels, command-line runners, and finite enumeration
--- helpers for the @circuits-axioma*@ executables.
+-- helpers for the @circuits-axioma*@ executables and downstream oracle
+-- executables.
 --
 -- Assertion evaluation and rendering are pure channels. Output is a separate
 -- effectful channel, with runners preserving the verdict independently of its
@@ -58,9 +59,11 @@ import Circuit.Category (K (..), (.))
 import Circuit.Channel (Channel (..), Poles)
 import Circuit.Tensor (Const (..))
 import Control.Monad (replicateM, unless, void)
+import Data.List (isPrefixOf)
 import Data.Maybe (fromMaybe)
-import Options.Applicative hiding (Const, action)
+import System.Environment (getArgs)
 import System.Exit (exitFailure)
+import System.IO (hPutStrLn, stderr)
 import Prelude hiding (curry, id, uncurry, (.))
 
 -- $setup
@@ -248,45 +251,64 @@ checkAxiom verbosity = runAxiomWith (verdictOutput verbosity)
 -- | Named topics and their runners, keyed by command-line name.
 type Topics = [(String, String, Verbosity -> IO [Bool])]
 
-topicParser :: Topics -> Parser String
-topicParser topics =
-  subparser $
-    commandGroup "Topics:"
-      <> foldMap
-        (\(name, description, _) -> command name (info (pure name <**> helper) (progDesc description)))
-        topics
-      <> command "all" (info (pure "all" <**> helper) (progDesc "run all topics"))
+usageText :: String -> Topics -> String
+usageText package topics =
+  unlines $
+    [ package <> "-axioma — topic-selectable axiom oracles",
+      "",
+      "Usage: " <> package <> "-axioma COMMAND [-v|--verbosity LEVEL]",
+      "",
+      "  Run " <> package <> " oracles by topic",
+      "",
+      "Available options:",
+      "  -v,--verbosity LEVEL     package | topic | axioms (default: Axioms)",
+      "  -h,--help                Show this help text",
+      "",
+      "Topics:"
+    ]
+      <> ["  " <> name <> "  " <> description | (name, description, _) <- topics]
+      <> ["  all  run all topics"]
 
-verbosityParser :: Parser Verbosity
-verbosityParser =
-  option
-    (eitherReader readVerbosity)
-    ( long "verbosity"
-        <> short 'v'
-        <> metavar "LEVEL"
-        <> value Axioms
-        <> showDefault
-        <> help "package | topic | axioms"
-    )
-  where
-    readVerbosity "package" = Right Package
-    readVerbosity "topic" = Right Topic
-    readVerbosity "axioms" = Right Axioms
-    readVerbosity other = Left ("unknown verbosity: " ++ other)
+parseVerbosity :: String -> Either String Verbosity
+parseVerbosity "package" = Right Package
+parseVerbosity "topic" = Right Topic
+parseVerbosity "axioms" = Right Axioms
+parseVerbosity other = Left ("unknown verbosity: " <> other)
 
 data Options = Options String Verbosity
 
-optionsParser :: Topics -> Parser Options
-optionsParser topics = Options <$> topicParser topics <*> verbosityParser
+data Cli
+  = CliHelp String
+  | CliRun Options
+  | CliError String
 
-opts :: String -> Topics -> ParserInfo Options
-opts package topics =
-  info
-    (optionsParser topics <**> helper)
-    ( fullDesc
-        <> progDesc ("Run " <> package <> " oracles by topic")
-        <> header (package <> "-axioma — topic-selectable axiom oracles")
-    )
+stripVerbosity :: String -> Maybe String
+stripVerbosity arg =
+  let prefix = "--verbosity="
+   in if prefix `isPrefixOf` arg then Just (drop (length prefix) arg) else Nothing
+
+parseCli :: String -> Topics -> [String] -> Cli
+parseCli package topics = go Nothing Axioms
+  where
+    names = map (\(name, _, _) -> name) topics
+    go topic verbosity [] = case topic of
+      Just name -> CliRun (Options name verbosity)
+      Nothing -> CliError ("missing command\n\n" <> usageText package topics)
+    go topic verbosity (arg : rest)
+      | arg `elem` ["-h", "--help"] = CliHelp (usageText package topics)
+      | arg `elem` ["-v", "--verbosity"] = case rest of
+          [] -> CliError "option --verbosity requires an argument"
+          level : more -> case parseVerbosity level of
+            Left err -> CliError err
+            Right v -> go topic v more
+      | Just level <- stripVerbosity arg = case parseVerbosity level of
+          Left err -> CliError err
+          Right v -> go topic v rest
+      | arg == "all" || arg `elem` names = case topic of
+          Nothing -> go (Just arg) verbosity rest
+          Just _ -> CliError ("unexpected argument: " <> arg)
+      | "-" `isPrefixOf` arg = CliError ("unknown option: " <> arg)
+      | otherwise = CliError ("unknown command: " <> arg)
 
 runTopic :: Topics -> String -> Verbosity -> IO [Bool]
 runTopic topics name =
@@ -328,11 +350,16 @@ runPackage topics topic = do
 -- | Run a package's string-keyed axioma command-line interface.
 runAxioma :: String -> Topics -> IO ()
 runAxioma package topics = do
-  Options topic verbosity <- execParser (opts package topics)
-  case verbosity of
-    Axioms -> runAxioms topics topic
-    Topic -> runTopicLevel topics topic
-    Package -> runPackage topics topic
+  args <- getArgs
+  case parseCli package topics args of
+    CliHelp message -> putStr message
+    CliError message -> do
+      hPutStrLn stderr message
+      exitFailure
+    CliRun (Options topic verbosity) -> case verbosity of
+      Axioms -> runAxioms topics topic
+      Topic -> runTopicLevel topics topic
+      Package -> runPackage topics topic
 
 -- | Approximate equality for floating-point oracles.
 approx :: Double -> Double -> Bool

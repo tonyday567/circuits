@@ -37,8 +37,8 @@ total and lossless at the body level; there is no general inverse.
 ## Install and import
 
 Add `circuits` to your package's `build-depends`. The library is tested with
-GHC 9.10, 9.12, and 9.14; its dependencies are `base`, `containers`,
-`optparse-applicative`, and `these`.
+GHC 9.10, 9.12, and 9.14; its dependencies are `base`, `containers`, and
+`these`.
 
 From a checkout, start `cabal repl`, then:
 

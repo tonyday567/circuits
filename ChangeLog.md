@@ -100,12 +100,13 @@ tensor structure, and channel-based machines.
 
 *Verification and dependencies*
 
-- The public `Circuit.Axioma.Test` assertion/group/finite-enumeration kit and
-  `circuits-axioma` executable are new. The dispatcher provides `all`, 17
-  topics, and package/topic/axioms verbosity.
+- The `Circuit.Axioma.Test` assertion/group/finite-enumeration kit is a shared
+  public oracle surface used by the `circuits-axioma` executable and downstream
+  oracle executables, and the new `circuits-axioma` dispatcher provides `all`,
+  17 topics, and package/topic/axioms verbosity. The CLI parser uses only
+  `base` (no `optparse-applicative`).
 - The library requires `base >=4.20`, `containers`, and `these`; the 0.2
-  dependencies on `profunctors` and `stm` are gone. The executable additionally
-  uses `optparse-applicative`.
+  dependencies on `profunctors` and `stm` are gone.
 
 ## 0.2.0.0 — 2026-07-20
 
