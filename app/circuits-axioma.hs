@@ -28,7 +28,7 @@ topics =
     ("hyper", "Hyper oracles: initial-syntax to final-encoding triangles", hyperTopic),
     ("lens", "Lens oracles: function-corner lens helpers, laws, orientation witness, and the monomial universal pairing", lensTopic),
     ("linear", "Linear oracles: Par, distributors, internal hom, and exponentials", linearTopic),
-    ("machine", "Machine oracles", machineTopic),
+    ("machine", "Machine and channel oracles: runners, Step/Knot seam, Lens/Body observations, and effects", machineTopic),
     ("poles", "Poles oracles: memoryless channels and bodyAsStep", polesTopic),
     ("post", "Postal oracles: ancestry, delivery, logs, inboxes, and receipts", postTopic),
     ("pullback", "Pullback oracles: chain rule under feedback for cotangent nets", pullbackTopic),

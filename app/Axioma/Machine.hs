@@ -8,11 +8,13 @@ where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, assertIO, checkAxiom)
 import Circuit.Category (K (..), runK, (.>))
-import Circuit.Channel (Body, Channel (..), Moore, Step (..), bodyAsStep, foldM, scanM)
+import Circuit.Channel (Body, Channel (..), Lens, Moore, Step (..), bodyAsStep, foldM, lens, lensAsStep, scanM, stepAsKnot)
+import Circuit.Syntax (run)
 import Circuit.Tensor (Const (..))
-import Control.Exception (evaluate)
+import Circuit.Traced (trace)
+import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (when)
-import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import System.Timeout (timeout)
 
 -- | A named 'Body' at the @(Const, (,))@ corner: 'commit' writes the
@@ -202,6 +204,109 @@ scanFoldAgreement =
     (\inputs -> foldM 0 sumMachine inputs == last (scanM 0 sumMachine inputs))
     [[], [7], [1, 2, 3, 4]]
 
+-- * Channel story witnesses
+
+-- | A non-boolean separated body with distinct channel and interface types:
+-- channel @Int -> String@, interface @Char -> Int@.
+seamBody :: Body (,) (,) Int String (->) Char Int
+seamBody = Channel (\(n, c) -> show n ++ [c]) (\s -> (s, length s))
+
+-- | Fused and separated forms share the same two-lane body and structural
+-- wiring; the separated form additionally exposes legs.
+seamFusedSeparated :: Bool
+seamFusedSeparated =
+  case (seamBody, bodyAsStep seamBody) of
+    (Channel commitLeg emitLeg, Step fused) ->
+      all
+        ( \(n, c) ->
+            let committed = commitLeg (n, c)
+             in fused (n, c) == emitLeg committed
+                  && committed == show n ++ [c]
+        )
+        [(0, 'a'), (7, 'x'), (-3, 'z')]
+
+-- | The same update/view pair shows the observation schedule difference:
+-- 'lensAsStep' observes the old channel; 'bodyAsStep' observes the fresh one.
+seamLens :: Lens Int String (->) Char Int
+seamLens = lens (\n -> n * 100) (\n c -> show n ++ [c])
+
+seamFreshBody :: Body (,) (,) Int String (->) Char Int
+seamFreshBody = Channel (\(n, c) -> show n ++ [c]) (\s -> (s, length s))
+
+seamObservationSchedule :: Bool
+seamObservationSchedule =
+  case (lensAsStep seamLens, bodyAsStep seamFreshBody) of
+    (Step oldState, Step freshState) ->
+      oldState (7, 'x') == ("7x", 700)
+        && freshState (7, 'x') == ("7x", 2)
+        && oldState (7, 'x') /= freshState (7, 'x')
+
+-- | Productive pair feedback: a non-boolean channel and interface.
+seamProductive :: Step (,) (,) [Int] [Int] (->) Char [Int]
+seamProductive = Step $ \(history, c) ->
+  let n = fromEnum c
+      history' = n : history
+   in (history', take 3 history')
+
+seamProductiveEq :: Bool
+seamProductiveEq = case seamProductive of
+  Step f ->
+    let viaKnot = run (stepAsKnot (Step f)) 'a'
+        direct = trace f 'a'
+     in viaKnot == direct && direct == [97, 97, 97]
+
+-- | Terminating Either feedback: the knot run and direct trace agree.
+seamEither :: Step Either Either Int Int (->) Char String
+seamEither = Step (either next start)
+  where
+    start c = Left (fromEnum c `mod` 4)
+    next n = if n >= 4 then Right ("done:" ++ show n) else Left (n + 1)
+
+seamEitherEq :: Bool
+seamEitherEq = case seamEither of
+  Step f ->
+    let viaKnot = run (stepAsKnot (Step f)) 'a'
+        direct = trace f 'a'
+     in viaKnot == direct && direct == "done:4"
+
+-- | Unproductive pair feedback: the body demands its recursive channel to
+-- produce the output, so the run cannot be observed.
+seamUnproductive :: Step (,) (,) [Int] [Int] (->) Char [Int]
+seamUnproductive = Step $ \(history, _) -> (history, history)
+
+seamUnproductiveCheck :: IO Bool
+seamUnproductiveCheck = do
+  outcome <-
+    try (timeout 100000 (evaluate (take 1 (run (stepAsKnot seamUnproductive) 'a')))) ::
+      IO (Either SomeException (Maybe [Int]))
+  pure $ case outcome of
+    Left _ -> True
+    Right Nothing -> True
+    Right (Just _) -> False
+
+-- | An effectful (Kleisli) channel witness: both runs execute the same body
+-- and make the same number of IO steps.
+seamEffectful :: IO Bool
+seamEffectful = do
+  ref <- newIORef (0 :: Int)
+  let body =
+        K $ \(input :: Either Int Char) -> do
+          modifyIORef' ref (+ 1)
+          pure $ case input of
+            Right c -> Left (fromEnum c `mod` 4)
+            Left n -> if n >= 4 then Right ("done:" ++ show n) else Left (n + 1)
+      step = Step body :: Step Either Either Int Int (K IO) Char String
+  viaKnot <- runK (run (stepAsKnot step)) 'a'
+  knotSteps <- readIORef ref
+  writeIORef ref 0
+  direct <- runK (trace body) 'a'
+  directSteps <- readIORef ref
+  pure $
+    viaKnot == direct
+      && direct == "done:4"
+      && knotSteps > 0
+      && knotSteps == directSteps
+
 machineAxioms :: [Axiom]
 machineAxioms =
   [ assert "body fusion composes commit then emit" fusion,
@@ -220,7 +325,13 @@ machineAxioms =
     assertIO "emit repeats without running commit" repeatedEmission,
     assert "a general channel permits emit before commit where its interfaces align" emitBeforeCommit,
     assert "const-corner body at (,) is memoryless: step 2 is the fresh commit/emit; threading breaks the anchors" threading,
-    assert "const-corner body at Either: an emit returning Right terminates the run" completion
+    assert "const-corner body at Either: an emit returning Right terminates the run" completion,
+    assert "fused and separated forms share the two-lane body with independent legs" seamFusedSeparated,
+    assert "lensAsStep observes the old channel while bodyAsStep observes the fresh channel" seamObservationSchedule,
+    assert "Step/Knot seam: productive pair feedback agrees with trace" seamProductiveEq,
+    assert "Step/Knot seam: terminating Either feedback agrees with trace" seamEitherEq,
+    assertIO "productive pair feedback is observable while unproductive feedback is not" seamUnproductiveCheck,
+    assertIO "Step/Knot seam: effectful K IO Either feedback agrees with trace" seamEffectful
   ]
 
 machineTopic :: Verbosity -> IO [Bool]

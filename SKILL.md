@@ -1,6 +1,6 @@
 ---
 name: circuits
-description: Agent cold start for circuits: Channel/Body/Moore/Step, seeded runners, trace and Knot, structural maps, representations, and verification.
+description: Agent cold start for circuits: open two-lane channel, separated/fused forms, Moore/Poles/Lens/Mealy, runners, trace and Knot, stepAsKnot, structural maps, representations, and verification.
 ---
 
 # circuits — agent cold start
@@ -13,11 +13,32 @@ import Prelude hiding (id, (.))
 import Circuit
 ```
 
-The shared transition shape is
-`Step t t' ch ch' arr i o = Step (arr (t ch i) (t' ch' o))`. The tensors and
-base arrow are independent parameters: `(,)`, `Either`, and `These` give
-different channel behaviour; `(->)` and `K m` are the standard arrows. A `Step`
-is one fused, runnerless tick. `Mealy` is its machine-reading alias.
+A **channel** is the open two-lane body `arr (t ch i) (t' ch' o)`: one lane is
+the pre/post channel `ch`/`ch'`, the other the input/output interface `i`/`o`.
+The body is open — seeding, observation, closure, feedback, and tape iteration
+belong to packagings and runners. The names preserve different capabilities:
+
+- `Channel` is the separated form with independent `commit` and `emit` legs.
+- `Step` is the fused form `arr (t ch i) (t' ch' o)`; `Mealy` is its machine
+  alias.
+- `Moore` is the recurrent separated alias `Channel t (,) ch ch ch () arr i o`;
+  `Poles` is the memoryless `(Const, Const)` `Channel` alias.
+- `Body` is the diagonal open-transition alias; `Lens` is the off-diagonal
+  alias and hosts `lens`/`uniformLens`/`applyLens`/`composeLens`.
+  `uniformLens` means the update ignores the source channel, distinct from
+  the `Uniform` interface.
+- `Knot` hides the feedback channel existentially; `Net`/`FreeTrace` keep
+  static wiring inspectable; `Hyper` is final.
+
+Fused and separated share the two-lane body and structural wiring; separated
+additionally exposes legs. Hiding changes capabilities: a runner cannot seed
+or observe a hidden channel. `stepAsKnot` is total and lossless at the body
+level, with no general inverse. `scan`/`fold` and `trace` are different
+semantics of the same body; neither is the universal runner.
+
+The tensors and base arrow are independent parameters: `(,)`, `Either`, and
+`These` give different channel behaviour; `(->)` and `K m` are the standard
+arrows.
 
 ## Channels before runners
 
@@ -33,8 +54,10 @@ It does not impose an order between them. The important packagings are:
 - `Body` identifies the channel produced by `commit` with the channel consumed
   and returned by `emit`; `bodyAsStep` composes the legs, so output observes the
   fresh channel.
-- `Moore t ch arr i o` is the recurrent, bare-output corner. Its seed belongs
-  to a runner or an upstream channel, not to the machine.
+- `Lens` is the off-diagonal channel alias: `update :: (ch, i) -> ch'` and
+  `view :: ch -> ((), o)`; `lensAsStep` observes the old channel.
+- `Moore` is the recurrent separated alias (one channel lane, bare output);
+  `Mealy` is the fused `Step` alias; `Poles` is the memoryless corner.
 - `glue` joins two bodies through their shared `emit .> commit` boundary. It is
   assembly, not `Category` composition; `bodyAsStep` is the fusion back to one
   `Step`.
@@ -84,6 +107,11 @@ instead supplies `[]` and each later channel explicitly.
 `Knot` is the one-knot normal form: `Arr` holds a plain base arrow, while `Knot`
 holds one body with an existential channel. Composition fuses two knots into
 one. `run` eliminates through `trace`; it supplies neither a seed nor a tape.
+`stepAsKnot (Step f) = Knot f` hides a diagonal `Step` channel without altering
+the arrow, so `run (stepAsKnot (Step f))` agrees with `trace f` on productive
+feedback. It is total and lossless at the body level; there is no general
+inverse. Unproductive feedback (the output demands the recursive channel before
+a constructor appears) cannot be observed at `(,)`.
 
 ```haskell
 run (Knot (\ ~(ns, ()) -> (0 : ns, take 3 ns)) :: Knot (,) (->) () [Int]) ()
@@ -125,6 +153,12 @@ innerSwap ((1, 2), 3 :: Int) :: ((Int, Int), Int)
 For `Syntax`, `eval` folds to the base arrow and `evalInto` to a chosen target.
 For any `Layer`, `unit` includes a generator, `run` folds within the base
 category, and `bind` folds through an arrow mapping to a lawful target.
+
+Optional context: `Circuit.Uniform` carries the interface vocabulary
+(`Uniform`, `Pos`/`Dir`, `Dirichlet`, `Eval`); the Moore/Mealy universal
+pairing is a follow-up oracle topic, not a prerequisite for channels or
+runners. The `State`/`Store`/internal-hom currying and `Pro` presentations in
+`Circuit.Channel` are secondary views of the two-lane body.
 
 ```haskell
 observe (encode (Lift (+1) :: FreeTrace (,) (->) Int Int)) 41

@@ -1,10 +1,34 @@
 <p align="center"><strong>⟴ circuits</strong></p>
 
-`circuits` is a toolkit for computation with direction, sequence, and flow.
-Small arrows compose into inspectable circuits; channels can remain visible,
-feed back through a knot, or run against a tape. You bring the base arrow and
-choose the tensor, so the same structural account covers plain functions,
-Kleisli effects, iteration, and lazy dataflow.
+`circuits` makes the open two-lane **channel** the organising account of
+circuits:
+
+```haskell
+arr (t ch i) (t' ch' o)
+```
+
+One lane carries the pre/post channel `ch`/`ch'`; the other carries the
+input/output interface `i`/`o`. The body is open: seeding, observation,
+closure, feedback, and tape iteration belong to packagings and runners. You
+bring the base arrow and choose the tensor, so the same structural account
+covers plain functions, Kleisli effects, iteration, and lazy dataflow.
+
+The representations name what they preserve:
+
+- `Channel` is the separated form with independent `commit` and `emit` legs.
+- `Step` is the fused form of the same body; `Mealy` is its machine alias.
+- `Moore` is the recurrent separated `Channel` alias; `Poles` is the
+  memoryless `(Const, Const)` `Channel` alias.
+- `Body` is the diagonal open-transition alias; `Lens` is its off-diagonal
+  alias and hosts the function-corner `lens`/`uniformLens`/`applyLens`/
+  `composeLens` helpers.
+- `Knot` hides the feedback channel existentially; `Net` and `FreeTrace`
+  keep static wiring inspectable; `Hyper` is the final continuation encoding.
+
+Fused and separated channels share the body and structural wiring; separated
+additionally exposes its legs. Hiding changes capabilities: once `Knot` hides
+a channel, an external runner cannot seed or observe it. `stepAsKnot` is
+total and lossless at the body level; there is no general inverse.
 
 ## Install and import
 
@@ -24,9 +48,10 @@ Prelude names.
 
 ## A first machine
 
-A `Channel` has a commit leg and an emit leg. A `Moore` machine is the recurrent
-corner: commit consumes the old channel and an input, while emit observes the
-channel alone. This counter adds each input and reports the running total:
+`Channel` is the separated representation with a `commit` leg and an `emit`
+leg. `Moore` is the recurrent separated alias: commit consumes the old channel
+and an input, while emit observes the channel alone. This counter adds each
+input and reports the running total:
 
 ```haskell
 let counter = Channel (\(n, i) -> n + i) (\n -> ((), n)) :: Moore (,) Int (->) Int Int
@@ -40,11 +65,13 @@ The `0` belongs to the runner, not the machine. `scanM` returns the initial
 observation followed by every fresh observation; `foldM` returns only the
 final one. On an empty tape they respectively return `[0]` and `0`.
 
-For a more general transition, `Step` packages one arrow
-`arr (t ch i) (t' ch' o)`. It carries neither a seed nor a runner. A `Body`
-is the fresh-channel factorisation for transitions whose output reads only that
-fresh channel; `bodyAsStep` composes the commit and emit legs again. Keeping
-these choices separate makes the execution semantics visible.
+For a general two-lane body, `Step` is the fused representation
+`arr (t ch i) (t' ch' o)`; `Mealy` is its machine alias. A `Body` is the
+fresh-channel factorisation for transitions whose output reads only that
+fresh channel; `bodyAsStep` composes the commit and emit legs again.
+`stepAsKnot (Step f) = Knot f` hides the diagonal channel as a `Knot`
+without changing the arrow. Keeping these choices separate makes the
+execution semantics visible.
 
 ## One window, two kinds of run
 
@@ -73,6 +100,8 @@ and `Right` for exit; at `These`, `This` continues and `That` or `These` exits.
 `Knot` makes this feedback form explicit as either a plain `Arr` or one `Knot`
 with a hidden channel. Composition keeps that one-knot normal form. Eliminating
 it calls `trace`; it does not secretly acquire a seed or an input sequence.
+The seam is explicit: `run (stepAsKnot (Step f))` agrees with `trace f` on
+productive feedback, while the run of an unproductive body cannot be observed.
 
 ## The pleasure of small functions
 
@@ -100,12 +129,21 @@ The representations make different trade-offs:
 - `FreeTrace` preserves inspectable `Lift`, sequential composition, and trace
   syntax. `eval` folds it to its base arrow; `evalInto` chooses another target.
 - `Knot` preserves one fused feedback loop and hides its channel, discarding
-  the original syntax tree.
-- `Net` preserves symmetric-monoidal and bimonoid wiring, but has no feedback
-  constructor. `melt` sends it to `FreeTrace`, making structural rows opaque
-  base arrows; the folds agree by `run @Net = eval . melt`.
+  the original syntax tree; an external runner cannot seed or observe the
+  hidden channel. `stepAsKnot` is total and lossless at the body level with no
+  general inverse.
+- `Net` preserves symmetric-monoidal and bimonoid wiring as static inspectable
+  wiring, but has no feedback constructor. `melt` sends it to `FreeTrace`,
+  making structural rows opaque base arrows; the folds agree by
+  `run @Net = eval . melt`.
 - `Hyper` is a final continuation encoding. It supports composition and
   observation without exposing the initial syntax.
+
+Optional context: [Circuit.Uniform](src/Circuit/Uniform.hs) holds the interface
+vocabulary (`Uniform`, `Pos`/`Dir`, `Dirichlet`, `Eval`); the Moore/Mealy
+universal-pairing programme
+([Universal Pairing of Machines](https://blog.cofree.coffee/2026-12-17-universal-pairing-of-machines/))
+is a follow-up oracle topic, not a prerequisite for channels or runners.
 
 The bridge from free traced syntax to `Hyper` is small enough to try directly:
 

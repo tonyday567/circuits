@@ -37,6 +37,12 @@ tensor structure, and channel-based machines.
   `Pro`, `Mealy`, `Moore`, and memoryless `Poles`, with step conversions and
   `scan` / `fold` / `scanM` / `foldM`. Initial channels belong to runners or
   upstream channels; empty scans emit the initial observation.
+- `Circuit.Channel` exports `stepAsKnot` (`Step` to `Knot`, total and lossless
+  at the body level) and documents the open two-lane channel body, the
+  separated/fused capability split, and the secondary State/Store/internal-hom
+  and currying views. `circuits-axioma -- machine` adds non-boolean
+  fused/separated, old/fresh observation, productive/unproductive feedback,
+  Step/Knot trace, and effectful `K IO` witnesses.
 - `Circuit.Uniform` replaces `Circuit.Poly` with the uniform interface
   vocabulary: `Uniform i o` (positions `o`, directions `i`), `Pos` / `Dir`,
   the Day-× `Dirichlet` product
@@ -77,7 +83,7 @@ tensor structure, and channel-based machines.
 *Verification and dependencies*
 
 - The public `Circuit.Axioma.Test` assertion/group/finite-enumeration kit and
-  `circuits-axioma` executable are new. The dispatcher provides `all`, 16
+  `circuits-axioma` executable are new. The dispatcher provides `all`, 17
   topics, and package/topic/axioms verbosity.
 - The library requires `base >=4.20`, `containers`, and `these`; the 0.2
   dependencies on `profunctors` and `stm` are gone. The executable additionally
