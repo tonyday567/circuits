@@ -3,14 +3,29 @@
 
 -- | Channels: open two-lane morphisms, separated and fused.
 --
+-- Different computational stories — parsing, effects, machines, delimited
+-- continuations, state — are usually treated as different things. Here they
+-- are all the same: a circuit is a bit like a cylon; it has a channel and a
+-- plan.
+--
 -- A /channel/ is the open two-lane body
 --
 -- > arr (t ch i) (t' ch' o)
 --
 -- where one lane carries the pre/post channel @ch@\/@ch'@ and the other
--- carries the input/output interface @i@\/@o@. The body is open: seeding,
--- observation, closure, feedback, and tape iteration belong to packagings
--- and runners, not to the body itself.
+-- carries the input/output interface @i@\/@o@ — the channel and the plan. The
+-- body is open: seeding, observation, closure, feedback, and tape iteration
+-- belong to packagings and runners, not to the body itself.
+--
+-- A 'Mealy' machine is a state arrow: one transition from channel and input
+-- to channel and output. A 'Moore' machine is an unfused 'Step': its commit
+-- and emit legs stay separate, with observation reading the current channel
+-- alone. Mealy and Moore are the same two-lane body under different
+-- factorisations; tensors and 'Channel' are our guess at a pleasant API for
+-- letting them meet. Pretty much everything — parsing, effects, machines,
+-- delimited continuations and state — can be expressed as this lazy-knot
+-- tying: the body supplies the open transition, and the runner ties the
+-- knot, supplies the seed or tape, and decides what is observed.
 --
 -- The representations name what they preserve:
 --
