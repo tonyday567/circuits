@@ -1,0 +1,23 @@
+graph LR
+  subgraph input["input side: t ch i"]
+    direction TB
+    i["interface i"]:::iface
+    ch["channel ch"]:::chan
+  end
+
+  body["arr (t ch i) (t' ch' o)<br/>open two-lane body"]:::body
+
+  subgraph output["output side: t' ch' o"]
+    direction TB
+    o["interface o"]:::iface
+    ch2["channel ch'"]:::chan
+  end
+
+  i -- "interface lane" --> body
+  ch -- "channel lane" --> body
+  body -- "interface lane" --> o
+  body -- "channel lane" --> ch2
+
+  classDef iface fill:#eef6ff,stroke:#3b82f6,color:#111
+  classDef chan fill:#fff7e6,stroke:#d97706,color:#111
+  classDef body fill:#f3f4f6,stroke:#4b5563,color:#111

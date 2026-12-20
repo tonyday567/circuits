@@ -13,6 +13,8 @@ closure, feedback, and tape iteration belong to packagings and runners. You
 bring the base arrow and choose the tensor, so the same structural account
 covers plain functions, Kleisli effects, iteration, and lazy dataflow.
 
+![Open two-lane channel: interface and channel lanes through one open body](docs/diagrams/channel-two-lane.svg)
+
 The representations name what they preserve:
 
 - `Channel` is the separated form with independent `commit` and `emit` legs.
@@ -25,6 +27,8 @@ The representations name what they preserve:
 - `Knot` hides the feedback channel existentially; `Net` and `FreeTrace`
   keep static wiring inspectable; `Hyper` is the final continuation encoding.
 
+![Separated, fused, hidden, and static representations](docs/diagrams/representations.svg)
+
 Fused and separated channels share the body and structural wiring; separated
 additionally exposes its legs. Hiding changes capabilities: once `Knot` hides
 a channel, an external runner cannot seed or observe it. `stepAsKnot` is
@@ -33,8 +37,8 @@ total and lossless at the body level; there is no general inverse.
 ## Install and import
 
 Add `circuits` to your package's `build-depends`. The library is tested with
-GHC 9.10, 9.12, and 9.14; its dependencies are `base`, `containers`, and
-`these`.
+GHC 9.10, 9.12, and 9.14; its dependencies are `base`, `containers`,
+`optparse-applicative`, and `these`.
 
 From a checkout, start `cabal repl`, then:
 
@@ -103,6 +107,8 @@ Productivity matters—the channel constructor must appear before the recursive
 value is demanded. At `Either`, trace instead iterates with `Left` for continue
 and `Right` for exit; at `These`, `This` continues and `That` or `These` exits.
 
+![Feedback versus tape: a seeded tape run and a hidden-channel knot](docs/diagrams/feedback-vs-tape.svg)
+
 `Knot` makes this feedback form explicit as either a plain `Arr` or one `Knot`
 with a hidden channel. Composition keeps that one-knot normal form. Eliminating
 it calls `trace`; it does not secretly acquire a seed or an input sequence.
@@ -166,6 +172,7 @@ The source Haddock contains executable examples and the design notes behind
 each boundary. [SKILL.md](SKILL.md) is the canonical agent cold start,
 including the verification commands. [other/circuits-dev.md](other/circuits-dev.md)
 is the fuller onboarding/design companion, kept as optional deeper reading.
+Diagram sources and renders live in [docs/diagrams](docs/diagrams/).
 
 Companion repositories include
 [circuits-examples](https://github.com/tonyday567/circuits-examples) for longer
@@ -178,6 +185,17 @@ combinators,
 automatic differentiation, and
 [circuits-diagrams](https://github.com/tonyday567/circuits-diagrams) for string
 diagrams and SVG rendering.
+
+## Contributing and license
+
+[Bug reports and pull requests](https://github.com/tonyday567/circuits/issues)
+are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, canonical
+examples and oracles, formatting, and the verification gates. Participation is
+covered by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md); report security issues
+privately as described in [SECURITY.md](SECURITY.md).
+
+`circuits` is released under the BSD 3-Clause License; see [LICENSE](LICENSE).
+Copyright Tony Day (c) 2025–2026.
 
 ## Thanks
 

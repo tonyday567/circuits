@@ -1,20 +1,20 @@
-# mono decision — coder1 (race pair A)
+# mono decision — Mono reduction record
 
 intent ⟜ record the keep/park decision for `Circuit.Poly`'s reduction to the
 Mono core, the public vocabulary, the PTensor and universal-pairing answers,
-the consumer migration plan, and the gate evidence. Card `loom/mono.md` is
-owned by deep; this file lives in the candidate worktree.
+the consumer migration plan, and the gate evidence from the December 2026
+reduction pass.
 
-naming note (20 Dec 2026) ⟜ historical record of the Mono reduction. The vocabulary has since been renamed: `Circuit.Poly` → `Circuit.Uniform` (`Uniform`, `Pos`, `Dir`, `Dirichlet`, `Eval`/`At`), `Mono`/`MonoI`/`PTensor`/`tensorMono`/`MooreP`/`EM` retired, and the function-corner lens helpers moved to `Circuit.Channel`; see `loom/uniform.md`.
+naming note (20 Dec 2026) ⟜ historical record of the Mono reduction. The vocabulary has since been renamed: `Circuit.Poly` → `Circuit.Uniform` (`Uniform`, `Pos`, `Dir`, `Dirichlet`, `Eval`/`At`), `Mono`/`MonoI`/`PTensor`/`tensorMono`/`MooreP`/`EM` retired, and the function-corner lens helpers moved to `Circuit.Channel`; see the current `Circuit.Uniform` Haddock and [readme.md](../readme.md).
 
-position ⟜ decision made and implemented in `~/haskell/circuits-coder1`
-(branch `race/coder1`, base `ecae079`). This is the round-2 stitched result
-plus the race-mono-port items folded from coder2 @ `57022e9`: the coder1
-core; coder2's additions (view-after-put and last-replacement-wins laws
+position ⟜ decision made and implemented during the Mono reduction pass
+(December 2026). This is the round-2 stitched result plus the folded
+race-mono-port items: the reduction
+core; view-after-put and last-replacement-wins laws
 over the non-identity first-component lens, explicit PTensor Pos/Dir
 equality test, combined diagrams migration/docspec witness, committed cabal
-scaffolding); and the stale ChangeLog advice to use `runMorphism` removed.
-The losing branch `race/coder2` @ `57022e9` is cited as residual, not
+scaffolding; and the stale ChangeLog advice to use `runMorphism` removed.
+The losing alternative is cited as historical residual, not
 deleted; its `ET`/`tensorEval` tensor value constructor and identity
 `monoIn`/`monoDir` handles are not merged because the stitched target keeps
 `Eval` as `EM` only, `PTensor` as the equated type family, and
@@ -97,9 +97,9 @@ which now owns its closed value grammar.
   a bundle representation, Hom and curry/apply. The reduced core does not
   need one: the pairing and the theorem live over `Channel`/`Step` and pair
   lenses. The arbitrary-`X` statement, behaviour preservation and finite
-  uniqueness stay with `loom/universal-pairing.md`; if a later client wants
-  an internal hom inside Poly, add it with those behavioural oracles, not as
-  a general `Morphism` GADT rebuild.
+  uniqueness remain a separate historical design question; if a later client
+  wants an internal hom inside Poly, add it with those behavioural oracles,
+  not as a general `Morphism` GADT rebuild.
 
 ## migration plan — every consumer
 
@@ -110,13 +110,13 @@ which now owns its closed value grammar.
     pattern-match `((h1, h2), (aff1, aff2))` directly and emit `(h1', h2')`.
   ⟜ `app/ssm-axioma.hs`: drop `monoIn`, call `f ((x, y), (a1, a2))` and
     destructure `(o1, o2)`.
-  ⟜ scratch result: build PASS (47s), `circuits-llm-ssm-axioma` oracle PASS
+  ⟜ migration check result: build PASS (47s), `circuits-llm-ssm-axioma` oracle PASS
     (25 checks, multi-head tensor/shared/coupled included).
 
 `circuits-pca`
   ⟜ no source change: `Lens`, `lens`, `applyLens` names and semantics are
     unchanged. `Circuit.Poly.Lens` comments remain true.
-  ⟜ scratch result: build PASS (2m14s), `circuits-pca-axioma` oracle PASS
+  ⟜ migration check result: build PASS (2m14s), `circuits-pca-axioma` oracle PASS
     (`all ok`, 25 checks, including the `Circuit.Poly.lens` row face).
 
 `circuits-prob`
@@ -124,7 +124,7 @@ which now owns its closed value grammar.
     return `((), s)` instead of `((), (s, ()))`; commit inputs `((), (s, i))`;
     continuation probes lose the extra `((),)` layer; value-level doctests
     unchanged.
-  ⟜ scratch result: build PASS (44s), `circuits-prob-axioma` oracle PASS
+  ⟜ migration check result: build PASS (44s), `circuits-prob-axioma` oracle PASS
     (`All tests passed.`, 33 checks).
 
 `circuits-rl`
@@ -139,7 +139,7 @@ which now owns its closed value grammar.
     tuple layer.
   ⟜ `app/axioma.hs`: POMDP shape label renamed to
     `Mono Action (State, Observation)`.
-  ⟜ scratch result: build PASS, `circuits-rl-axioma` oracle PASS (all 28
+  ⟜ migration check result: build PASS, `circuits-rl-axioma` oracle PASS (all 28
     checks, including both MDP/POMDP shape checks).
 
 `circuits-inference`
@@ -153,7 +153,7 @@ which now owns its closed value grammar.
     probe pattern still binds `w`.
   ⟜ `app/axioma.hs`: `commitLeg (seed, Right seed)` becomes
     `commitLeg (seed, seed)` in the leapfrog and Yoshida checks.
-  ⟜ scratch result: build PASS, `circuits-inference-axioma` oracle PASS
+  ⟜ migration check result: build PASS, `circuits-inference-axioma` oracle PASS
     (16 checks: SMC polynomial shape, HMC/Yoshida
     agreement/reversibility/order; all checks passed).
 
@@ -165,7 +165,7 @@ which now owns its closed value grammar.
     `applyThen` use `Lens`; imports reduce to `Lens, applyLens, lens`.
   ⟜ `README.md`: replace the `SysLTy` polynomial table and `Eval` view text
     with `Domain`/`SysLVal` wording.
-  ⟜ scratch result: build PASS (36s), `circuits-sysl-axioma` oracle PASS
+  ⟜ migration check result: build PASS (36s), `circuits-sysl-axioma` oracle PASS
     (1s, `all green`: the ten oracles S1–S10).
 
 `circuits-diagrams`
@@ -183,28 +183,26 @@ which now owns its closed value grammar.
     category laws use `composeLens` with a polymorphic `idLens`; string
     diagram boxes take `Lens`; `cellFromEval` uses `EM`; the `DiffP` bridge
     and `prismBox` phases keep their meaning.
-  ⟜ combined diagrams witness (no diagrams repository edited; the scratch
-    copy under `~/.hermes/cache/scratch/mono-mig/diagrams` points at
-    `/Users/tonyday567/haskell/circuits-coder1/circuits.cabal`, and the
-    focused `app/mono-axioma.hs` plus its cabal stanza are copied from
-    coder2's `scratch/mono-round2-coder2`; log
-    `round3-diagrams-witness.txt`):
+  ⟜ combined diagrams witness (no diagrams repository edited; a temporary
+    migration worktree pointed at the candidate library, and the focused
+    `app/mono-axioma.hs` plus its cabal stanza were copied from the alternate
+    candidate):
     - full migrated oracle: `cabal run exe:circuits-diagrams-axioma` →
       86 PASS, 0 FAIL, `All tests passed` (2.8s warm; cold build 4m57s in
-      this scratch; coder2's log `diagrams-pass1.log`: 112.9s).
+      the migration worktree; alternate candidate log: 112.9s).
     - focused 8-check migration oracle: `cabal run
       exe:circuits-diagrams-mono-axioma` → 8 PASS (`causal pair lens`,
       `point-dependent causal lens`, `pair-lens composition`, `Int
       composition matches pair-lens composition`, `StringDiagram box
       executes pair lens`, `StringDiagram label survives`, `DiffP
       fixed-parameter lens`, `DiffP family round trip`), `all green`
-      (10.6s including build; coder2's `diagrams-pass1.log` records 4.18s
+      (10.6s including build; alternate candidate log records 4.18s
       for the same eight).
     - linked docspec: after `cabal build lib:circuits-rel`,
       `cabal-docspec --module Circuit.Poly.Int` → Total 2503; Tried 1269;
       Skipped 1234; Success 1269; Errors 0; Failures 0;
-      `peu.completed: OK` (31.5s; coder2's `diagrams-docspec-pass1.log`
-      reports the same 1269/1269 in 31.9s).
+      `peu.completed: OK` (31.5s; alternate candidate log reports the same
+      1269/1269 in 31.9s).
     The `Circuit.Poly.Int` doctests are migrated to pair lenses and
     `composeLens`; the linked plan also carries the migrated
     StringDiagram/DiffP and candidate Poly doctests.
@@ -225,11 +223,10 @@ which now owns its closed value grammar.
 ⟜ `cabal run circuits-axioma -- poly`: 15 PASS, `All tests passed.`
   (including view-after-put and last-replacement-wins on the non-identity
   first-component lens, and PTensor Pos/Dir equality).
-⟜ downstream scratch projects live in
-  `~/.hermes/cache/scratch/mono-mig/<pkg>/`, each with a `cabal.project`
-  pointing at `/Users/tonyday567/haskell/circuits-coder1/circuits.cabal` and
-  the absolute local dependency paths. Commands and results recorded in
-  `~/.hermes/cache/scratch/mono-mig/consumer-results.txt`.
+⟜ downstream migration checks used temporary local worktrees with a
+  `cabal.project` pointing at the candidate library and absolute local
+  dependency paths; commands and results were recorded locally during the
+  pass.
   ⟜ llm SSM: PASS (25 PASS, 0 FAIL).
   ⟜ pca: PASS (25 ok, 0 FAIL).
   ⟜ prob: PASS (33 PASS, 0 FAIL).
@@ -238,8 +235,7 @@ which now owns its closed value grammar.
   ⟜ sysl: PASS (`all green`, ten oracles S1–S10).
   ⟜ diagrams: PASS (86 PASS, 0 FAIL).
   ⟜ round-2 rerun against the stitched candidate: all seven oracles exit 0
-    with the same counts; log `round2-oracle-results.txt` alongside
-    `consumer-results.txt` and `retry-results.txt`.
+    with the same counts.
 
 ## residual
 
@@ -248,17 +244,15 @@ which now owns its closed value grammar.
 ⟜ `cabal.project` is committed scaffolding: the base commit tracked an empty
   file, and it now carries `packages: circuits.cabal` so unqualified cabal
   commands work in a clean worktree.
-⟜ losing branch `race/coder2` @ `57022e9` remains as residual for placement
+⟜ losing branch alternative remains as historical residual for placement
   (not deleted, not merged wholesale): its `ET`/`tensorEval` tensor value
   constructor, `monoToTensor`/`tensorToMono` value isos, and identity
   `monoIn`/`monoDir` handles are not in the stitched core; the stitched
   core keeps `Eval` as `EM` only, `PTensor` as the equated type family, and
   `monoIn`/`monoDir` deleted. The two extra law names are carried once on
-  the non-identity first-component lens, as coder2 does; the ChangeLog no
-  longer advises using the deleted `runMorphism`.
+  the non-identity first-component lens, as the alternate candidate does;
+  the ChangeLog no longer advises using the deleted `runMorphism`.
 ⟜ the parked surface is deleted from the module, not preserved in this
-  branch; the old implementation remains at base `ecae079` and in
-  `~/haskell/circuits`.
-⟜ `loom/mono.md` is owned by deep and is not edited here; no review is
-  claimed, and the card is not marked done pending runner/hermes-tui
-  confirmation.
+  branch; the old implementation remains in earlier repository history.
+⟜ This is a dated decision record (20 Dec 2026); no review is claimed by
+  this file, and later publication work is tracked separately.

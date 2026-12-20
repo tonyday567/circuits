@@ -1,0 +1,27 @@
+graph LR
+  subgraph dynamic["bodies and machines"]
+    direction LR
+    Channel["Channel<br/>separated legs"]:::sep
+    Body["Body<br/>diagonal corner"]:::mid
+    Step["Step / Mealy<br/>fused arrow"]:::fused
+    Knot["Knot<br/>hidden channel"]:::hidden
+    Channel -.->|"diagonal alias"| Body
+    Body -->|"bodyAsStep"| Step
+    Step -->|"stepAsKnot"| Knot
+  end
+
+  subgraph static["syntax and final encoding"]
+    direction LR
+    Net["Net<br/>SM + bimonoid"]:::static
+    FreeTrace["FreeTrace<br/>trace tree"]:::static
+    Hyper["Hyper<br/>final encoding"]:::final
+    Net -->|"melt"| FreeTrace
+    FreeTrace -->|"encode"| Hyper
+  end
+
+  classDef sep fill:#eef6ff,stroke:#3b82f6,color:#111
+  classDef mid fill:#f3f4f6,stroke:#4b5563,color:#111
+  classDef fused fill:#ecfdf5,stroke:#059669,color:#111
+  classDef hidden fill:#fef2f2,stroke:#dc2626,color:#111
+  classDef static fill:#f5f3ff,stroke:#7c3aed,color:#111
+  classDef final fill:#fff7e6,stroke:#d97706,color:#111

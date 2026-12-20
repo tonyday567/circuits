@@ -9,9 +9,15 @@ author: Tony Day
 maintainer: tonyday567@gmail.com
 homepage: https://github.com/tonyday567/circuits#readme
 bug-reports: https://github.com/tonyday567/circuits/issues
-synopsis: first-class circuits
+synopsis: Open two-lane channels, free traced syntax, and explicit runners
 description:
-  circuits provides a suite of tools that make coding with circuits first-class.
+  circuits makes the open two-lane channel the organising account of
+  circuits: a body arr (t ch i) (t' ch' o) with a channel lane and an
+  interface lane, separated into commit/emit legs or fused as Step, and run
+  by explicit runner choices such as scan/fold or trace. It provides generic
+  free syntax (Syntax, Trace, Net, Hyper), structural traced and tensor
+  classes, channel machines and runners (Channel, Uniform, Shared, Linear),
+  Pullback cotangent arrows, and stream/post interfaces.
 
 build-type: Simple
 tested-with:
@@ -21,10 +27,24 @@ tested-with:
 
 extra-doc-files:
   ChangeLog.md
+  CODE_OF_CONDUCT.md
+  CONTRIBUTING.md
+  docs/diagrams/channel-two-lane.mmd
+  docs/diagrams/channel-two-lane.svg
+  docs/diagrams/feedback-vs-tape.mmd
+  docs/diagrams/feedback-vs-tape.svg
+  docs/diagrams/representations.mmd
+  docs/diagrams/representations.svg
+  docs/mono-decision.md
   LICENSE
   other/circuits-dev.md
   readme.md
+  SECURITY.md
   SKILL.md
+
+extra-source-files:
+  scripts/verify-examples.sh
+  scripts/VerifyExamples.hs
 
 source-repository head
   type: git

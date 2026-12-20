@@ -181,8 +181,10 @@ current library.
 cabal build all
 cabal run circuits-axioma -- all
 cabal-docspec                         # or --module Circuit.Channel
+scripts/verify-examples.sh
 ormolu --mode check $(git ls-files '*.hs')
 hlint .
+cabal-gild --mode check circuits.cabal
 cabal check
 ```
 
@@ -190,4 +192,5 @@ The source Haddock carries the executable anchors and design notes. Longer,
 paste-friendly walkthroughs live in
 [circuits-examples](https://github.com/tonyday567/circuits-examples). Public
 overview: [readme.md](readme.md); optional deeper companion:
-[other/circuits-dev.md](other/circuits-dev.md).
+[other/circuits-dev.md](other/circuits-dev.md); contribution details:
+[CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1,0 +1,27 @@
+graph LR
+  subgraph tape["seeded tape: scanM (runner supplies seed and input list)"]
+    direction LR
+    seed["seed []"]:::seed
+    inputs["inputs [1,2,3,4]"]:::io
+    tapeRun["scanM window"]:::runner
+    tapeOut["[[],[1],[2,1],[3,2,1],[4,3,2]]"]:::out
+    seed --> tapeRun
+    inputs --> tapeRun
+    tapeRun --> tapeOut
+  end
+
+  subgraph knot["hidden feedback: trace win (no tape, no seed)"]
+    direction LR
+    step["win (ns, i)<br/>(i : ns, take 3 (i : ns))"]:::body
+    traceRun["trace win"]:::runner
+    knotOut["[7,7,7]"]:::out
+    traceRun -->|"ties lazy knot"| step
+    step -->|"values"| traceRun
+    traceRun --> knotOut
+  end
+
+  classDef seed fill:#eef6ff,stroke:#3b82f6,color:#111
+  classDef io fill:#eef6ff,stroke:#3b82f6,color:#111
+  classDef runner fill:#ecfdf5,stroke:#059669,color:#111
+  classDef body fill:#f3f4f6,stroke:#4b5563,color:#111
+  classDef out fill:#fff7e6,stroke:#d97706,color:#111

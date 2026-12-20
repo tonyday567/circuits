@@ -89,6 +89,15 @@ tensor structure, and channel-based machines.
   widen/run in `Circuit.Net`; encode/observe in `Circuit.Hyper`; reverse-mode
   chain in `Circuit.Pullback`).
 
+*Documentation*
+
+- The public readme and `SKILL.md` cold start use explicit `Circuit.*` module
+  imports and point at `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, and
+  `SECURITY.md`. Mermaid sources and rendered SVGs live under
+  `docs/diagrams/`; `scripts/verify-examples.sh` compiles and runs the
+  canonical readme/SKILL examples; `docs/mono-decision.md` and
+  `other/circuits-dev.md` are scrubbed for public release.
+
 *Verification and dependencies*
 
 - The public `Circuit.Axioma.Test` assertion/group/finite-enumeration kit and
