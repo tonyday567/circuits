@@ -117,7 +117,8 @@ instance Trace (,) Pullback where
   {-# INLINE trace #-}
 
 -- | The comonoid instances are the reversed cotangents of forward 'merge'
--- and 'zero': 'copy' duplicates a cotangent, and 'discard' returns the unit
+-- and 'zero': 'Circuit.Bimonoid.copy' duplicates a cotangent, and
+-- 'Circuit.Bimonoid.discard' returns the unit
 -- cotangent.
 --
 -- These are not used by the transposition step of reverse-mode AD (which
@@ -136,8 +137,9 @@ instance DiscardT (,) Pullback a where
   discardT = Pullback (const ())
   {-# INLINE discardT #-}
 
--- | The monoid instances are the reversed cotangents of forward 'copy' and
--- 'discard': 'merge' combines cotangents with the base 'merge', and 'zero'
+-- | The monoid instances are the reversed cotangents of forward
+-- 'Circuit.Bimonoid.copy' and 'Circuit.Bimonoid.discard': 'merge' combines
+-- cotangents with the base 'merge', and 'zero'
 -- obtains the zero cotangent from the base 'zero'.
 --
 -- >>> runPullback (merge :: Pullback (Int, Int) Int) (1, 2)

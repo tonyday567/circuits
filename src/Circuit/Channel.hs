@@ -42,7 +42,7 @@
 --   'applyLens', and 'composeLens'. 'Optic' and 'Pro' expose residual and
 --   serial leg factorisations.
 -- * 'Knot' hides the feedback channel existentially; "Circuit.Net" and
---   "Circuit.Trace" keep static wiring inspectable ('Net', 'FreeTrace');
+--   "Circuit.Trace" keep static wiring inspectable (@Net@, @FreeTrace@);
 --   "Circuit.Hyper" is the final continuation encoding.
 --
 -- Fused and separated channels share the two-lane body and its structural
