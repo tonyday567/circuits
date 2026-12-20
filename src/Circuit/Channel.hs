@@ -146,21 +146,32 @@ import Prelude hiding (id, init, (.))
 --
 -- > ch -> Co (Store i ch') o
 --
--- This is an internal-hom/State reading: the pair interface is replaced by a
--- function-space interface. It should not be called simply 'the profunctor
--- reading': a profunctor has its own contravariant/covariant two-ended
--- structure; at fixed channel/tensor/arrow parameters, 'Step' already has a
--- 'Category' instance in @i@\/@o@, and arrows can also be treated through
--- profunctor/change-of-base machinery. Neither fact identifies currying into
--- an internal hom with profunctors. 'Pro' below is one serial factorisation
--- with profunctor-shaped navigation, not the essence of every 'Step'.
+-- This is an internal-hom/State reading: curry places an internal hom in an
+-- output slot, @ch -> (i -> (ch', o))@, and eval consumes that hom from an
+-- input slot. The hom-residual therefore mediates at the cut between a
+-- producer's output slot and a consumer's input slot; the 'Optic' equations
+-- below already exhibit it as the hom-residual presentation beside the
+-- value-residual one. This complements profunctor-style slot navigation
+-- (contravariant input side and covariant output side, with change-of-base
+-- movement) without making the concepts synonyms: at fixed
+-- channel/tensor/arrow parameters 'Step' already has a 'Category' instance
+-- in @i@\/@o@, and an internal hom is a function-space reading of the pair
+-- interface, not a definition of profunctoriality. 'Pro' below is one serial
+-- factorisation with profunctor-shaped navigation, not the essence of every
+-- 'Step'.
 --
 -- This shape also connects to the traced monoidal category provided in this
 -- library (@loop@ for arrows, @unfirst@ for profunctors, where @unfirst f a = b where (b, d) = f (a, d)@, and @unleft@ is the 'Either' version), to a Mealy transition in the state machine literature with a typed change in internal state, to 'Knot', and to effects.
 --
 -- A state is privilege; a channel is a commonality.
 --
--- State is cliché in programming and cliché begets bugs. State is something that is retained between uses of a computation, shared information piped to and from a global, shared reservoir, configuration or effect management.
+-- In the channel account, a state value is just the payload carried on the
+-- channel lane between a commit and a later observation; the interface lane
+-- carries the per-turn input and output. Neither lane has intrinsic
+-- privilege: which type is called the channel @ch@\/@ch'@ and which is the
+-- input/output interface @i@\/@o@ is a convention of the packaging and its
+-- runner, which decides which lane is seeded, threaded, observed, hidden, or
+-- eliminated.
 --
 -- An interesting feature of Step is that Step @(s, i) -> (s', o)@ is symmetrical about what is state and what is input and output — it is just as valid to regard @i@ and @o@ as state and @s@ and @s'@ as the arrow.
 --
@@ -404,8 +415,11 @@ import Prelude hiding (id, init, (.))
 --
 -- Thus Pro is the serial, explicit-middle-morphism factorisation; Optic is
 -- the residual-mediated factorisation. Pro is one factorisation, not the
--- essence of every Step; currying into an internal hom is the separate
--- State/Store reading, not 'the profunctor reading'.
+-- essence of every Step. The hom-residual 'Optic' equations above place an
+-- internal hom at the cut: curry puts it in an output slot, eval consumes it
+-- from an input slot, and the residual mediates between the two; this
+-- complements profunctor-style slot navigation without collapsing the
+-- internal-hom/State/Store reading into 'the profunctor reading'.
 
 -- | A neutral two-lane morphism, with semantics supplied by its packagings
 -- and runners. This is the fused representation of the channel body.
