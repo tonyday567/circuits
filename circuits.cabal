@@ -96,5 +96,4 @@ executable circuits-axioma
   build-depends:
     base >=4.20 && <5,
     circuits,
-    containers >=0.6 && <0.9,
     these >=1.1 && <1.3,
