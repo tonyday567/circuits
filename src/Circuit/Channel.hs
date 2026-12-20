@@ -24,6 +24,12 @@ module Circuit.Channel
     opticAsStep,
     proAsStep,
 
+    -- * Function-corner lens helpers
+    lens,
+    uniformLens,
+    applyLens,
+    composeLens,
+
     -- * Memoryless channels
     Poles,
 
@@ -500,6 +506,53 @@ lensAsStep (Channel update view) =
         .> tensor update id
         .> tensor id unitl
     )
+
+-- | Build a function-corner lens from a view and an update.
+--
+-- 'Lens' keeps Channel's order @ch ch' i o@: @Lens s t (->) i o@ is an update
+-- @(s, i) -> t@ and a view @s -> ((), o)@. The view reads the held @o@ from
+-- the old channel; the update consumes @i@. Compare the old pair lens
+-- @Lens s t a b@ = @(get :: s -> a, put :: s -> b -> t)@: here @a = o@,
+-- @b = i@, and the legs are ordered @(update, view)@.
+--
+-- >>> let l = lens even (\n c -> replicate n c) :: Lens Int String (->) Char Bool
+-- >>> case l of Channel u v -> (u (3, 'x'), v 3)
+-- ("xxx",((),False))
+lens :: (s -> o) -> (s -> i -> t) -> Lens s t (->) i o
+lens view update = Channel (uncurry update) (\s -> ((), view s))
+
+-- | The uniform lens: the update ignores the source channel.
+--
+-- Distinct from a @Uniform@ interface, where "uniform" names one direction set
+-- at every position.
+--
+-- >>> let l = uniformLens show (\c -> [c, c]) :: Lens Int String (->) Char String
+-- >>> case l of Channel u v -> (u (2, 'k'), v 2)
+-- ("kk",((),"2"))
+uniformLens :: (s -> o) -> (i -> t) -> Lens s t (->) i o
+uniformLens view update = Channel (\(_, i) -> update i) (\s -> ((), view s))
+
+-- | Apply a function-corner lens: the view, then the update section.
+--
+-- >>> let l = lens even (\n c -> replicate n c) :: Lens Int String (->) Char Bool
+-- >>> let (o, put) = applyLens l 3 in (o, put 'x', put 'y')
+-- (False,"xxx","yyy")
+applyLens :: Lens s t (->) i o -> s -> (o, i -> t)
+applyLens (Channel update view) s = (snd (view s), \i -> update (s, i))
+
+-- | Compose function-corner lenses: @composeLens g f@ runs @f@ then @g@.
+-- The view passes forward through both views; the update threads back
+-- through @f@, feeding @g@ the old view of @f@.
+--
+-- >>> let f = lens even (\n c -> replicate n c) :: Lens Int String (->) Char Bool
+-- >>> let g = lens (\b -> if b then (1 :: Integer) else 0) (\b x -> if b || x == 0 then 'T' else 'F') :: Lens Bool Char (->) Double Integer
+-- >>> let (o, put) = applyLens (composeLens g f) 3 in (o, put 2.5)
+-- (0,"FFF")
+composeLens :: Lens a b (->) d c -> Lens s t (->) b a -> Lens s t (->) d c
+composeLens (Channel ug vg) (Channel uf vf) =
+  Channel
+    (\(s, d) -> uf (s, ug (snd (vf s), d)))
+    (\s -> ((), snd (vg (snd (vf s)))))
 
 -- | A residual-mediated factorisation. Focus produces the output and a
 -- residual; rebuild consumes that residual with the input. The residual is

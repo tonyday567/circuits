@@ -52,7 +52,6 @@ library
     Circuit.Hyper
     Circuit.Linear
     Circuit.Net
-    Circuit.Poly
     Circuit.Post
     Circuit.Pullback
     Circuit.Shared
@@ -61,6 +60,7 @@ library
     Circuit.Trace
     Circuit.Traced
     Circuit.Uncons
+    Circuit.Uniform
 
   build-depends:
     base >=4.20 && <5,
@@ -79,10 +79,10 @@ executable circuits-axioma
     Axioma.Category
     Axioma.Effect
     Axioma.Hyper
+    Axioma.Lens
     Axioma.Linear
     Axioma.Machine
     Axioma.Poles
-    Axioma.Poly
     Axioma.Post
     Axioma.Pullback
     Axioma.SemiTensor
@@ -90,6 +90,7 @@ executable circuits-axioma
     Axioma.Syntax
     Axioma.These
     Axioma.Traced
+    Axioma.Uniform
 
   build-depends:
     base >=4.20 && <5,

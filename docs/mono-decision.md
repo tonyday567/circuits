@@ -5,6 +5,8 @@ Mono core, the public vocabulary, the PTensor and universal-pairing answers,
 the consumer migration plan, and the gate evidence. Card `loom/mono.md` is
 owned by deep; this file lives in the candidate worktree.
 
+naming note (20 Dec 2026) ⟜ historical record of the Mono reduction. The vocabulary has since been renamed: `Circuit.Poly` → `Circuit.Uniform` (`Uniform`, `Pos`, `Dir`, `Dirichlet`, `Eval`/`At`), `Mono`/`MonoI`/`PTensor`/`tensorMono`/`MooreP`/`EM` retired, and the function-corner lens helpers moved to `Circuit.Channel`; see `loom/uniform.md`.
+
 position ⟜ decision made and implemented in `~/haskell/circuits-coder1`
 (branch `race/coder1`, base `ecae079`). This is the round-2 stitched result
 plus the race-mono-port items folded from coder2 @ `57022e9`: the coder1

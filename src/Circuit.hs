@@ -98,11 +98,11 @@
 -- >>> foldM 0 counter [1,1,1]
 -- 3
 --
--- A Moore machine can be hung on a monomial interface — 'MooreP' types
--- the interface by a monomial, here @Mono Int Int@ with directions in and
--- positions out:
+-- A Moore machine can be hung on an interface — 'Uniform' names one
+-- direction set at every position, and 'Moore' takes the directions and
+-- positions directly, here @Int@ in and @Int@ out:
 --
--- >>> let mac = Channel (\(n, d) -> n + d) (\n -> ((), n)) :: MooreP (,) Int (->) (Mono Int Int)
+-- >>> let mac = Channel (\(n, d) -> n + d) (\n -> ((), n)) :: Moore (,) Int (->) Int Int
 -- >>> case mac of Channel c e -> snd (e (c (0, 1)))
 -- 1
 --
@@ -188,9 +188,9 @@
 --
 -- === Helpers
 --
--- "Circuit.Poly" is the monomial interface vocabulary: @Mono i o@
--- (positions and directions), the derived Dirichlet product, monomial
--- 'Eval', polynomial Moore round trips, cells, and pair lenses.
+-- "Circuit.Uniform" is the uniform interface vocabulary: @Uniform i o@
+-- (positions and directions), the Day-× 'Dirichlet' product and 'Eval'.
+-- Function-corner lens helpers live in "Circuit.Channel".
 -- "Circuit.Linear" is linear-logic connectives over a base category.
 -- "Circuit.Shared" fuses two bodies on one shared channel.
 -- "Circuit.Pullback" is linear cotangent maps, the base arrow for
@@ -247,7 +247,7 @@ module Circuit
     module Circuit.Post,
 
     -- * Helpers
-    module Circuit.Poly,
+    module Circuit.Uniform,
     module Circuit.Linear,
     module Circuit.Shared,
     module Circuit.Pullback,
@@ -260,7 +260,6 @@ import Circuit.Channel
 import Circuit.Hyper
 import Circuit.Linear
 import Circuit.Net
-import Circuit.Poly hiding (Lens)
 import Circuit.Post
 import Circuit.Pullback
 import Circuit.Shared
@@ -269,6 +268,7 @@ import Circuit.Tensor
 import Circuit.Trace
 import Circuit.Traced
 import Circuit.Uncons
+import Circuit.Uniform
 import Prelude hiding (id, (.))
 
 -- $setup

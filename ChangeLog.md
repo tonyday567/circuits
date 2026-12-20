@@ -37,15 +37,16 @@ tensor structure, and channel-based machines.
   `Pro`, `Mealy`, `Moore`, and memoryless `Poles`, with step conversions and
   `scan` / `fold` / `scanM` / `foldM`. Initial channels belong to runners or
   upstream channels; empty scans emit the initial observation.
-- `Circuit.Poly` is reduced to the monomial interface core: `Mono i o`
-  (positions `o`, directions `i`), the derived Dirichlet product
-  `PTensor (Mono i o) (Mono j p) = Mono (i, j) (o, p)`, monomial `Eval`,
-  `MooreP` round trips, cells, and pair-based `Lens` / `lens` /
-  `uniformLens` / `applyLens` / `composeLens`. The promoted grammar
-  (`Y`, `Konst`, `Exp`, `Sum`, `Prod`, `Comp`), flat `Dir`, `Netlist`,
-  `Prism`, `ParT`/`CompT`, and the `Morphism` GADT with `runMorphism` are
-  parked; the `Either Void` and `((),)` encodings are gone, so
-  `Dir (Mono i o) = i` and `Pos (Mono i o) = o`.
+- `Circuit.Uniform` replaces `Circuit.Poly` with the uniform interface
+  vocabulary: `Uniform i o` (positions `o`, directions `i`), `Pos` / `Dir`,
+  the Day-× `Dirichlet` product
+  `Dirichlet (Uniform i o) (Uniform j p) = Uniform (i, j) (o, p)`, and `Eval`
+  with constructor `At`. The Poly grammar and the `Mono`, `MonoI`, `PTensor`,
+  `tensorMono` and `MooreP` names are gone.
+- Function-corner lens helpers `lens` / `uniformLens` / `applyLens` /
+  `composeLens` move into `Circuit.Channel` and keep Channel's `ch ch' i o`
+  order: `Lens s t (->) i o` is an update `(s, i) -> t` and a view
+  `s -> ((), o)`.
 - `Circuit.Linear` adds `Par` / `Bot`, affine distributors and `mix`, the
   internal-hom `Hom` / `HomT` with `curryH` / `uncurryH` and explicit
   `evalLinear`, and the exponential/bang families. `Circuit.Shared` adds
