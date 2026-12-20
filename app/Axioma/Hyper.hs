@@ -3,7 +3,7 @@ module Axioma.Hyper
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
+import Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
 import Circuit.Category (K (..), (.))
 import Circuit.Hyper
 import Circuit.Syntax (SigCompose (..), Syntax (..), eval, (:+:) (..))

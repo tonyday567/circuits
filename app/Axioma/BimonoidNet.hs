@@ -22,7 +22,7 @@ module Axioma.BimonoidNet
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
 import Circuit.Bimonoid (Copy, CopyT (..), Dagger (..), Discard, DiscardT (..), MergeT (..), SigCopy (..), SigDiscard (..), SigMerge (..), SigZero (..), ZeroT (..))
 import Circuit.Category (Category (..), (.>))
 import Circuit.Net (Net, SigPar (..), daggerNet)

@@ -2,14 +2,14 @@
 {-# LANGUAGE ExistentialQuantification #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
--- | Shared oracle channels, command-line runners, and finite enumeration
--- helpers for the @circuits-axioma*@ executables.
+-- | Executable-private oracle channels, command-line runners, and finite
+-- enumeration helpers for the @circuits-axioma*@ executables.
 --
 -- Assertion evaluation and rendering are pure channels. Output is a separate
 -- effectful channel, with runners preserving the verdict independently of its
 -- rendering. Finite enumeration and floating-point comparison remain ordinary
 -- helpers.
-module Circuit.Axioma.Test
+module Axioma.Test
   ( -- * Assertions
     Verdict (..),
     Axiom (..),

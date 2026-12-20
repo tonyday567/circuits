@@ -100,9 +100,10 @@ tensor structure, and channel-based machines.
 
 *Verification and dependencies*
 
-- The public `Circuit.Axioma.Test` assertion/group/finite-enumeration kit and
-  `circuits-axioma` executable are new. The dispatcher provides `all`, 17
-  topics, and package/topic/axioms verbosity.
+- The internal `Axioma.Test` assertion/group/finite-enumeration kit lives in
+  the `circuits-axioma` executable (not exposed as library API), alongside the
+  new `circuits-axioma` dispatcher with `all`, 17 topics, and
+  package/topic/axioms verbosity.
 - The library requires `base >=4.20`, `containers`, and `these`; the 0.2
   dependencies on `profunctors` and `stm` are gone. The executable additionally
   uses `optparse-applicative`.

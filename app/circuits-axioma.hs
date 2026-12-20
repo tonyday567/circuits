@@ -14,10 +14,10 @@ import Axioma.Pullback (pullbackTopic)
 import Axioma.SemiTensor (semiTensorTopic)
 import Axioma.Shared (sharedTopic)
 import Axioma.Syntax (syntaxTopic)
+import Axioma.Test (Topics, runAxioma)
 import Axioma.These (theseTopic)
 import Axioma.Traced (tracedTopic)
 import Axioma.Uniform (uniformTopic)
-import Circuit.Axioma.Test (Topics, runAxioma)
 
 topics :: Topics
 topics =

@@ -4,7 +4,7 @@ module Axioma.Syntax
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
+import Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
 import Circuit.Category (K (..), id, (.))
 import Circuit.Syntax
 import Control.Monad (when)

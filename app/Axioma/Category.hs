@@ -3,7 +3,7 @@ module Axioma.Category
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
+import Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
 import Circuit.Category
 import Control.Monad (when)
 import Data.Functor.Identity (Identity (..))

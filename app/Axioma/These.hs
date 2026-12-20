@@ -19,7 +19,7 @@ module Axioma.These
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
 import Circuit.Category (id, (.))
 import Circuit.Tensor (SemiTensor (..), Symmetric (..), Unital (..))
 import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..))
