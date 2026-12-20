@@ -23,6 +23,8 @@ extra-doc-files:
   ChangeLog.md
   LICENSE
   readme.md
+  SKILL.md
+  other/circuits-dev.md
 
 source-repository head
   type: git

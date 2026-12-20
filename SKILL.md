@@ -5,16 +5,17 @@ description: Agent cold start for circuits: open two-lane channel, separated/fus
 
 # circuits — agent cold start
 
-Start with the umbrella import. It brings the library's own `id` and `(.)`, so
-hide the Prelude versions:
+Import the owning modules explicitly. They bring the library's own `id` and
+`(.)`, so hide the Prelude versions:
 
 ```haskell
 import Prelude hiding (id, (.))
 import Circuit.Category (id, (.), (.>))
 import Circuit.Channel (Channel (..), Moore, Step (..), foldM, scanM, stepAsKnot)
+import Circuit.Hyper (encode, observe)
 import Circuit.Syntax (Layer (..), Syntax (Lift))
 import Circuit.Tensor (SemiTensor (tensor), Symmetric (braid), innerSwap)
-import Circuit.Trace (Knot (..))
+import Circuit.Trace (FreeTrace, Knot (..))
 import Circuit.Traced (assoc', outerSwap, trace)
 ```
 
@@ -187,4 +188,6 @@ cabal check
 
 The source Haddock carries the executable anchors and design notes. Longer,
 paste-friendly walkthroughs live in
-[circuits-examples](https://github.com/tonyday567/circuits-examples).
+[circuits-examples](https://github.com/tonyday567/circuits-examples). Public
+overview: [readme.md](readme.md); optional deeper companion:
+[other/circuits-dev.md](other/circuits-dev.md).

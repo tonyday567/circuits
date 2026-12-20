@@ -49,8 +49,8 @@ import Circuit.Trace (FreeTrace, Knot (..))
 import Circuit.Traced (assoc', outerSwap, trace)
 ```
 
-The umbrella uses the library's own category operations, hence the hidden
-Prelude names.
+The owning modules use the library's own category operations, hence the
+hidden Prelude names.
 
 ## A first machine
 
@@ -163,8 +163,8 @@ The law behind this example is `observe . encode = eval`.
 ## Keep exploring
 
 The source Haddock contains executable examples and the design notes behind
-each boundary. [SKILL.md](SKILL.md) is the compact contributor and agent cold
-start, including the verification commands. [other/circuits-dev.md](other/circuits-dev.md)
+each boundary. [SKILL.md](SKILL.md) is the canonical agent cold start,
+including the verification commands. [other/circuits-dev.md](other/circuits-dev.md)
 is the fuller onboarding/design companion, kept as optional deeper reading.
 
 Companion repositories include

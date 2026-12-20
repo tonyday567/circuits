@@ -1,5 +1,7 @@
 # circuits onboarding ⟜ channels, legs, and running
 
+> Dated companion note (21 Dec 2026; checked against circuits baseline `93c995c`, with `stepAsKnot` landed at `3af73ee`). The current public API uses explicit `Circuit.*` module imports; the old `Circuit` re-export module has been removed in `0.3.0.0`. Current canonical entries are [readme.md](../readme.md) and [SKILL.md](../SKILL.md); this note remains optional deeper context. Historical companion cards mentioned below are archived under `~/storage/coffee-cards/`.
+
 step ⟜ begin with the open two-lane, two-ended body `arr (t ch i) (t' ch' o)`
   ⟜ the channel lane `ch`/`ch'` and interface lane `i`/`o` are one morphism, not two independent arrows; `Step` fuses that shape and carries neither seed nor runner
   ⟜ tensor and base arrow stay parameters: `(,)`, `Either`, `These` and `(->)`, `K m` change what the same body means; currying, State/Store and profunctor views are secondary readings, not the definition
@@ -39,4 +41,4 @@ practice ⟜ the agent, queue and REPL lessons still hold at the schedule level
   ⟜ offered descriptions with forced turns in both directions and missing turns elsewhere remain evidence that running and wiring must be understood together; unwiring means naming every machine composed and how each is currently run, distinguishing queue, REPL, agent and the code that wires them
   ⟜ `free-agent` and predecessors predate this clearer account; their behaviour and failures remain evidence, while runner-first architecture is not automatic authority
 
-ground ⟜ source checked at circuits baseline `93c995c`; `stepAsKnot` verified and landed at `3af73ee`: `Circuit.Channel`, `Circuit.Trace`, `Circuit.Category`, `Circuit.Uniform`, `readme.md`, `SKILL.md`; optional context without prerequisites: [uniform](../loom/uniform.md), [universal-pairing](../loom/universal-pairing.md)
+ground ⟜ source checked at circuits baseline `93c995c`; `stepAsKnot` verified and landed at `3af73ee`: `Circuit.Channel`, `Circuit.Trace`, `Circuit.Category`, `Circuit.Uniform`, `readme.md`, `SKILL.md`; optional historical context without prerequisites: archived coffee cards `uniform` and `universal-pairing` under `~/storage/coffee-cards/`

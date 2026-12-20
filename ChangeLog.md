@@ -79,6 +79,15 @@ tensor structure, and channel-based machines.
 - `Circuit.Category.(<|)`, `Circuit.Tensor.Braided`, `Action`, `ambient`, and
   `ambientBy` are removed. Symmetric and traced structure now use the current
   Tensor/Traced classes.
+- Removed the `Circuit` re-export module and its exposed-module entry. Import
+  owning modules explicitly (`Circuit.Category`, `Circuit.Channel`,
+  `Circuit.Syntax`, `Circuit.Trace`, `Circuit.Net`, `Circuit.Hyper`,
+  `Circuit.Pullback`, and so on); the readme and `SKILL.md` carry the current
+  import snippets and account. The former tutorial's canonical executable
+  anchors now live in the owning module Haddocks (counter, bare Step, and
+  Poles in `Circuit.Channel`; lazy/Either/These trace in `Circuit.Traced`;
+  widen/run in `Circuit.Net`; encode/observe in `Circuit.Hyper`; reverse-mode
+  chain in `Circuit.Pullback`).
 
 *Verification and dependencies*
 
