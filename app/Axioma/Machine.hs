@@ -8,7 +8,7 @@ where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, assertIO, checkAxiom)
 import Circuit.Category (K (..), runK, (.>))
-import Circuit.Channel (Body, Channel (..), Lens, Moore, Step (..), bodyAsStep, foldM, lens, lensAsStep, scanM, scanM_, stepAsKnot)
+import Circuit.Channel (Body, Channel (..), Lens, Moore, Step (..), bodyAsStep, dropCh, foldAsStep, foldM, lens, lensAsStep, scanAsStep, scanM, scanM_, seed, stepAsKnot, tape)
 import Circuit.Syntax (run)
 import Circuit.Tensor (Const (..))
 import Circuit.Traced (trace)
@@ -155,7 +155,7 @@ identityMachine :: Moore (,) s (->) s s
 identityMachine = Channel snd ((),)
 
 runIdentityMachine :: s -> [s] -> [s]
-runIdentityMachine seed = scanM seed identityMachine
+runIdentityMachine c0 = scanM c0 identityMachine
 {-# NOINLINE runIdentityMachine #-}
 
 identityScanM :: IO Bool
@@ -210,6 +210,53 @@ scanMPostOnly =
     && scanM_ 0 sumMachine [7] == [7]
     && scanM_ 0 sumMachine [1, 2, 3] == [1, 3, 6]
     && scanM_ 0 sumMachine [1, 2, 3, 4] == [1, 3, 6, 10]
+
+-- * Runner primitive witnesses
+
+runClosed :: Step (,) (,) () () (->) a b -> a -> b
+runClosed (Step f) a = snd (f ((), a))
+
+tapeOutputs :: ch -> [i] -> Step (,) (,) ch ch (->) i o -> [o]
+tapeOutputs c xs step = case seed c (dropCh (tape step)) of
+  Step f -> let ((), os) = f ((), xs) in os
+
+sharedTapeStep, readTapeStep :: Step (,) (,) Int Int (->) Int Int
+sharedTapeStep = Step (\(_, i) -> (i, i))
+readTapeStep = Step (\(s, _) -> (s, s))
+
+-- | tape, seed, and dropCh apply to a channel and eliminate it at the unit.
+runnerPrimitives :: Bool
+runnerPrimitives =
+  taped == (6, [1, 3, 6])
+    && seeded == (15, 15)
+    && dropped == ((), 7)
+  where
+    inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
+    Step tapeFn = tape inc :: Step (,) (,) Int Int (->) [Int] [Int]
+    taped = tapeFn (0, [1, 2, 3 :: Int])
+    seeded = case seed 10 inc of Step f -> f ((), 5)
+    dropped = case dropCh inc of Step f -> f (3, 4)
+
+-- | scanAsStep and foldAsStep are the closed Step (,) (,) () () forms of
+-- scanM and foldM, including the seed observation and empty-input cases.
+closedRunnerAgreement :: Bool
+closedRunnerAgreement =
+  all
+    ( \inputs ->
+        runClosed (scanAsStep 0 sumMachine) inputs == scanM 0 sumMachine inputs
+          && runClosed (foldAsStep 0 sumMachine) inputs == foldM 0 sumMachine inputs
+    )
+    [[], [7], [1, 2, 3, 4]]
+
+-- | tape respects the shared sequential channel (Step Category composition);
+-- tapping each step separately reseeds, giving the paired-channel answer.
+tapeSharedPaired :: Bool
+tapeSharedPaired =
+  tapeOutputs 0 [1, 2, 3] (sharedTapeStep .> readTapeStep) == [1, 2, 3]
+    && finalChannel == 3
+    && tapeOutputs finalChannel [1, 2, 3] readTapeStep == [3, 3, 3]
+  where
+    finalChannel = case tape sharedTapeStep of Step f -> fst (f (0, [1, 2, 3]))
 
 -- * Channel story witnesses
 
@@ -329,6 +376,9 @@ machineAxioms =
     assert "foldM does not force a seed its commits ignore" lazyFoldRun,
     assert "scanM restores a direct delay channel" directDelayScan,
     assert "scanM restores delay1 1 . delay1 2 as [1,1,2,0]" composedDelayScan,
+    assert "tape, seed, and dropCh act on the channel and eliminate it at the unit" runnerPrimitives,
+    assert "scanAsStep and foldAsStep agree with scanM and foldM (including empty input)" closedRunnerAgreement,
+    assert "tape threads the shared channel: composition gives [1,2,3], reseeding gives [3,3,3]" tapeSharedPaired,
     assert "a link slides between commit and emit without changing fusion" linkSliding,
     assertIO "emit repeats without running commit" repeatedEmission,
     assert "a general channel permits emit before commit where its interfaces align" emitBeforeCommit,

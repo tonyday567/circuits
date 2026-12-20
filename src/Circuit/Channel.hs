@@ -52,12 +52,31 @@
 -- is total and lossless at the body level; there is no general inverse
 -- because the hidden channel type is not recoverable.
 --
--- Runners supply different semantics for the same body: 'scan' and 'fold'
--- iterate an exposed 'Moore' channel over a 'Foldable' tape ('scanM' and
--- 'foldM' are list specialisations; 'scanM_' drops the initial
--- observation), while 'Circuit.Traced.trace' eliminates a hidden channel as
--- feedback. Neither is the universal runner. A worked example below gives
--- one body different answers under 'scanM' and 'Circuit.Traced.trace'.
+-- Runners supply different semantics for the same body. The runner primitives
+-- are channel maps and eliminators: 'tape' maps a step over a traversable tape
+-- threading the channel, 'seed' supplies a point as the channel, 'dropCh'
+-- drops the final channel, and 'Circuit.Traced.trace' eliminates a hidden
+-- channel as feedback. A closed runner is the application
+-- @seed c0 (dropCh (tape step))@, not 'Category' composition of @Step@ (whose
+-- instance composes only diagonal steps with one shared channel). Every
+-- runner lands in the trivial closed channel @Step (,) (,) () ()@, where
+-- @Unit (,) = ()@ and @Unit Either = Void@: the channel has left the type.
+--
+-- The named runners sit above these primitives: 'scan' and 'fold' iterate an
+-- exposed 'Moore' channel over a 'Foldable' tape ('scanM' and 'foldM' are
+-- list specialisations; 'scanM_' drops the initial observation), while
+-- 'scanAsStep' and 'foldAsStep' are the same list runs as closed
+-- @Step (,) (,) () ()@ arrows. 'scanAsStep' includes the initial observation
+-- of the seed up front; 'foldAsStep' keeps only the final emit. Neither is
+-- the universal runner. A worked example below gives one body different
+-- answers under 'scanM' and 'Circuit.Traced.trace'.
+--
+-- A runner respects one composition, not both. 'tape' threads one shared
+-- channel sequentially (Step's diagonal 'Category'); 'Circuit.Traced.trace'
+-- follows the paired-channel superpose law. With @f (s, i) = (i, i)@ and
+-- @g (s, i) = (s, s)@, seed @0@, and tape @[1, 2, 3]@, the shared composition
+-- @g . f@ gives @[1, 2, 3]@, while tapping @f@ then @g@ (seeded with @3@)
+-- gives @[3, 3, 3]@.
 --
 -- ('uniformLens' is named for an update that ignores the source channel,
 -- distinct from "Circuit.Uniform", where @uniform@ names one direction set
@@ -102,6 +121,15 @@ module Circuit.Channel
     scanM_,
     foldM,
 
+    -- * Runner primitives
+    tape,
+    seed,
+    dropCh,
+
+    -- * Closed runner helpers
+    scanAsStep,
+    foldAsStep,
+
     -- * Secondary views: State, Store, currying, and factorisations
     -- $secondaryViews
   )
@@ -113,6 +141,7 @@ import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric 
 import Circuit.Trace (Knot (..))
 import Circuit.Traced (OuterSwap (..))
 import Data.Foldable (foldl', foldr)
+import Data.Traversable (mapAccumL)
 import Prelude hiding (id, init, (.))
 
 -- $setup
@@ -809,3 +838,91 @@ scanM_ ch0 machine = drop 1 . scanM ch0 machine
 -- 0
 foldM :: ch -> Moore (,) ch (->) i o -> [i] -> o
 foldM = fold
+
+-- * Runner primitives
+
+-- | Channel map: run a step over a traversable tape, keeping the channel.
+--
+-- The channel is threaded sequentially through the inputs with
+-- 'Data.Traversable.mapAccumL', respecting Step's diagonal 'Category'
+-- composition. Tapping @f@ and then @g@ starts @g@ from a fresh seed rather
+-- than passing @f@'s final channel; see the module header for the
+-- shared-versus-paired caveat.
+--
+-- >>> let inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
+-- >>> case tape inc of Step f -> f (0, [1,2,3 :: Int])
+-- (6,[1,3,6])
+tape :: (Traversable f) => Step (,) (,) ch ch (->) i o -> Step (,) (,) ch ch (->) (f i) (f o)
+tape (Step f) = Step (uncurry (mapAccumL (curry f)))
+
+-- | Supply a point as the channel: a channel-eliminating seed on the input
+-- side. The channel type becomes the tensor unit, @()@ for @(,)@.
+--
+-- Apply it to a 'dropCh'-closed tape with function application,
+-- @seed c0 (dropCh (tape step))@, not 'Category' composition, which is
+-- diagonal-only for @Step@.
+--
+-- >>> let inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
+-- >>> case seed 10 inc of Step f -> f ((), 5)
+-- (15,15)
+seed :: ch -> Step (,) (,) ch ch' (->) i o -> Step (,) (,) () ch' (->) i o
+seed c (Step f) = Step (\((), i) -> f (c, i))
+
+-- | Drop the final channel: a unit-eliminating copoint on the output side.
+-- The channel type becomes @()@.
+--
+-- >>> let inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
+-- >>> case dropCh inc of Step f -> f (3, 4)
+-- ((),7)
+dropCh :: Step (,) (,) ch ch' (->) i o -> Step (,) (,) ch () (->) i o
+dropCh (Step f) = Step (\p -> ((), snd (f p)))
+
+-- * Closed runner helpers
+
+-- Plain fused transition of a 'Moore' channel, observing the post-commit
+-- channel. Internal to the closed helper steps.
+mooreStep :: Moore (,) ch (->) i o -> Step (,) (,) ch ch (->) i o
+mooreStep (Channel c e) = Step (\(ch, i) -> let ch' = c (ch, i) in (ch', unitl (e ch')))
+
+-- | 'scanM' as a closed @Step@ over lists:
+-- @Step (,) (,) () () (->) [i] [o]@, the trivial closed channel.
+--
+-- Built from the primitives as @seed c0 (dropCh (tape (mooreStep m)))@ with
+-- the initial observation of the seed placed before the post-commit
+-- observations, so this agrees with 'scanM'. The seed is observed even on
+-- empty input.
+--
+-- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> case scanAsStep 0 sumM of Step f -> f ((), [1,2,3])
+-- ((),[0,1,3,6])
+-- >>> case scanAsStep 0 sumM of Step f -> f ((), [])
+-- ((),[0])
+scanAsStep :: ch -> Moore (,) ch (->) i o -> Step (,) (,) () () (->) [i] [o]
+scanAsStep c0 m@(Channel _ e) =
+  Step (\((), is) -> let ((), os) = runTape ((), is) in ((), observe c0 : os))
+  where
+    observe = unitl . e
+    Step runTape = seed c0 (dropCh (tape (mooreStep m)))
+
+-- | 'foldM' as a closed @Step@ over lists:
+-- @Step (,) (,) () () (->) [i] o@, the trivial closed channel.
+--
+-- Built from the primitives as @seed c0 (dropCh (tape (mooreStep m)))@,
+-- keeping the final observation: empty input observes the seed, and any
+-- other input observes the final commit-produced channel, matching 'foldM'.
+--
+-- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> case foldAsStep 0 sumM of Step f -> f ((), [1,2,3])
+-- ((),6)
+-- >>> case foldAsStep 0 sumM of Step f -> f ((), [])
+-- ((),0)
+foldAsStep :: ch -> Moore (,) ch (->) i o -> Step (,) (,) () () (->) [i] o
+foldAsStep c0 m@(Channel _ e) =
+  Step
+    ( \((), is) -> case is of
+        [] -> ((), observe c0)
+        _ -> let ((), os) = runTape ((), is) in ((), last os)
+    )
+  where
+    observe = unitl . e
+    Step runTape = seed c0 (dropCh (tape (mooreStep m)))
