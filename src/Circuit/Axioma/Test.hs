@@ -1,4 +1,5 @@
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE EmptyCase #-}
 {-# LANGUAGE ExistentialQuantification #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -Wno-partial-fields #-}
@@ -375,13 +376,20 @@ approx x y = abs (x - y) < 1e-9
 
 -- | Enumerate all functions from a finite domain to a finite codomain.
 --
--- An empty domain or codomain enumerates to no functions. Mathematically
--- there is one function from an empty domain (for each codomain), but this
--- list-based representation cannot exhibit one without an inhabitant of the
--- codomain (or an unsafe empty case), so the empty-domain case is documented
--- as unsupported and pinned by an oracle rather than silently changed.
+-- The domain list is the exhaustive finite enumeration of the domain, so the
+-- result has cardinality @|codomain| ^ |domain|@ — including @n^0 = 1@ and
+-- @0^0 = 1@. An empty domain returns a singleton function (an empty case over
+-- the uninhabited argument, since no listed input exists) for every codomain,
+-- including @[]@. A nonempty domain with an empty codomain returns @[]@.
+--
+-- >>> length (enumFunctions ([] :: [Int]) [True, False])
+-- 1
+-- >>> length (enumFunctions ([] :: [Int]) ([] :: [Int]))
+-- 1
+-- >>> length (enumFunctions [False, True] ([] :: [Int]))
+-- 0
 enumFunctions :: (Eq a) => [a] -> [b] -> [a -> b]
-enumFunctions [] _ = []
+enumFunctions [] _ = [\x -> case x of {}]
 enumFunctions _ [] = []
 enumFunctions domain codomain@(defaultVal : _) =
   map

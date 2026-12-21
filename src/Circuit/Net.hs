@@ -196,6 +196,8 @@ type SMC w arr = Syntax (SigCompose :+: SigPar w :+: SigSwap w) arr
 -- 4
 -- >>> front (dagger (run (widen dm :: Net (,) (Dagger (->)) Int Int))) 10
 -- 4
+-- >>> front (run (widen (daggerSMC dm) :: Net (,) (Dagger (->)) Int Int)) 10
+-- 4
 widen :: SMC w arr a b -> Net w arr a b
 widen (Lift f) = Lift f
 widen (Oper op) = case op of
@@ -206,9 +208,11 @@ widen (Oper op) = case op of
 -- | Mirror an 'SMC' built over @Dagger@.
 --
 -- Reverses composition, daggers each Lifted arrow, and leaves 'Circuit.Tensor.tensor'
--- and 'Circuit.Tensor.braid' self-dual. This is the structural dagger of the SMC
--- layer; it has no caller in the repo or downstream clients, and remains
--- exported as a syntax mirror of 'Circuit.Bimonoid.dagger'.
+-- and 'Circuit.Tensor.braid' self-dual. This is the constraint-free structural
+-- dagger of the SMC layer: it works with ordinary lifted @Dagger (->)@ arrows.
+-- For an 'SMC' term, `widen . daggerSMC` mirrors it inside 'Net'; for a
+-- 'Dagger' arrow evaluated out of an SMC or Net term, 'Circuit.Bimonoid.dagger'
+-- swaps the forward and backward directions.
 daggerSMC ::
   forall w arr a b.
   SMC w (Dagger arr) a b ->

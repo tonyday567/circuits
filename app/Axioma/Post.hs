@@ -4,7 +4,7 @@ module Axioma.Post
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom, enumFunctions)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom, enumFunctions, pairBoolFns, pairDoubleFns)
 import Circuit.Post
 import Control.Monad (when)
 import Data.Tuple (Solo)
@@ -157,10 +157,20 @@ postAxioms =
          in (toPosts <$> fromPosts [p]) == Right [expected]
       ),
     assert
-      "enumFunctions documents the empty-domain contract (no functions; empty codomain also empty)"
-      ( null (enumFunctions ([] :: [Int]) [True, False])
-          && null (enumFunctions ([] :: [Int]) ([] :: [Int]))
+      "enumFunctions cardinality is |codomain|^|domain|, including one empty-domain function and 0^0 = 1"
+      ( length (enumFunctions ([] :: [Int]) [True, False]) == 1
+          && length (enumFunctions ([] :: [Int]) ([] :: [Int])) == 1
+          && length (enumFunctions [False, True] ([] :: [Int])) == 0
           && length (enumFunctions [()] [True, False]) == 2
+          && length (enumFunctions [False, True] [False, True]) == 4
+      ),
+    assert
+      "pair function enumerators follow the empty-domain cardinality (0 -> 1)"
+      ( length (pairBoolFns ([] :: [Int])) == 1
+          && length (pairDoubleFns ([] :: [Int])) == 1
+          && length (pairBoolFns "a") == 2
+          && length (pairBoolFns "ac") == 16
+          && length (pairDoubleFns "ac") == 16
       )
   ]
 

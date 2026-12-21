@@ -5,9 +5,9 @@ module Axioma.Syntax
 where
 
 import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, assertIO, checkAxiom, runAxiomWith, silent)
-import Circuit.Bimonoid (Dagger (..))
+import Circuit.Bimonoid (Dagger (..), dagger)
 import Circuit.Category (K (..), id, (.))
-import Circuit.Net (SMC, daggerSMC)
+import Circuit.Net (Net, SMC, daggerSMC, widen)
 import Circuit.Syntax
 import Circuit.Tensor (SemiTensor (..), Symmetric (..))
 import Circuit.Trace (FreeTrace)
@@ -63,12 +63,21 @@ emptyWitnessFails = do
   nonEmpty <- runAxiomWith silent (Axiom "nonempty-witness" "all over one input" (\n -> n == (1 :: Int)) [1])
   pure (not empty && nonEmpty)
 
--- | The kept daggerSMC mirror reverses composition and daggers each Lift.
+-- | The kept daggerSMC mirror reverses composition and daggers each Lift;
+-- @widen . daggerSMC@ mirrors an SMC term inside Net and agrees with
+-- 'dagger' over the evaluated 'Dagger' arrow.
 daggerSMCOk :: Bool
 daggerSMCOk =
-  let d = Lift (Dagger (+ 1) (subtract 1)) :: SMC (,) (Dagger (->)) Int Int
+  let d =
+        Lift (Dagger (+ 1) (subtract 1))
+          . Lift (Dagger (* 2) (`div` 2)) ::
+          SMC (,) (Dagger (->)) Int Int
       mirrored = eval (daggerSMC d)
-   in front mirrored 5 == 4 && back mirrored 4 == 5
+      widened = run (widen (daggerSMC d) :: Net (,) (Dagger (->)) Int Int)
+   in front mirrored 10 == 4
+        && back mirrored 5 == 11
+        && front widened 10 == 4
+        && front (dagger (eval d)) 10 == 4
 
 syntaxAxioms :: [Axiom]
 syntaxAxioms =
