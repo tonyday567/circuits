@@ -14,10 +14,19 @@
 --
 -- 'CopyT', 'DiscardT', 'MergeT' and 'ZeroT' are the dictionaries for copying,
 -- discarding, merging and introducing channel objects over a wiring tensor.
--- 'BimonoidT' bundles all four capabilities and is the precondition for
--- 'Circuit.Net.daggerNet'. The pair API — 'Copy', 'Discard', 'Merge', 'Zero'
--- and 'Bimonoid', with their lower-case methods — is derived at @(,)@; it adds
--- no second dictionary route.
+-- 'BimonoidT' bundles all four capabilities. The pair API — 'Copy', 'Discard',
+-- 'Merge', 'Zero' and 'Bimonoid', with their lower-case methods — is derived
+-- at @(,)@; it adds no second dictionary route. Bare names are the @(,)@
+-- specialisation and @*T@ names quantify over the tensor.
+--
+-- Laws (instance obligations, not checked by the class): 'copyT' and
+-- 'discardT' form a comonoid relative to the tensor's braiding and unitors
+-- (coassociative, cocommutative where 'braid' exists, 'discardT' the counit);
+-- 'mergeT' and 'zeroT' form a monoid relative to the tensor's associator and
+-- unitors (commutativity is an instance property, not a class requirement);
+-- compatibility of the two (copy/zero and discard/merge homomorphisms) is
+-- also an instance obligation. Numeric carriers use addition and zero;
+-- floating-point addition is only approximately associative.
 --
 -- The module also hosts the free dagger category (@Dagger@, 'dagger'): a value
 -- pairs a forward arrow with a backward arrow, composition runs covariant
@@ -43,10 +52,8 @@ module Circuit.Bimonoid
     -- * Free-syntax signatures
     SigCopy (..),
     SigDiscard (..),
-    SigCopyDiscard,
     SigMerge (..),
     SigZero (..),
-    SigMergeZero,
 
     -- * Tensor-generic capabilities
     CopyT (..),
@@ -228,8 +235,12 @@ class DiscardT t arr a where
 
 -- | All four structural capabilities over one wiring tensor.
 --
--- This remains a class rather than a tuple synonym so 'Circuit.Net.daggerNet'
--- can quantify over it for every channel object.
+-- This is a constraint synonym implemented as an empty class with a blanket
+-- instance: one quantified constraint can carry all four dictionaries. It
+-- imposes no law and no compatibility check; see the module header for the
+-- laws instances are expected to obey. GHC also accepts four separate
+-- quantified constraints, and universal-only quantification remains limited
+-- to base arrows with instances for every object.
 class (CopyT t arr a, DiscardT t arr a, MergeT t arr a, ZeroT t arr a) => BimonoidT t arr a
 
 instance (CopyT t arr a, DiscardT t arr a, MergeT t arr a, ZeroT t arr a) => BimonoidT t arr a
@@ -370,13 +381,19 @@ instance (OuterSwap t arr) => OuterSwap t (Dagger arr) where
 
 -- $copy-discard-design
 --
--- Copy/discard is not an ambient assumption on @(->)@.  The exponential
--- slice makes copying an explicit capability: a value of type @!A@ carries
--- a witness, and unmarked @A@ cannot be copied silently.
+-- The free-syntax copy and discard rows ('SigCopy', 'SigDiscard') require a
+-- 'CopyT' / 'DiscardT' dictionary at construction or fold time; the
+-- dictionaries below are that explicit capability for selected base types.
 --
--- The instances below are the concrete copyable types used in the repo and
--- tests.  Adding a new copyable type requires an explicit instance rather
--- than a default structural rule.
+-- Two limits are worth stating plainly. First, the base arrow @(->)@ is
+-- unrestricted: @Lift (\x -> (x, x))@ copies any value without a 'CopyT'
+-- instance, so nothing stops silent copying at the base category. Second,
+-- this is unrelated to @Circuit.Linear@'s @!A@ / 'Circuit.Linear.Bang',
+-- which is a separate exponential subsystem in another module.
+--
+-- The instances below are a deliberately finite list of copyable carriers
+-- used in the repo and tests. Adding a new carrier requires an explicit
+-- instance rather than a default structural rule.
 
 -- | Unit trivially copies and discards.
 --
@@ -499,9 +516,6 @@ instance Algebra (SigDiscard w) arr arr' where
   type Ctx (SigDiscard w) arr arr' = ()
   alg emb _ SigDiscard = emb (discardT @w)
 
--- | Comonoid operations: copy and discard.
-type SigCopyDiscard w = SigCopy w :+: SigDiscard w
-
 -- | Plus: the multiplication half of the monoid.
 --
 -- The constructor carries a 'MergeT' constraint on the wiring tensor @w@,
@@ -527,9 +541,6 @@ data SigZero (w :: Type -> Type -> Type) arr rec a b where
 instance Algebra (SigZero w) arr arr' where
   type Ctx (SigZero w) arr arr' = ()
   alg emb _ SigZero = emb (zeroT @w)
-
--- | Monoid operations: merge and zero.
-type SigMergeZero w = SigMerge w :+: SigZero w
 
 -- | @K m@ copies and discards structurally: duplication and weakening are
 -- performed in the monad around the unchanged value.

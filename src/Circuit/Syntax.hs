@@ -41,9 +41,20 @@
 -- * @Free@ — free category (this module)
 -- * @Knot t@ — one-knot normal form (in "Circuit.Trace")
 -- * @Net w@ — free symmetric monoidal category with bimonoid (in "Circuit.Net")
+-- * @SMC w@ — free symmetric monoidal category (in "Circuit.Net",
+--   'Law' = 'Circuit.Tensor.Symmetric')
+-- * @FreeTrace t@ — free traced category (in "Circuit.Trace",
+--   'Law' = 'Circuit.Traced.Trace')
 --
--- The @SMC@ and 'Circuit.Trace.FreeTrace' syntax types have no 'Layer'
--- instance; fold them with 'eval' or 'evalInto'.
+-- The @SMC@, @FreeTrace@ and @Net@ instances all use @bind = evalInto@.
+-- Their @bind unit = id@ law holds only up to structural unfolding: the
+-- fold turns structural syntax rows into the target category's operations
+-- (or into 'Lift's for @Net@), so it need not preserve the syntax tree.
+--
+-- 'Layer' and 'Free' live here rather than in "Circuit.Category" because
+-- 'Free' carries lifted 'Assoc'/'OuterSwap'/'Strength'/'Trace' instances and
+-- so depends on "Circuit.Traced", which itself imports "Circuit.Category";
+-- moving them down would create an import cycle.
 --
 -- 'Law' says what the /target/ category must satisfy to receive a 'bind'
 -- fold, and hence what the /base/ category must satisfy for a same-category
@@ -79,8 +90,6 @@ module Circuit.Syntax
     SigCompose (..),
 
     -- * Free-layer / free-forgetful adjunction tower
-    Cat2,
-    (:~>),
     Layer (..),
 
     -- * Free category (Layer example)

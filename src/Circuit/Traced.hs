@@ -29,8 +29,9 @@
 --
 -- 'outerSwap' here is the outer
 -- swap @t a (t b c) -> t b (t a c)@; the symmetric braiding @t a b -> t b a@
--- lives in Circuit.Tensor as braid. Where both structures exist,
--- @outerSwap = assoc' .> tensor braid id .> assoc@.
+-- and the derived 'Circuit.Tensor.innerSwap' live in Circuit.Tensor, which
+-- imports this module (so they cannot be defined here without a cycle).
+-- Where both structures exist, @outerSwap = assoc' .> tensor braid id .> assoc@.
 --
 -- @t@ and @arr@ are monomorphic at 'Type' so that downstream type-family
 -- carriers (for example in @circuits-chu@) can write explicit signatures.
@@ -68,9 +69,10 @@ import Prelude hiding (id, (.))
 -- structure. This is the first layer that traced categories inherit as a
 -- superclass.
 --
--- Direction note: 'assoc' and 'Circuit.Tensor.reassocR' nest right;
--- 'assoc'' and 'Circuit.Tensor.reassocL' nest left. The @reassoc@ names
--- describe the resulting tree, not the prime convention.
+-- Direction note: 'assoc' nests right (@t (t a b) c -> t a (t b c)@) and
+-- 'assoc'' nests left; the prime follows the usual inverse convention.
+-- 'Tensor' no longer exports separate pair/either reassociation helpers:
+-- these class methods are the single spelling, at every tensor.
 --
 -- The previous quantified superclass that stated closure of an object
 -- constraint under the tensor has been removed along with the @Ob@
@@ -417,8 +419,10 @@ instance Trace Either (->) where
 -- third feedback peer after @(,)@ and 'Either'.
 --
 -- The loop is iteration, not a lazy knot, so unlike the @(,)@ instance it
--- needs no 'Control.Monad.Fix.mfix'.  Following the Either precedent there
--- is no @K m@ instance: effectful iteration over @These@ has no caller yet.
+-- needs no 'Control.Monad.Fix.mfix'.  Unlike @Either@ (which has a @K m@
+-- instance below), there is no @Trace These (K m)@ instance yet: effectful
+-- iteration over @These@ has no caller.  Such an instance would be
+-- implementable for any 'Monad' with the same iterative loop.
 --
 -- >>> :{
 -- let step = \case

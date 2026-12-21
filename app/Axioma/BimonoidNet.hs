@@ -8,8 +8,9 @@
 -- change its result, because 'SigMerge' is commutative and associative and
 -- 'SigCopy' with 'SigDiscard' is the identity. Concrete folds, sharded
 -- fan-outs, regrouping, and copy/discard are checked on sums of 'Integer'
--- under @(+)@, together with universal dagger-duality witnesses on a phantom
--- arrow.
+-- under @(+)@, and wiring-level 'Net' terms (copy, tensor, braid, merge, and
+-- a fan-out/shard pipeline) are built with the structural instances and
+-- evaluated through 'run'.
 --
 -- Mutation note ⟜ The negative-control row is the falsifier. A merge that
 -- keeps its left operand has the same channel type but is not a commutative
@@ -21,12 +22,11 @@ module Axioma.BimonoidNet
 where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
-import Circuit.Bimonoid (Copy, CopyT (..), Dagger (..), Discard, DiscardT (..), MergeT (..), SigCopy (..), SigDiscard (..), SigMerge (..), SigZero (..), ZeroT (..))
+import Circuit.Bimonoid (Copy, CopyT (..), Discard, DiscardT (..), copy, merge)
 import Circuit.Category (Category (..), (.>))
-import Circuit.Net (Net, SigPar (..), daggerNet)
-import Circuit.Syntax (Syntax (..), run, (:+:) (..))
-import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor, Unit, Unital (..))
-import Circuit.Traced (Assoc (..))
+import Circuit.Net (Net, copyNet, discardNet, mergeNet, parNet, zeroNet)
+import Circuit.Syntax (Layer (..), Syntax (..), bind, run)
+import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor)
 import Control.Monad (when)
 import Data.List (foldl')
 import Prelude hiding (id, (.))
@@ -36,23 +36,19 @@ import Prelude hiding (id, (.))
 -- ---------------------------------------------------------------------------
 
 -- | @SigCompose :+: SigPar :+: SigSwap :+: SigCopy :+: SigDiscard :+: SigMerge
--- :+: SigZero@ — a row is an 'Oper' at a fixed injection depth.
+-- :+: SigZero@ — a row is an 'Oper' at a fixed injection depth; the smart
+-- constructors hide that depth.
 copyRow :: (Copy (->) a) => Net (,) (->) a (a, a)
-copyRow = Oper (R (R (R (L SigCopy))))
+copyRow = copyNet
 
 discardRow :: (Discard (->) a) => Net (,) (->) a ()
-discardRow = Oper (R (R (R (R (L SigDiscard)))))
+discardRow = discardNet
 
 mergeRow :: Net (,) (->) (Integer, Integer) Integer
-mergeRow = Oper (R (R (R (R (R (L SigMerge))))))
+mergeRow = mergeNet
 
 zeroRow :: Net (,) (->) () Integer
-zeroRow = Oper (R (R (R (R (R (R SigZero))))))
-
--- | Parallel composition on 'Net' is the 'SigPar' row; there is no
--- @Tensor (,) (Net …)@ instance to call.
-parNet :: Net (,) (->) a b -> Net (,) (->) c d -> Net (,) (->) (a, c) (b, d)
-parNet f g = Oper (R (L (SigPar f g)))
+zeroRow = zeroNet
 
 -- | Copy, keep one copy, discard the other: the composite the shard shape
 -- leans on when it says a token belongs to exactly one shard.
@@ -121,108 +117,47 @@ regroupOk = and [treeShape (a <> b <> c) == run mergeRow (run mergeRow (treeShap
     splits = [(take i corpus, take j (drop i corpus), drop (i + j) corpus) | i <- [0, 16, 32], j <- [16, 32, 48], i + j <= length corpus]
 
 -- ---------------------------------------------------------------------------
--- universal daggerNet witnesses
+-- wiring-level Net oracles
 -- ---------------------------------------------------------------------------
 
--- | A phantom arrow carries only a row name. Its dictionaries are universal in
--- both tensor and object, so the polymorphic 'daggerNet' fold is checked without
--- depending on any concrete base semantics.
-newtype Phantom a b = Phantom String
-  deriving (Eq)
+-- | The structural instances produce the same free syntax the raw rows spell.
+netCopyOk :: Bool
+netCopyOk = run (copy :: Net (,) (->) Integer (Integer, Integer)) 5 == (5, 5)
 
-sameDagger :: Dagger Phantom a b -> Dagger Phantom a b -> Bool
-sameDagger (Dagger (Phantom f) (Phantom b)) (Dagger (Phantom f') (Phantom b')) =
-  f == f' && b == b'
+netTensorOk :: Bool
+netTensorOk =
+  run (tensor (Lift (+ 1)) (Lift (* 2)) :: Net (,) (->) (Integer, Integer) (Integer, Integer)) (3, 4)
+    == (4, 8)
 
-instance Category Phantom where
-  id = Phantom "id"
-  Phantom f . Phantom g = Phantom (f <> " . " <> g)
+netBraidOk :: Bool
+netBraidOk =
+  run (braid :: Net (,) (->) (Integer, Integer) (Integer, Integer)) (3, 4) == (4, 3)
 
-instance Assoc w Phantom where
-  assoc = Phantom "assoc"
-  assoc' = Phantom "assoc'"
+-- | Fan-in pipeline from rows: split a value on two lanes, transform each
+-- lane, then merge.
+netFanInPipelineOk :: Bool
+netFanInPipelineOk =
+  run fanIn 5 == 16
+  where
+    fanIn :: Net (,) (->) Integer Integer
+    fanIn = copy .> tensor (Lift (+ 1)) (Lift (* 2)) .> merge
 
-instance Unital w Phantom where
-  unitl = Phantom "unitl"
-  unitl' = Phantom "unitl'"
-  unitr = Phantom "unitr"
-  unitr' = Phantom "unitr'"
+-- | Equal fan-out/fan-in pipeline: copy, keep both lanes through a braid and
+-- a parallel identity, and merge back.
+netShardPipelineOk :: Bool
+netShardPipelineOk =
+  run shard 7 == 14
+  where
+    shard :: Net (,) (->) Integer Integer
+    shard = copy .> tensor (Lift id) (Lift id) .> braid .> merge
 
-instance SemiTensor w Phantom where
-  tensor (Phantom f) (Phantom g) = Phantom ("tensor " <> f <> " " <> g)
-
-instance Tensor w Phantom
-
-instance Symmetric w Phantom where
-  braid = Phantom "braid"
-
-instance CopyT w Phantom a where
-  copyT = Phantom "copy"
-
-instance DiscardT w Phantom a where
-  discardT = Phantom "discard"
-
-instance MergeT w Phantom a where
-  mergeT = Phantom "merge"
-
-instance ZeroT w Phantom a where
-  zeroT = Phantom "zero"
-
-universalCopyRow :: Net w (Dagger Phantom) a (w a a)
-universalCopyRow = Oper (R (R (R (L SigCopy))))
-
-universalDiscardRow :: Net w (Dagger Phantom) a (Unit w)
-universalDiscardRow = Oper (R (R (R (R (L SigDiscard)))))
-
-universalMergeRow :: Net w (Dagger Phantom) (w a a) a
-universalMergeRow = Oper (R (R (R (R (R (L SigMerge))))))
-
-universalZeroRow :: Net w (Dagger Phantom) (Unit w) a
-universalZeroRow = Oper (R (R (R (R (R (R SigZero))))))
-
-universalCopySwapOk :: Bool
-universalCopySwapOk =
-  sameDagger
-    (run (daggerNet (universalCopyRow @(,) @Integer)))
-    (Dagger (Phantom "merge") (Phantom "copy"))
-
-universalCopyInvolutionOk :: Bool
-universalCopyInvolutionOk =
-  let n = universalCopyRow @(,) @Integer
-   in sameDagger (run (daggerNet (daggerNet n))) (run n)
-
-universalDiscardSwapOk :: Bool
-universalDiscardSwapOk =
-  sameDagger
-    (run (daggerNet (universalDiscardRow @(,) @Integer)))
-    (Dagger (Phantom "zero") (Phantom "discard"))
-
-universalDiscardInvolutionOk :: Bool
-universalDiscardInvolutionOk =
-  let n = universalDiscardRow @(,) @Integer
-   in sameDagger (run (daggerNet (daggerNet n))) (run n)
-
-universalMergeSwapOk :: Bool
-universalMergeSwapOk =
-  sameDagger
-    (run (daggerNet (universalMergeRow @(,) @Integer)))
-    (Dagger (Phantom "copy") (Phantom "merge"))
-
-universalMergeInvolutionOk :: Bool
-universalMergeInvolutionOk =
-  let n = universalMergeRow @(,) @Integer
-   in sameDagger (run (daggerNet (daggerNet n))) (run n)
-
-universalZeroSwapOk :: Bool
-universalZeroSwapOk =
-  sameDagger
-    (run (daggerNet (universalZeroRow @(,) @Integer)))
-    (Dagger (Phantom "discard") (Phantom "zero"))
-
-universalZeroInvolutionOk :: Bool
-universalZeroInvolutionOk =
-  let n = universalZeroRow @(,) @Integer
-   in sameDagger (run (daggerNet (daggerNet n))) (run n)
+-- | @bind unit@ on 'Net' typechecks once the target row has the structural
+-- instances; the fold turns structural rows into 'Lift's, so it agrees by
+-- value rather than syntactically.
+netBindUnitOk :: Bool
+netBindUnitOk =
+  run ((bind unit (copy :: Net (,) (->) Integer (Integer, Integer))) :: Net (,) (->) Integer (Integer, Integer)) 5
+    == (5, 5)
 
 bimonoidNetAxioms :: [Axiom]
 bimonoidNetAxioms =
@@ -232,14 +167,12 @@ bimonoidNetAxioms =
     assert "zero is the empty sum for every shape" zeroOk,
     assert "negative control (named left-biased counterexample): the left-biased merge disagrees (the oracle has teeth)" mutantDisagreesOk,
     assert "regrouping the fan-in does not change the result" regroupOk,
-    assert "daggerNet swaps universal copy and merge rows" universalCopySwapOk,
-    assert "daggerNet is involutive on a universal copy row" universalCopyInvolutionOk,
-    assert "daggerNet swaps universal discard and zero rows" universalDiscardSwapOk,
-    assert "daggerNet is involutive on a universal discard row" universalDiscardInvolutionOk,
-    assert "daggerNet swaps universal merge and copy rows" universalMergeSwapOk,
-    assert "daggerNet is involutive on a universal merge row" universalMergeInvolutionOk,
-    assert "daggerNet swaps universal zero and discard rows" universalZeroSwapOk,
-    assert "daggerNet is involutive on a universal zero row" universalZeroInvolutionOk
+    assert "Net CopyT instance runs copy as a free wiring row" netCopyOk,
+    assert "Net SemiTensor instance runs tensor on lanes" netTensorOk,
+    assert "Net Symmetric instance runs braid on lanes" netBraidOk,
+    assert "Net fan-in pipeline built from rows evaluates to the arithmetic result" netFanInPipelineOk,
+    assert "Net shard pipeline built from rows evaluates to twice the input" netShardPipelineOk,
+    assert "bind unit on Net typechecks with the structural instances and agrees by value" netBindUnitOk
   ]
 
 bimonoidNetTopic :: Verbosity -> IO [Bool]

@@ -43,7 +43,7 @@ module Circuit.Trace
 where
 
 import Circuit.Category (Category (..), (.>))
-import Circuit.Syntax (Algebra (..), Layer (..), SigCompose (..), Syntax (..), (:+:) (..), (:~>))
+import Circuit.Syntax (Algebra (..), Layer (..), SigCompose (..), Syntax (..), evalInto, (:+:) (..))
 import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Data.Bifunctor (Bifunctor (..))
 import Data.Kind (Type)
@@ -80,6 +80,18 @@ instance (Trace t arr') => Algebra (SigTrace t) arr arr' where
 
 -- | Free traced monoidal category over tensor @t@.
 type FreeTrace t arr = Syntax (SigCompose :+: SigTrace t) arr
+
+-- | 'FreeTrace' is a 'Layer': the target must carry 'Trace' in @t@, no
+-- extra source constraints are needed, and 'bind' is 'evalInto'.
+--
+-- The @bind unit = id@ law holds only up to structural unfolding: the fold
+-- interprets a @SigTrace@ node with the target's 'trace' rather than
+-- preserving the syntax node.
+instance Layer (Syntax (SigCompose :+: SigTrace t)) where
+  type Law (Syntax (SigCompose :+: SigTrace t)) arr' = Trace t arr'
+  type Bind (Syntax (SigCompose :+: SigTrace t)) arr = ()
+  unit = Lift
+  bind = evalInto
 
 -- Instances for the free traced category
 
@@ -222,8 +234,10 @@ instance (Strength t arr) => Strength t (Knot t arr) where
 -- | Lift 'Trace' through @Knot@.
 --
 -- 'trace' wraps a body as a @Knot@; tracing a @Knot@ reassociates its two
--- channels into one — vanishing (b) again.
-instance (Trace t arr) => Trace t (Knot t arr) where
+-- channels into one — vanishing (b) again. The context needs only
+-- 'Strength' in the base arrow: no base 'Trace' is called, because the
+-- result stays a single @Knot@.
+instance (Strength t arr) => Trace t (Knot t arr) where
   trace (Arr f) = Knot f
   trace (Knot f) = Knot (assoc .> f .> assoc')
 
@@ -243,7 +257,7 @@ instance Layer (Knot t) where
 
   bind ::
     (Law (Knot t) arr') =>
-    (arr :~> arr') ->
+    (forall x y. arr x y -> arr' x y) ->
     Knot t arr a b ->
     arr' a b
   bind h (Arr f) = h f

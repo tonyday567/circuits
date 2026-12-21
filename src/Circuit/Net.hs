@@ -27,15 +27,24 @@
 -- base-arrow body.
 --
 -- The bimonoid rows are the dagger's fixed structure: they live in
--- "Circuit.Bimonoid" alongside the @Dagger@ type, and 'Bm.BimonoidT' is
--- exactly the precondition that lets 'Net' dagger bimonoid rows over
--- @Dagger arr@ (see 'daggerNet').
+-- "Circuit.Bimonoid" alongside the @Dagger@ type. The dagger of a diamond
+-- is the mirror image of the wiring, but 'Net' itself carries no dagger
+-- mirror; 'Dagger' in "Circuit.Bimonoid" supplies the pair-swap along with
+-- its bimonoid interlock instances.
 --
 -- @
 -- Free = Lift + Compose
 -- SMC  = Free + Par + Swap
 -- Net  = SMC + Copy + Discard + Plus + Zero
 -- @
+--
+-- 'Net' is a usable free syntax: the structural classes ('Unital', 'Assoc',
+-- 'SemiTensor', 'Tensor', 'Symmetric', and the bimonoid 'CopyT' / 'DiscardT' /
+-- 'MergeT' / 'ZeroT') have instances on @Net w arr@ lifted from the base
+-- arrow @arr@, and the smart constructors ('copyNet', 'discardNet',
+-- 'mergeNet', 'zeroNet', 'parNet', 'swapNet') spell the raw rows.
+-- 'SMC' and 'FreeTrace' also carry 'Layer' instances; see 'Circuit.Syntax'
+-- for the @bind unit@ caveat.
 --
 -- 'run' on a concrete @Net w arr@ term interprets it to a plain @arr@
 -- arrow; @'evalInto' 'Lift'@ (or 'melt') reinterprets the structural rows
@@ -45,12 +54,17 @@ module Circuit.Net
   ( -- * Net
     Net,
 
+    -- * Smart constructors
+    copyNet,
+    discardNet,
+    mergeNet,
+    zeroNet,
+    parNet,
+    swapNet,
+
     -- * Conversion
     widen,
     melt,
-
-    -- * Dagger
-    daggerNet,
 
     -- * Symmetric-monoidal layer
     SMC,
@@ -65,14 +79,17 @@ module Circuit.Net
 where
 
 import Circuit.Bimonoid
-  ( Dagger (..),
+  ( CopyT (..),
+    Dagger (..),
+    DiscardT (..),
+    MergeT (..),
     SigCopy (..),
     SigDiscard (..),
     SigMerge (..),
     SigZero (..),
+    ZeroT (..),
     dagger,
   )
-import Circuit.Bimonoid qualified as Bm
 import Circuit.Category (Category (..))
 import Circuit.Syntax
   ( Algebra (..),
@@ -82,9 +99,8 @@ import Circuit.Syntax
     eval,
     evalInto,
     (:+:) (..),
-    (:~>),
   )
-import Circuit.Tensor (SemiTensor, Symmetric, Tensor, Unital)
+import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor, Unit, Unital (..))
 import Circuit.Tensor qualified as T
 import Circuit.Trace (FreeTrace)
 import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
@@ -146,6 +162,9 @@ type SMC w arr = Syntax (SigCompose :+: SigPar w :+: SigSwap w) arr
 
 -- | Include an 'SMC' circuit into 'Net'.
 --
+-- Naming caveat: @widen@ widens the signature sum from 'SMC' rows to 'Net'
+-- rows; the name is kept for 0.3.0.0.
+--
 -- The injection recurses through the SMC signature sum and rebuilds each node
 -- in the larger 'Net' signature sum.  Composing with @'evalInto' 'Lift'@ in
 -- the other direction — projecting the bimonoid rows back to lifted arrows —
@@ -188,7 +207,8 @@ widen (Oper op) = case op of
 --
 -- Reverses composition, daggers each Lifted arrow, and leaves 'Circuit.Tensor.tensor'
 -- and 'Circuit.Tensor.braid' self-dual. This is the structural dagger of the SMC
--- layer that 'daggerNet' inlines.
+-- layer; it has no caller in the repo or downstream clients, and remains
+-- exported as a syntax mirror of 'Circuit.Bimonoid.dagger'.
 daggerSMC ::
   forall w arr a b.
   SMC w (Dagger arr) a b ->
@@ -273,35 +293,110 @@ instance (Category arr) => Category (Net w arr) where
   id = Lift id
   f . g = Oper (L (SigCompose f g))
 
--- | Mirror a 'Net' over @Dagger@.
+-- | Copy row: the contraction half of the comonoid.
+copyNet :: (CopyT w arr a) => Net w arr a (w a a)
+copyNet = Oper (R (R (R (L SigCopy))))
+{-# INLINE copyNet #-}
+
+-- | Discard row: the weakening half of the comonoid.
+discardNet :: (DiscardT w arr a) => Net w arr a (Unit w)
+discardNet = Oper (R (R (R (R (L SigDiscard)))))
+{-# INLINE discardNet #-}
+
+-- | Merge row: the multiplication half of the monoid.
+mergeNet :: (MergeT w arr a) => Net w arr (w a a) a
+mergeNet = Oper (R (R (R (R (R (L SigMerge))))))
+{-# INLINE mergeNet #-}
+
+-- | Zero row: the unit half of the monoid.
+zeroNet :: (ZeroT w arr a) => Net w arr (Unit w) a
+zeroNet = Oper (R (R (R (R (R (R SigZero))))))
+{-# INLINE zeroNet #-}
+
+-- | Parallel composition row.
+parNet :: Net w arr a b -> Net w arr c d -> Net w arr (w a c) (w b d)
+parNet f g = Oper (R (L (SigPar f g)))
+{-# INLINE parNet #-}
+
+-- | Symmetry row.
+swapNet :: Net w arr (w a b) (w b a)
+swapNet = Oper (R (R (L SigSwap)))
+{-# INLINE swapNet #-}
+
+-- ** Structural instances
+
+-- | 'Unital' for 'Net' is the lifted base unitors.
+instance (Category arr, Unital w arr) => Unital w (Net w arr) where
+  unitl = Lift unitl
+  {-# INLINE unitl #-}
+  unitl' = Lift unitl'
+  {-# INLINE unitl' #-}
+  unitr = Lift unitr
+  {-# INLINE unitr #-}
+  unitr' = Lift unitr'
+  {-# INLINE unitr' #-}
+
+-- | 'Assoc' for 'Net' is the lifted base associator.
+instance (Category arr, Assoc w arr) => Assoc w (Net w arr) where
+  assoc = Lift assoc
+  {-# INLINE assoc #-}
+  assoc' = Lift assoc'
+  {-# INLINE assoc' #-}
+
+-- | 'SemiTensor' for 'Net' builds a 'SigPar' node.
+instance (Category arr, Assoc w arr) => SemiTensor w (Net w arr) where
+  tensor f g = Oper (R (L (SigPar f g)))
+  {-# INLINE tensor #-}
+
+-- | 'Tensor' for 'Net' combines the lifted unitors and 'SigPar'.
+instance (Category arr, Tensor w arr) => Tensor w (Net w arr)
+
+-- | 'Symmetric' for 'Net' builds a 'SigSwap' node.
+instance (Category arr, Tensor w arr) => Symmetric w (Net w arr) where
+  braid = Oper (R (R (L SigSwap)))
+  {-# INLINE braid #-}
+
+-- | 'CopyT' for 'Net' builds a 'SigCopy' node from the base dictionary.
+instance (CopyT w arr a) => CopyT w (Net w arr) a where
+  copyT = Oper (R (R (R (L SigCopy))))
+  {-# INLINE copyT #-}
+
+-- | 'DiscardT' for 'Net' builds a 'SigDiscard' node from the base dictionary.
+instance (DiscardT w arr a) => DiscardT w (Net w arr) a where
+  discardT = Oper (R (R (R (R (L SigDiscard)))))
+  {-# INLINE discardT #-}
+
+-- | 'MergeT' for 'Net' builds a 'SigMerge' node from the base dictionary.
+instance (MergeT w arr a) => MergeT w (Net w arr) a where
+  mergeT = Oper (R (R (R (R (R (L SigMerge))))))
+  {-# INLINE mergeT #-}
+
+-- | 'ZeroT' for 'Net' builds a 'SigZero' node from the base dictionary.
+instance (ZeroT w arr a) => ZeroT w (Net w arr) a where
+  zeroT = Oper (R (R (R (R (R (R SigZero))))))
+  {-# INLINE zeroT #-}
+
+-- ** Layer instance
+
+-- | 'SMC' is a 'Layer': the target must be 'Symmetric' in @w@, no extra
+-- source constraints are needed, and 'bind' is 'evalInto'.
 --
--- The dagger dualizes the bimonoid rows: @SigCopy@ becomes @SigMerge@,
--- @SigDiscard@ becomes @SigZero@, and vice versa.  Composition is reversed;
--- parallel composition and the braiding are self-dual.
---
--- This operation is total exactly when the base arrow carries a bimonoid
--- on the wiring tensor for every object, i.e. when
--- @'Bm.BimonoidT' w arr x@ holds for all @x@. The quantified class constraint
--- supplies the four dictionaries needed to re-emit each dual row at a
--- polymorphic channel type.
-daggerNet ::
-  forall w arr a b.
-  (forall x. Bm.BimonoidT w arr x) =>
-  Net w (Dagger arr) a b ->
-  Net w (Dagger arr) b a
-daggerNet (Lift d) = Lift (dagger d)
-daggerNet (Oper op) = case op of
-  L (SigCompose g f) -> Oper (L (SigCompose (daggerNet f) (daggerNet g)))
-  R (L (SigPar f g)) -> Oper (R (L (SigPar (daggerNet f) (daggerNet g))))
-  R (R (L SigSwap)) -> Oper (R (R (L SigSwap)))
-  R (R (R (L SigCopy))) -> Oper (R (R (R (R (R (L SigMerge))))))
-  R (R (R (R (L SigDiscard)))) -> Oper (R (R (R (R (R (R SigZero))))))
-  R (R (R (R (R (L SigMerge))))) -> Oper (R (R (R (L SigCopy))))
-  R (R (R (R (R (R SigZero))))) -> Oper (R (R (R (R (L SigDiscard)))))
+-- The @bind unit = id@ law holds only up to structural unfolding: the target
+-- row unfolds 'SigPar' and 'SigSwap' into 'Circuit.Tensor.tensor' and
+-- 'Circuit.Tensor.braid', while the source keeps the syntax nodes.
+instance Layer (Syntax (SigCompose :+: SigPar w :+: SigSwap w)) where
+  type Law (Syntax (SigCompose :+: SigPar w :+: SigSwap w)) arr' = Symmetric w arr'
+  type Bind (Syntax (SigCompose :+: SigPar w :+: SigSwap w)) arr = ()
+  unit = Lift
+  bind = evalInto
 
 -- * Interpretation
 
 -- | Melt the structural rows of a 'Net' into the free traced syntax.
+--
+-- Naming caveat: @melt@ is the structural-row projection from 'Net' to
+-- 'FreeTrace'; the evocative name hides that it is a change of syntax layer
+-- rather than an evaluation. The name is kept for 0.3.0.0.
 --
 -- The interpretation from the free symmetric monoidal category with a
 -- bimonoid to the free traced monoidal category, at one tensor: structural
@@ -309,6 +404,10 @@ daggerNet (Oper op) = case op of
 -- operations wrapped in 'Lift'; @SigCompose@ uses the 'Category' instance
 -- of 'FreeTrace'. Totality is free — 'Net' has no feedback constructor, so
 -- the domain is a finite wiring tree and 'evalInto' is structural.
+--
+-- The 'Trace' constraint on @melt@ comes from the 'FreeTrace' evaluation
+-- context (its 'Algebra' for @SigTrace@ requires 'Trace' even when the
+-- term contains no feedback); the projection itself is feedback-free.
 --
 -- The agreement: for a concrete @n :: Net w arr a b@,
 -- @'run' n == 'eval' ('melt' n)@ — folding a net straight to the base
@@ -357,7 +456,7 @@ instance Layer (Syntax (SigCompose :+: SigPar w :+: SigSwap w :+: SigCopy w :+: 
   bind ::
     forall arr' arr a b.
     (Law (Syntax (SigCompose :+: SigPar w :+: SigSwap w :+: SigCopy w :+: SigDiscard w :+: SigMerge w :+: SigZero w)) arr') =>
-    (arr :~> arr') ->
+    (forall x y. arr x y -> arr' x y) ->
     Syntax (SigCompose :+: SigPar w :+: SigSwap w :+: SigCopy w :+: SigDiscard w :+: SigMerge w :+: SigZero w) arr a b ->
     arr' a b
   bind = evalInto
