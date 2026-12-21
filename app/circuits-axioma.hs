@@ -10,7 +10,6 @@ import Axioma.Linear (linearTopic)
 import Axioma.Machine (machineTopic)
 import Axioma.Poles (polesTopic)
 import Axioma.Post (postTopic)
-import Axioma.Pullback (pullbackTopic)
 import Axioma.SemiTensor (semiTensorTopic)
 import Axioma.Shared (sharedTopic)
 import Axioma.Syntax (syntaxTopic)
@@ -31,7 +30,6 @@ topics =
     ("machine", "Machine and channel oracles: runners, Step/Knot seam, Lens/Body observations, and effects", machineTopic),
     ("poles", "Poles oracles: memoryless channels and bodyAsStep", polesTopic),
     ("post", "Postal oracles: posts, ancestry, delivery, replies, and graphs", postTopic),
-    ("pullback", "Pullback oracles: chain rule under feedback for cotangent nets", pullbackTopic),
     ("shared", "Shared-medium scheduling, centrality, and Channel These oracles", sharedTopic),
     ("semitensor", "SemiTensor oracles: Const, the forgetful semigroupoidal tensor", semiTensorTopic),
     ("syntax", "Syntax oracles: free-layer beta, eta, and run/bind coherence", syntaxTopic),

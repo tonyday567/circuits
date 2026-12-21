@@ -148,17 +148,23 @@ innerSwap ((1, 2), 3 :: Int) :: ((Int, Int), Int)
   the tree, rather than normalising it to one loop.
 - `Knot` forgets the tree and hides the channel, retaining only `Arr` or one
   fused feedback knot.
-- `Net` is feedback-free symmetric-monoidal wiring with bimonoid rows. `melt`
-  maps it to `FreeTrace`, turning structural rows into opaque `Lift` arrows;
-  for a concrete `Net w arr` term `n`, `run n == eval (melt n)`.
+- `Net` is feedback-free symmetric-monoidal wiring with bimonoid rows. Its
+  structural class instances (`Tensor`, `Symmetric`, `CopyT`, `MergeT`, ...)
+  and smart constructors (`copyNet`, `mergeNet`, `parNet`, ...) make it usable
+  free syntax. `melt` maps it to `FreeTrace`, turning structural rows into
+  opaque `Lift` arrows; for a concrete `Net w arr` term `n`,
+  `run n == eval (melt n)`.
 - `Hyper` is the final continuation encoding. `encode` maps function-based
   `FreeTrace` into it, `observe` extracts a function, and
   `observe . encode = eval`. `runHyper` eliminates a `Hyper a a`; it is not the
   generic `run` fold.
 
 For `Syntax`, `eval` folds to the base arrow and `evalInto` to a chosen target.
-For any `Layer`, `unit` includes a generator, `run` folds within the base
-category, and `bind` folds through an arrow mapping to a lawful target.
+For any `Layer` (`Free`, `Knot`, `Net`, `SMC`, `FreeTrace`), `unit` includes a
+generator, `run` folds within the base category, and `bind` folds through an
+arrow mapping to a lawful target. For layers with structural rows, `bind unit`
+agrees by value (or up to structural unfolding), not syntactically.
+`Circuit.Axioma.Test` is the library's public oracle kit.
 
 Optional context: `Circuit.Uniform` carries the interface vocabulary
 (`Uniform`, `Pos`/`Dir`, `Dirichlet`, `Eval`); the Moore/Mealy universal

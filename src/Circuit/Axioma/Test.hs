@@ -1,7 +1,7 @@
 {-# LANGUAGE DataKinds #-}
-{-# OPTIONS_GHC -Wno-partial-fields #-}
 {-# LANGUAGE ExistentialQuantification #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# OPTIONS_GHC -Wno-partial-fields #-}
 
 -- | Shared oracle channels, command-line runners, and finite enumeration
 -- helpers for the @circuits-axioma*@ executables and downstream oracle

@@ -145,9 +145,13 @@ The representations make different trade-offs:
   hidden channel. `stepAsKnot` is total and lossless at the body level with no
   general inverse.
 - `Net` preserves symmetric-monoidal and bimonoid wiring as static inspectable
-  wiring, but has no feedback constructor. `melt` sends it to `FreeTrace`,
-  making structural rows opaque base arrows; for a concrete `Net w arr`
-  term `n`, the folds agree: `run n == eval (melt n)`.
+  wiring, but has no feedback constructor. It carries the structural class
+  instances (`Unital`, `Assoc`, `SemiTensor`, `Tensor`, `Symmetric`, `CopyT`,
+  `DiscardT`, `MergeT`, `ZeroT`) lifted from the base arrow, plus smart
+  constructors (`copyNet`, `discardNet`, `mergeNet`, `zeroNet`, `parNet`,
+  `swapNet`). `melt` sends it to `FreeTrace`, making structural rows opaque
+  base arrows; for a concrete `Net w arr` term `n`, the folds agree:
+  `run n == eval (melt n)`.
 - `Hyper` is a final continuation encoding. It supports composition and
   observation without exposing the initial syntax.
 
@@ -167,6 +171,12 @@ observe (encode (Lift (+1) :: FreeTrace (,) (->) Int Int)) 41
 The law behind this example is `observe . encode = eval`.
 
 ## Keep exploring
+
+`Circuit.Axioma.Test` is the public oracle/test kit for the `circuits-axioma`
+executable and downstream oracle executables (assertions, topics, finite
+enumeration). Every `Layer` instance (`Free`, `Knot`, `Net`, `SMC`,
+`FreeTrace`) exposes `unit` / `run` / `bind`; `bind unit` holds up to
+structural unfolding for layers with structural rows.
 
 The source Haddock contains executable examples and the design notes behind
 each boundary. [SKILL.md](SKILL.md) is the canonical agent cold start,

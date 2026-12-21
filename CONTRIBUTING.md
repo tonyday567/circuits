@@ -40,7 +40,7 @@ done
   version).
 - Put executable teaching examples in the owning module Haddock; keep the
   canonical anchors in `Circuit.Channel`, `Circuit.Traced`, `Circuit.Net`,
-  `Circuit.Hyper`, and `Circuit.Pullback` rather than duplicating a tutorial.
+  and `Circuit.Hyper` rather than duplicating a tutorial.
 - Update `readme.md` or `SKILL.md` when the public account changes, and add a
   `ChangeLog.md` entry for user-visible changes.
 - Keep `Circuit.Axioma.Test` and the Axioma topics as the executable oracle

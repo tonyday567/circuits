@@ -14,18 +14,32 @@ tensor structure, and channel-based machines.
   composition/trace syntax, `SigTrace` is its feedback signature, and `Knot` is
   the separate one-loop normal form.
 - `Circuit.Net` is abstract `SMC` syntax extended with bimonoid rows, with
-  `widen`, `melt`, `daggerNet`, `daggerSMC`, and exported `SigPar` / `SigSwap`.
+  `widen`, `melt`, `daggerSMC`, smart constructors (`copyNet`, `discardNet`,
+  `mergeNet`, `zeroNet`, `parNet`, `swapNet`), exported `SigPar` / `SigSwap`,
+  and structural instances (`Unital`, `Assoc`, `SemiTensor`, `Tensor`,
+  `Symmetric`, `CopyT`, `DiscardT`, `MergeT`, `ZeroT`). `daggerNet` is removed
+  (universal-only constraint, no usable `Dagger (->)` client).
+- `Layer` instances now cover `SMC` (`Law = Symmetric`), `FreeTrace` (`Law =
+  Trace`), `Net`, `Knot`, and `Free`; `bind = evalInto`, with `bind unit` up to
+  structural unfolding. The nested `Trace t (Knot t arr)` context is relaxed to
+  `Strength t arr`.
 - `Circuit.Bimonoid` makes `CopyT`, `DiscardT`, `MergeT`, and `ZeroT` the sole
   dictionaries. The `Copy`, `Discard`, `Merge`, `Zero`, and `Bimonoid` pair API
-  is derived at `(,)`; `BimonoidT` remains a class for `daggerNet`'s quantified
-  constraint. Dagger uses only the generic interlock, with no overlapping or
+  is derived at `(,)`; `BimonoidT` remains a constraint-synonym class over the
+  four dictionaries. Dagger uses only the generic interlock, with no overlapping or
   incoherent bimonoid instances. The row classes do not require a `Tensor`
   superclass, preserving arrows with explicitly constrained combinators such
   as `FinRel`.
 - `Circuit.Traced` owns `Assoc`, `OuterSwap`, `Strength`, and `Trace`.
   `Circuit.Tensor` provides the `Unital` / `SemiTensor` / `Tensor` /
-  `Symmetric` ladder, distributive and cocartesian structure, `Const`, `Bias`,
-  derived swaps, and `superpose`.
+  `Symmetric` ladder, `Distributive`, `Const` / `ConstInject`, `Bias`,
+  derived swaps, and `superpose`. The duplicate pair/either reassociation
+  helpers (`reassocL`, `reassocR`, `coassoc`, `coassoc'`), the `Cocartesian`
+  and `TheseElim` classes, and the doc-only Either wire helpers (`coseed`,
+  `coabsorbL/R`, `coreleaseL/R`) are removed; `Traced.Assoc` is the single
+  spelling. `Circuit.Bimonoid` drops the unused `SigCopyDiscard` /
+  `SigMergeZero` aliases; `Circuit.Category` drops `Co`; `Syntax` no longer
+  exports `Cat2` / `:~>`.
 - `Circuit.Category` adds local `K`, `CoK`, `BiK`, `Op`, `State` / `Store`,
   `Comonad`, `Dist`, and `FunctionLike`, with composition and application
   operators. `Circuit.Hyper` generalises hyperfunctions to `HyperA arr`, adds
@@ -58,15 +72,22 @@ tensor structure, and channel-based machines.
   `evalLinear`, and the exponential/bang families. `Circuit.Shared` adds
   scheduled shared-channel fusion, transcripts, and `SharedTrace` syntax.
 - `Circuit.Uncons` provides coinductive `Stream` and the `Uncons`, `Cons`, and
-  `Snoc` classes. `Circuit.Pullback` provides cotangent maps; `Circuit.Post`
-  provides generic posts, open-post replies, delivery, ancestry, and post
-  graphs.
+  `Snoc` classes. `Circuit.Post` provides generic posts, open-post replies,
+  ancestry, and stamp-polymorphic post graphs (`PostGraph stamp name p`,
+  generic `insertPost`/`fromPosts`, `nextStamp` for `Natural` graphs).
+  `deliversTo` moved to free-agent; `Circuit.Pullback` moved to
+  circuits-diff as `Circuit.Diff.Pullback`. Post graphs keep set semantics and
+  canonicalise relations (duplicates collapse, sorted on `toPosts`).
 
 *Removals and migration*
 
 - `Post` no longer carries a separate `channel` field or `mkChannelPost`
-  constructor. Seat and channel subscriptions are audience names in `to`, and
-  `deliversTo` is audience intersection for every post.
+  constructor. Seat and channel subscriptions are audience names in `to`;
+  `deliversTo` (audience intersection) lives in free-agent.
+- `Axiom`'s two strings are now record fields (`axiomName`, `axiomClaim`,
+  positions unchanged) and both render at `Axioms` verbosity as
+  `PASS name: claim`; an empty witness list fails the check instead of passing
+  vacuously. The dead `runAxiom` export is removed.
 - Removed exposed modules: `Circuit.Algebra`, `Circuit.Dagger`,
   `Circuit.Discrete`, `Circuit.Ends`, `Circuit.Free`, `Circuit.Layer`,
   `Circuit.Loop`, `Circuit.Span`, and `Circuit.Sym`. The old standalone free/layer
@@ -74,7 +95,7 @@ tensor structure, and channel-based machines.
 - The `Ends` / `Out` / `In`, box, queue, `openSTM`, and `openIO` APIs and the
   `Circuit.Discrete` discharge operators have no same-named core replacement.
 - `Net` no longer exports its constructors; `enrich` and `sift` are removed.
-  Dagger naming is now `dagger`, `daggerNet`, and `daggerSMC`. Hyper no longer
+  Dagger naming is now `dagger` and `daggerSMC`. Hyper no longer
   exports `encodeFree`, `flatten`, `encodeEither`, or `runEither`; the
   function-category constant constructor is `baseHyper`.
 - `Circuit.Category.(<|)`, `Circuit.Tensor.Braided`, `Action`, `ambient`, and
@@ -83,12 +104,11 @@ tensor structure, and channel-based machines.
 - Removed the `Circuit` re-export module and its exposed-module entry. Import
   owning modules explicitly (`Circuit.Category`, `Circuit.Channel`,
   `Circuit.Syntax`, `Circuit.Trace`, `Circuit.Net`, `Circuit.Hyper`,
-  `Circuit.Pullback`, and so on); the readme and `SKILL.md` carry the current
+  and so on); the readme and `SKILL.md` carry the current
   import snippets and account. The former tutorial's canonical executable
   anchors now live in the owning module Haddocks (counter, bare Step, and
   Poles in `Circuit.Channel`; lazy/Either/These trace in `Circuit.Traced`;
-  widen/run in `Circuit.Net`; encode/observe in `Circuit.Hyper`; reverse-mode
-  chain in `Circuit.Pullback`).
+  widen/run in `Circuit.Net`; encode/observe in `Circuit.Hyper`).
 
 *Documentation*
 
@@ -97,15 +117,16 @@ tensor structure, and channel-based machines.
   `SECURITY.md`. Mermaid sources and rendered SVGs live under
   `docs/diagrams/`; `scripts/verify-examples.sh` compiles and runs the
   canonical readme/SKILL examples. Both remain in the repository:
-  `docs/mono-decision.md` is a historical Mono decision record and
-  `other/circuits-dev.md` is an optional dated onboarding/design companion.
+  `other/circuits-dev.md` is an optional dated onboarding/design companion;
+  the historical `docs/mono-decision.md` was archived out of the package.
 
 *Verification and dependencies*
 
 - The `Circuit.Axioma.Test` assertion/group/finite-enumeration kit is a shared
   public oracle surface used by the `circuits-axioma` executable and downstream
   oracle executables, and the new `circuits-axioma` dispatcher provides `all`,
-  17 topics, and package/topic/axioms verbosity. The CLI parser uses only
+  16 topics, and package/topic/axioms verbosity (the Pullback topic moved to
+  circuits-diff). The CLI parser uses only
   `base` (no `optparse-applicative`).
 - The library requires `base >=4.20`, `containers`, and `these`; the 0.2
   dependencies on `profunctors` and `stm` are gone.

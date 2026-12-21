@@ -17,7 +17,7 @@ description:
   by explicit runner choices such as scan/fold or trace. It provides generic
   free syntax (Syntax, Trace, Net, Hyper), structural traced and tensor
   classes, channel machines and runners (Channel, Uniform, Shared, Linear),
-  Pullback cotangent arrows, and stream/post interfaces.
+  stream/post interfaces.
 
 build-type: Simple
 tested-with:
@@ -35,7 +35,6 @@ extra-doc-files:
   docs/diagrams/feedback-vs-tape.svg
   docs/diagrams/representations.mmd
   docs/diagrams/representations.svg
-  docs/mono-decision.md
   LICENSE
   other/circuits-dev.md
   readme.md
@@ -74,7 +73,6 @@ library
     Circuit.Linear
     Circuit.Net
     Circuit.Post
-    Circuit.Pullback
     Circuit.Shared
     Circuit.Syntax
     Circuit.Tensor
@@ -104,7 +102,6 @@ executable circuits-axioma
     Axioma.Machine
     Axioma.Poles
     Axioma.Post
-    Axioma.Pullback
     Axioma.SemiTensor
     Axioma.Shared
     Axioma.Syntax
