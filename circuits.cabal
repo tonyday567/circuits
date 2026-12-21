@@ -107,6 +107,7 @@ executable circuits-axioma
     Axioma.Syntax
     Axioma.These
     Axioma.Traced
+    Axioma.Uncons
     Axioma.Uniform
 
   build-depends:

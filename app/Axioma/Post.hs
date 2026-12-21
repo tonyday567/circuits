@@ -20,6 +20,27 @@ p0, p1 :: Post Natural [] String String
 p0 = closePost 0 (OPost ["alice"] ["bob"] [] "zero")
 p1 = closePost 1 (OPost ["bob"] ["alice", "carol"] [] "one")
 
+-- | The empty graph has every field empty and no posts; fromPosts on [] gives
+-- it back and nextStamp is 0. Also pins a non-Natural stamp (Int) through the
+-- generic PostGraph storage and projection.
+emptyGraphOk :: Bool
+emptyGraphOk =
+  null (posts g)
+    && null (names g)
+    && null (provenance g)
+    && null (routes g)
+    && null (authors g)
+    && toPosts g == []
+    && nextStamp g == 0
+    && fromPosts ([] :: [Post Natural [] String ()]) == Right g
+  where
+    g = emptyGraph :: PostGraph Natural String ()
+
+genericStampOk :: Bool
+genericStampOk =
+  let p = Post ["a"] ["b"] 0 [1, 2] "x" :: Post Int [] String String
+   in (toPosts <$> fromPosts [p]) == Right [p]
+
 postAxioms :: [Axiom]
 postAxioms =
   [ assert
@@ -171,7 +192,9 @@ postAxioms =
           && length (pairBoolFns "a") == 2
           && length (pairBoolFns "ac") == 16
           && length (pairDoubleFns "ac") == 16
-      )
+      ),
+    assert "emptyGraph has empty fields, toPosts [], nextStamp 0, and fromPosts [] round trips" emptyGraphOk,
+    assert "PostGraph stores and projects an Int stamp through the generic parameter" genericStampOk
   ]
 
 postTopic :: Verbosity -> IO [Bool]

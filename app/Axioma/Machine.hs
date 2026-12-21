@@ -8,9 +8,9 @@ where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), allBoolFns, assert, assertIO, checkAxiom)
 import Circuit.Category (K (..), runK, (.>))
-import Circuit.Channel (Body, Channel (..), Lens, Moore, Step (..), bodyAsStep, dropCh, foldAsStep, foldM, lens, lensAsStep, scanAsStep, scanM, scanM_, seed, stepAsKnot, swapLanes, tape)
+import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Pro (..), Step (..), bodyAsStep, dropCh, foldAsStep, foldM, glue, lens, lensAsStep, opticAsStep, proAsStep, scanAsStep, scanM, scanM_, seed, stepAsKnot, swapLanes, tape)
 import Circuit.Syntax (run)
-import Circuit.Tensor (Const (..))
+import Circuit.Tensor (Const (..), payload)
 import Circuit.Traced (trace)
 import Control.Exception (NonTermination, SomeException, evaluate, fromException, try)
 import Control.Monad (when)
@@ -304,6 +304,45 @@ tapeSharedPaired =
   where
     finalChannel = case tape sharedTapeStep of Step f -> fst (f (0, [1, 2, 3]))
 
+-- * Glue, optic, and pro assembly witnesses
+
+-- | Glue assembles two bodies through their shared emit/commit boundary; the
+-- fused run agrees with the explicit sliding of the middle legs, and the
+-- assembled body has no categorical identity.
+glueOk :: Bool
+glueOk =
+  (c (2, 3), e False) == (False, (False, 'F'))
+    && (fused (2, 3), p (k (2, 3))) == ((False, 'F'), (False, 'F'))
+    && (c (-1, 4), e True) == (False, (True, 'T'))
+  where
+    first = Channel (\(n, a) -> show (n + a)) (\s -> (s, length s)) :: Body (,) (,) Int String (->) Int Int
+    second = Channel (\(s, n) -> odd (length s + n)) (\b -> (b, if b then 'T' else 'F')) :: Body (,) (,) String Bool (->) Int Char
+    Channel c e = glue first second
+    Step fused = bodyAsStep (glue first second)
+    Channel c0 e0 = first
+    Channel c1 e1 = second
+    Channel k p = Channel c0 (e0 .> c1 .> e1) :: Channel (,) (,) Int String String Bool (->) Int Char
+
+-- | An optic factors a step through an existential residual: focus emits the
+-- output and residual, the residual is swapped past the input, and rebuild
+-- consumes it with the input. Distinct inputs pin the residual direction.
+opticOk :: Bool
+opticOk =
+  (f (3, 4), f (5, 2)) == ((7, 6), (7, 10))
+  where
+    ob = Optic (\c -> (c, c * 2)) (uncurry (+)) :: Optic (,) Int Int (->) Int Int
+    Step f = opticAsStep ob
+
+-- | A pro step composes pre, pmap, and post and eliminates the output channel
+-- at Const. Distinct inputs pin the composition order.
+proOk :: Bool
+proOk =
+  payload (f (3, 4)) == 71
+    && payload (f (1, 2)) == 31
+  where
+    pb = Pro (uncurry (+)) (* 10) (+ 1) :: Pro (,) Int Int (->) Int Int
+    Step f = proAsStep pb
+
 -- * Channel story witnesses
 
 -- | A non-boolean separated body with distinct channel and interface types:
@@ -501,6 +540,9 @@ machineAxioms =
     assert "const-corner body at (,) is memoryless: step 2 is the fresh commit/emit; threading breaks the anchors" threading,
     assert "const-corner body at Either: an emit returning Right terminates the run" completion,
     assert "fused and separated forms share the two-lane body with independent legs" seamFusedSeparated,
+    assert "glue assembles bodies through the emit/commit boundary with fused agreement" glueOk,
+    assert "opticAsStep swaps the residual past the input and rebuilds" opticOk,
+    assert "proAsStep composes its three legs and injects at Const" proOk,
     assert "lensAsStep observes the old channel while bodyAsStep observes the fresh channel" seamObservationSchedule,
     assert "Step/Knot seam: productive pair feedback agrees with trace" seamProductiveEq,
     assert "Step/Knot seam: terminating Either feedback agrees with trace" seamEitherEq,

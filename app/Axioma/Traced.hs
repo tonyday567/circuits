@@ -38,18 +38,19 @@ module Axioma.Traced
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
+import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, assertIO, checkAxiom)
 import Circuit.Bimonoid (SigMerge (..))
-import Circuit.Category (Op (..), id, runK, runOp, (.), (.>))
+import Circuit.Category (K (..), Op (..), id, runK, runOp, (.), (.>))
 import Circuit.Channel (Channel (..), Moore, foldM, scanM)
 import Circuit.Net (Net)
 import Circuit.Syntax (Layer (..), Syntax (..), eval, (:+:) (..))
-import Circuit.Tensor (Const (..), SemiTensor (..), Symmetric (..), Tensor, innerSwap, superpose)
+import Circuit.Tensor (Const (..), SemiTensor (..), Symmetric (..), Tensor, Unital (..), innerSwap, superpose)
 import Circuit.Trace (FreeTrace, Knot (..))
 import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Control.Monad (when)
 import Data.Bifunctor (first)
-import Data.Functor.Identity (Identity (..))
+import Data.Functor.Identity (Identity (..), runIdentity)
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Maybe (isNothing)
 import Data.These (These (..))
 import Data.Void (Void, absurd)
@@ -530,6 +531,107 @@ structuralNaturalityAxioms =
     Axiom "assoc pentagon" "assoc .> assoc = tensor assoc id .> assoc .> tensor id assoc at (,)" assocPentagon [(((0, False), 'a'), 1.5), (((3, True), 'z'), 2.5)]
   ]
 
+-- * Trace laws and the K/Op instances
+
+-- | The traced-category structural laws at the base instances: vanishing
+-- (tracing over the unit), yanking (tracing a braid), tightening (payload
+-- morphisms pass through), sliding (a morphism slides across the channel),
+-- and the These scheduled interleaving. These used to live only as long
+-- doctest derivations; they are checks here.
+traceStructuralLawsOk :: Bool
+traceStructuralLawsOk =
+  trace (unitl' . ((+ 1) :: Int -> Int) . unitl :: ((), Int) -> ((), Int)) 5 == 6
+    && trace ((\(a, b) -> (b, a)) :: (Int, Int) -> (Int, Int)) 42 == 42
+    && trace (incFst . dblSnd) 5 == 11
+    && trace ((\(a, b) -> (b + 1, a)) :: (Int, Int) -> (Int, Int)) 5 == 6
+    && trace (unitl' . ((+ 1) :: Int -> Int) . unitl :: Either Void Int -> Either Void Int) 5 == 6
+    && trace swapEitherInt 42 == 42
+    && trace (fmap ((+ 1) :: Int -> Int) . fmap (* 2) :: Either Void Int -> Either Void Int) 5 == 11
+    && trace (unitl' . ((+ 1) :: Int -> Int) . unitl :: These Void Int -> These Void Int) 5 == 6
+    && trace theseStep 3 == 2
+    && trace theseExit 7 == 70
+  where
+    swapEitherInt :: Either Int Int -> Either Int Int
+    swapEitherInt (Left a) = Right a
+    swapEitherInt (Right a) = Left a
+    incFst, dblSnd :: (Int, Int) -> (Int, Int)
+    incFst (x, a) = (x, a + 1)
+    dblSnd (x, a) = (x, a * 2)
+    theseExit :: These Int Int -> These Int Int
+    theseExit (That x) = This x
+    theseExit (This s) = These (s + 1) (s * 10)
+    theseExit (These s c) = These (s + 1) (s * 10)
+    theseStep :: These Int Int -> These Int Int
+    theseStep = \case
+      That x
+        | x > 0 -> This (x - 1)
+        | otherwise -> That x
+      This 0 -> That 0
+      This s -> These (s - 1) s
+
+-- | Trace Either for a generic monad (the OVERLAPPABLE @K m@ instance) and for
+-- the OVERLAPPING @K IO@ delimited-continuation instance; both agree with the
+-- iteration semantics and the IO path counts each step once.
+traceEitherKOk :: Bool
+traceEitherKOk =
+  runIdentity (runK (trace (countTo 3)) ()) == 3
+    && runIdentity (runK (trace (countTo 0)) ()) == 0
+  where
+    countTo :: Int -> K Identity (Either Int ()) (Either Int Int)
+    countTo target = K $ \case
+      Left n
+        | n < target -> pure (Left (n + 1))
+        | otherwise -> pure (Right n)
+      Right () -> pure (Left 0)
+
+traceEitherIOOk :: IO Bool
+traceEitherIOOk = do
+  ref <- newIORef (0 :: Int)
+  let body :: K IO (Either Int ()) (Either Int Int)
+      body = K $ \case
+        Left n
+          | n < (3 :: Int) -> modifyIORef' ref (+ 1) >> pure (Left (n + 1))
+          | otherwise -> pure (Right n)
+        Right () -> pure (Left 0)
+  result <- runK (trace body) ()
+  steps <- readIORef ref
+  pure (result == 3 && steps == 3)
+
+-- | Co-trace at Op agrees with the trace of the flipped body on cartesian
+-- and Either bodies.
+traceOpOk :: Bool
+traceOpOk =
+  runOp (trace (Op acc)) (5 :: Int) == 10
+    && trace acc (5 :: Int) == 10
+    && runOp (trace (Op halveOrBump)) (5 :: Int) == 3
+  where
+    acc :: (Int, Int) -> (Int, Int)
+    acc (s, a) = (s + a, a * 2)
+    halveOrBump :: Either Int Int -> Either Int Int
+    halveOrBump = \case
+      Right n -> Left (n + 1)
+      Left n
+        | even n -> Right (n `div` 2)
+        | otherwise -> Left (n + 1)
+
+-- | K Identity and Op associator round trips, closing the inverse-law gap for
+-- the lifted structural instances.
+assocKOpOk :: Bool
+assocKOpOk =
+  runIdentity (runK (assoc . assoc' :: K Identity (Int, (Int, Int)) (Int, (Int, Int))) (1, (2, 3))) == (1, (2, 3))
+    && runIdentity (runK (assoc' . assoc :: K Identity ((Int, Int), Int) ((Int, Int), Int)) ((1, 2), 3)) == ((1, 2), 3)
+    && runOp (assoc :: Op (->) ((Int, Int), Int) (Int, (Int, Int))) (1, (2, 3)) == ((1, 2), 3)
+    && runOp (assoc' :: Op (->) (Int, (Int, Int)) ((Int, Int), Int)) ((1, 2), 3) == (1, (2, 3))
+
+traceInstanceAxioms :: [Axiom]
+traceInstanceAxioms =
+  [ assert "trace structural laws: vanishing, yanking, tightening, sliding at (,)/Either/These" traceStructuralLawsOk,
+    assert "Trace Either (K m) at Identity iterates to the target" traceEitherKOk,
+    assertIO "Trace Either (K IO) iterates with delimited continuations and counts steps" traceEitherIOOk,
+    assert "Op co-trace agrees with the trace of the flipped body at (,) and Either" traceOpOk,
+    assert "K Identity and Op associator round trips" assocKOpOk
+  ]
+
 -- * Uniformity / sliding oracles for Either feedback
 
 --
@@ -737,6 +839,7 @@ tracedTopic verbosity = do
       <> compositeAxioms
       <> strengthAxioms
       <> structuralNaturalityAxioms
+      <> traceInstanceAxioms
       <> uniformityAxioms
       <> slidingAxioms
       <> runnerAxioms

@@ -717,13 +717,9 @@ bodyAsStep (Channel k p) = Step (p . k)
 -- >>> let Channel c e = glue first second
 -- >>> (c (2, 3), e False)
 -- (False,(False,'F'))
--- >>> let Step f = bodyAsStep (glue first second)
--- >>> let Channel c0 e0 = first
--- >>> let Channel c1 e1 = second
--- >>> let slid = Channel c0 (e0 .> c1 .> e1) :: Channel (,) (,) Int String String Bool (->) Int Char
--- >>> let Channel k p = slid
--- >>> (f (2, 3), p (k (2, 3)))
--- ((False,'F'),(False,'F'))
+--
+-- The fused body agrees with the explicit slide of the middle legs; checked
+-- in the machine Axioma topic.
 glue :: (Category arr) => Body t t' old middle arr a b -> Body t' t'' middle new arr b c -> Body t t'' old new arr a c
 glue (Channel c e) (Channel c' e') =
   Channel (c .> e .> c') e'

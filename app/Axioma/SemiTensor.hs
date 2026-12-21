@@ -23,11 +23,14 @@ module Axioma.SemiTensor
 where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
-import Circuit.Category (id, (.))
+import Circuit.Category (K (..), id, runK, (.))
 import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
-import Circuit.Tensor (Const (..), Distributive (..), SemiTensor (..))
+import Circuit.Syntax (eval)
+import Circuit.Tensor (Const (..), ConstInject (..), Distributive (..), SemiTensor (..))
+import Circuit.Trace (FreeTrace)
 import Circuit.Traced (Assoc (..))
 import Control.Monad (when)
+import Data.Functor.Identity (Identity (..), runIdentity)
 import Prelude hiding (id, read, (.))
 
 -- | A named 'Const' value for the functoriality witnesses: phantom
@@ -118,6 +121,14 @@ distrRoundTripOk =
    in all (\x -> bwd (fwd x) == x) spaceIn
         && all (\y -> fwd (bwd y) == y) spaceOut
 
+-- | 'ConstInject' injects a payload into the phantom @Const@ grammar at each
+-- built-in arrow: functions, @K Identity@, and the FreeTrace lift.
+constInjectOk :: Bool
+constInjectOk =
+  payload (constIn (5 :: Int) :: Const () Int) == 5
+    && payload (runIdentity (runK (constIn :: K Identity Int (Const () Int)) 5)) == 5
+    && payload (eval (constIn :: FreeTrace (,) (->) Int (Const () Int)) 5) == 5
+
 semiTensorAxioms :: [Axiom]
 semiTensorAxioms =
   [ assert "semitensor Const: tensor id id is the identity on a named value" tryTensorIdConst,
@@ -125,7 +136,8 @@ semiTensorAxioms =
     assert "assoc Const: round trip pins the heterogeneous payload" tryAssocRoundTripConst,
     assert "poles at Const: the write leg is the absorb, commit from the input alone" tryPolesAbsorbConst,
     assert "Distributive distl round-trip" distlRoundTripOk,
-    assert "Distributive distr round-trip" distrRoundTripOk
+    assert "Distributive distr round-trip" distrRoundTripOk,
+    assert "ConstInject injects at (->), K Identity, and FreeTrace" constInjectOk
   ]
 
 semiTensorTopic :: Verbosity -> IO [Bool]

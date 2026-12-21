@@ -6,7 +6,7 @@ where
 
 import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, assertIO, checkAxiom, runAxiomWith, silent)
 import Circuit.Bimonoid (Dagger (..), dagger)
-import Circuit.Category (K (..), id, (.))
+import Circuit.Category (K (..), id, runK, (.))
 import Circuit.Net (Net, SMC, daggerSMC, widen)
 import Circuit.Syntax
 import Circuit.Tensor (SemiTensor (..), Symmetric (..))
@@ -79,11 +79,24 @@ daggerSMCOk =
         && front widened 10 == 4
         && front (dagger (eval d)) 10 == 4
 
+-- | evalInto folds free syntax into a different target category (K Identity),
+-- mapping base arrows through the embedding rather than identity.
+evalIntoEmbeddingOk :: Bool
+evalIntoEmbeddingOk =
+  runIdentity (runK (evalInto toK expr) 5) == 12
+    && runIdentity (runK (evalInto toK (Lift (+ 1) :: Syntax SigCompose (->) Int Int)) 2) == 3
+  where
+    toK :: (a -> b) -> K Identity a b
+    toK f = K (pure . f)
+    expr :: Syntax SigCompose (->) Int Int
+    expr = Oper (SigCompose (Lift (* 2)) (Lift (+ 1)))
+
 syntaxAxioms :: [Axiom]
 syntaxAxioms =
   [ Axiom "beta" "bind h . unit == h with a nontrivial K Identity embedding" beta [-2, 0, 3],
     Axiom "eta" "bind unit == id on nested Free composition" eta [-2, 0, 3],
     Axiom "run/bind reference" "run and bind agree with the direct composition reference" runReference [-2, 3],
+    assert "evalInto folds into K Identity through a non-identity embedding" evalIntoEmbeddingOk,
     assert "SMC Layer instance runs and bind unit agrees by value on a structural row" smcLayerOk,
     assert "FreeTrace Layer instance runs Lift and trace rows" freeTraceLayerOk,
     assertIO "empty witness list fails loudly instead of passing vacuously" emptyWitnessFails,

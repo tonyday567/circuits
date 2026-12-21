@@ -292,52 +292,8 @@ class (Strength t arr) => Trace (t :: Type -> Type -> Type) (arr :: Type -> Type
 -- >>> trace (\(acc, x) -> (acc, x + 1)) 5
 -- 6
 --
--- Vanishing (a): tracing over the unit does nothing.
---
--- The unit is @()@ for the @(,)@ tensor. The unitor laws say that
--- threading a plain payload through the unit channel is the same as
--- applying the payload morphism directly.
---
--- >>> let f = (+1) :: Int -> Int
--- >>> trace (unitl' . f . unitl :: ((), Int) -> ((), Int)) 5
--- 6
---
--- >>> trace ((unitl' . (+ 3) . unitl) :: ((), Int) -> ((), Int)) 0
--- 3
---
--- Yanking: tracing a braid is the identity.
---
--- >>> let braid (x, y) = (y, x)
--- >>> trace braid 42
--- 42
---
--- >>> trace ((\(a, b) -> (b, a)) :: (Int, Int) -> (Int, Int)) 42
--- 42
---
--- Tightening: payload morphisms pass freely through the trace.
---
--- >>> let f (x, a) = (x, a)
--- >>> trace ((\(x, a) -> (x, a + 1)) . f . (\(x, a) -> (x, a * 2))) 5
--- 11
---
--- Sliding: a morphism on the channel slides from one side to the other.
---
--- >>> let braid (x, y) = (y, x)
--- >>> trace ((\(a, b) -> (b, a + 1)) . (\(a, b) -> (b, a)) :: (Int, Int) -> (Int, Int)) 5
--- 6
---
--- >>> trace ((\(a, b) -> (b + 1, a)) :: (Int, Int) -> (Int, Int)) 5
--- 6
---
--- Strength: an independent payload wire is invisible to the trace.
---
--- >>> let f (x, c) = (x, c + 1)
--- >>> let g (x, (a, c)) = (x', (a * 2, d)) where (x', d) = f (x, c)
--- >>> trace g (3, 5)
--- (6,6)
---
--- >>> trace ((\(x, (p, q)) -> (x, (p + 7, q + 1))) :: (Int, (Int, Int)) -> (Int, (Int, Int))) (0, 5)
--- (7,6)
+-- The traced-category laws (vanishing, yanking, tightening, sliding, strength)
+-- are checked in the traced Axioma topic.
 instance Trace (,) (->) where
   trace f b = let ~(a, c) = f (a, b) in c
 
@@ -354,51 +310,8 @@ instance Trace (,) (->) where
 -- >>> trace (either fac fac) (5, 1 :: Int)
 -- 120
 --
--- >>> :{
--- let countdown = \case
---       Left n | n > 0 -> Left (n - 1)
---              | otherwise -> Right n
---       Right n | n > 0 -> Left (n - 1)
---               | otherwise -> Right n
--- :}
---
--- >>> trace countdown (3 :: Int)
--- 0
---
--- Vanishing (a): tracing over the unit does nothing.
---
--- The unit is 'Data.Void.Void' for the 'Either' tensor. The unitor
--- laws say that threading a plain payload through the unit channel is
--- the same as applying the payload morphism directly.
---
--- >>> let f = (+1) :: Int -> Int
--- >>> trace (unitl' . f . unitl :: Either Void Int -> Either Void Int) 5
--- 6
---
--- >>> trace ((unitl' . (+ 3) . unitl) :: Either Void Int -> Either Void Int) 0
--- 3
---
--- Yanking: tracing a braid is the identity.
---
--- >>> :{
--- let swapEither (Left x)  = Right x
---     swapEither (Right x) = Left x
--- :}
---
--- >>> trace swapEither 42
--- 42
---
--- >>> trace ((\e -> case e of Left a -> Right a; Right a -> Left a) :: Either Int Int -> Either Int Int) 42
--- 42
---
--- Tightening: payload morphisms pass freely through the trace.
---
--- >>> let f = fmap ((+1) :: Int -> Int) . fmap ((*2) :: Int -> Int)
--- >>> trace (f :: Either Void Int -> Either Void Int) 5
--- 11
---
--- >>> trace (fmap ((+1) :: Int -> Int) . fmap ((*2) :: Int -> Int) :: Either Void Int -> Either Void Int) 5
--- 11
+-- The traced-category laws (vanishing, yanking, tightening) and further
+-- iteration examples are checked in the traced Axioma topic.
 instance Trace Either (->) where
   trace f b = go (Right b)
     where
@@ -441,11 +354,7 @@ instance Trace Either (->) where
 -- >>> trace (\case That x -> This x; This s -> These (s + 1) (s * 10)) (7 :: Int)
 -- 70
 --
--- Vanishing (a): tracing over the unit does nothing.  The unit is
--- 'Data.Void.Void' for the @These@ tensor.
---
--- >>> trace (unitl' . (+ 1) . unitl :: These Void Int -> These Void Int) 5
--- 6
+-- The traced-category laws at These are checked in the traced Axioma topic.
 instance Trace These (->) where
   trace f b = go (That b)
     where
@@ -671,27 +580,7 @@ instance {-# OVERLAPPING #-} Trace Either (K IO) where
 -- >>> runOp (trace (Op powers)) () :: [Integer]
 -- [1,2,4,8,16]
 --
--- Co-trace agreement: on a named body, co-tracing the flipped body is
--- the knot itself.
---
--- >>> let acc (s, a) = (s + a, a * 2)
--- >>> trace acc (5 :: Int)
--- 10
--- >>> runOp (trace (Op acc)) (5 :: Int)
--- 10
---
--- The Either co-trace iterates with the same Left-feeds-back / Right-exits
--- convention, driven by the contravariant body:
---
--- >>> :{
--- let halveOrBump = \case
---       Right n -> Left (n + 1)
---       Left n | even n -> Right (n `div` 2)
---              | otherwise -> Left (n + 1)
--- :}
---
--- >>> runOp (trace (Op halveOrBump)) (5 :: Int)
--- 3
+-- Co-trace agreement at (,) and Either is checked in the traced Axioma topic.
 instance (Trace t arr) => Trace t (Op arr) where
   trace :: forall a b c. Op arr (t a b) (t a c) -> Op arr b c
   trace (Op f) = Op (trace f)

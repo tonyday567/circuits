@@ -145,6 +145,23 @@ homAxioms =
     Axiom "evaluation" "evalLinear (b, curryH f a) == f (a, b)" evalCurry [(-2, False), (-2, True), (3, False), (3, True)]
   ]
 
+-- | The WhyNot monoid merge at the Either/Void model is the codiagonal: it
+-- selects the present branch rather than concatenating anything. Both branches
+-- are exercised so a constant or reversed selector fails.
+mergeECodiagonalOk :: Bool
+mergeECodiagonalOk =
+  mergeE' (Left [1, 2]) == [1, 2]
+    && mergeE' (Right [3]) == [3]
+    && mergeE' (Left []) == []
+    && mergeE' (Right []) == []
+    && mergeE' (Left [7]) == [7]
+  where
+    mergeE' :: Either [Int] [Int] -> [Int]
+    mergeE' = mergeE @(,) @Either @(->) @Int
+
+derelictOk :: Bool
+derelictOk = all (\a -> derelict @(,) @(->) @Int a == a) [-2, 0, 3]
+
 whyNotIntroduce :: Bool
 whyNotIntroduce = all (\a -> introduce @(,) @(->) @Int a == [a]) [-2, 0, 3]
 
@@ -166,7 +183,9 @@ exponentialAxioms =
         Right [],
         Right [-1, 4]
       ],
-    assert "whyNot introduction is a singleton, not an empty or repeated list" whyNotIntroduce
+    assert "whyNot introduction is a singleton, not an empty or repeated list" whyNotIntroduce,
+    assert "mergeE is the codiagonal on Either: branch selection, not concatenation" mergeECodiagonalOk,
+    assert "derelict is the identity on the cartesian model" derelictOk
   ]
 
 linearTopic :: Verbosity -> IO [Bool]

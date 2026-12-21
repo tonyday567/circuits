@@ -1,4 +1,5 @@
 {-# LANGUAGE BlockArguments #-}
+{-# LANGUAGE FlexibleContexts #-}
 {-# LANGUAGE FlexibleInstances #-}
 
 -- | Bimonoid net oracles.
@@ -21,11 +22,12 @@ module Axioma.BimonoidNet
 where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
-import Circuit.Bimonoid (Copy (..), Discard (..), merge)
+import Circuit.Bimonoid (Bimonoid, Copy (..), CopyDiscard, Dagger (..), Discard (..), Merge (..), MergeZero, Zero (..), dagger)
 import Circuit.Category (Category (..), (.>))
 import Circuit.Net (Net, copyNet, discardNet, mergeNet, parNet, zeroNet)
 import Circuit.Syntax (Layer (..), Syntax (..), bind, run)
 import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor)
+import Circuit.Traced (Assoc (..))
 import Control.Monad (when)
 import Data.List (foldl')
 import Prelude hiding (id, (.))
@@ -158,6 +160,93 @@ netBindUnitOk =
   run (bind unit (copy :: Net (,) (->) Integer (Integer, Integer)) :: Net (,) (->) Integer (Integer, Integer)) 5
     == (5, 5)
 
+-- * Bimonoid class laws, bundles, and dagger interlock
+
+copyDiscardLawOk :: Bool
+copyDiscardLawOk =
+  and [fst (copy @(,) x) == x && snd (copy @(,) x) == x && discard @(,) x == () | x <- [0, 1, -3, 42] :: [Int]]
+    && tensor id (copy @(,)) c == assoc (tensor (copy @(,)) id c)
+    && braid (copy @(,) x) == copy @(,) x
+  where
+    x = 9 :: Int
+    c = copy @(,) x
+
+mergeZeroLawOk :: Bool
+mergeZeroLawOk =
+  and [mergeI (x, zeroI ()) == x && mergeI (zeroI (), x) == x | x <- [-3, 0, 7]]
+    && mergeI (3, 4) == mergeI (4, 3)
+    && mergeI (mergeI (1, 2), 3) == mergeI (1, mergeI (2, 3))
+    && mergeI (1, mergeI (2, 3)) == 6
+    && merge @(,) (True, False)
+    && not (merge @(,) (False, False))
+    && mergeL ([1, 2], [3, 4, 5]) == [4, 6, 5]
+    && mergeL ([1, 2], [3]) == [4, 2]
+    && mergeL ([], [3, 4]) == [3, 4]
+    && zeroL () == []
+    && mergeP ((3, 4), (5, 6)) == (8, 10)
+    && zeroP () == (0, False)
+  where
+    mergeI :: (Int, Int) -> Int
+    mergeI = merge @(,)
+    zeroI :: () -> Int
+    zeroI = zero @(,)
+    mergeL :: ([Int], [Int]) -> [Int]
+    mergeL = merge @(,)
+    zeroL :: () -> [Int]
+    zeroL = zero @(,)
+    mergeP :: ((Int, Int), (Int, Int)) -> (Int, Int)
+    mergeP = merge @(,)
+    zeroP :: () -> (Int, Bool)
+    zeroP = zero @(,)
+
+copyCarriersOk :: Bool
+copyCarriersOk =
+  copy @(,) ((1, 2) :: (Int, Int)) == ((1, 2), (1, 2))
+    && copy @(,) (Just (3 :: Int)) == (Just 3, Just 3)
+    && copy @(,) ([1, 2] :: [Int]) == ([1, 2], [1, 2])
+    && copy @(,) True == (True, True)
+    && copy @(,) (() :: ()) == ((), ())
+    && discard @(,) (Just 'x') == ()
+    && discard @(,) ([1] :: [Int]) == ()
+
+-- | Dagger interlock: forward copy is backward merge, forward discard is
+-- backward zero, and the dual rules hold on both directions; dagger swaps
+-- the directions and is involutive.
+daggerInterlockOk :: Bool
+daggerInterlockOk =
+  front dcopy 5 == (5, 5)
+    && back dcopy (2, 3) == 5
+    && front ddiscard 5 == ()
+    && back ddiscard () == 0
+    && front dmerge (2, 3) == 5
+    && back dmerge 5 == (5, 5)
+    && front dzero () == 0
+    && back dzero 0 == ()
+    && front swapped (2, 3) == 5
+    && back swapped 3 == (3, 3)
+    && front (dagger (dagger dcopy)) 5 == (5, 5)
+  where
+    dcopy = copy @(,) @(Dagger (->)) @Int
+    ddiscard = discard @(,) @(Dagger (->)) @Int
+    dmerge = merge @(,) @(Dagger (->)) @Int
+    dzero = zero @(,) @(Dagger (->)) @Int
+    swapped = dagger dcopy
+
+-- | The parameterised bundles are usable constraints: Bimonoid carries all
+-- four methods, CopyDiscard the comonoid pair, MergeZero the monoid pair.
+bimonoidBundleOk :: Bool
+bimonoidBundleOk =
+  viaBimonoid 5 == 10
+    && copyDiscardWitness 5
+    && mergeZeroWitness 5
+  where
+    viaBimonoid :: (Bimonoid (,) (->) Int) => Int -> Int
+    viaBimonoid x = merge @(,) (copy @(,) x)
+    copyDiscardWitness :: (CopyDiscard (,) (->) Int) => Int -> Bool
+    copyDiscardWitness x = copy @(,) x == (x, x) && discard @(,) x == ()
+    mergeZeroWitness :: (MergeZero (,) (->) Int) => Int -> Bool
+    mergeZeroWitness x = merge @(,) (x, zero @(,) ()) == x && merge @(,) (zero @(,) (), x) == x
+
 bimonoidNetAxioms :: [Axiom]
 bimonoidNetAxioms =
   [ assert "left fold and balanced tree agree on every prefix of 1..64" shapesAgreeOk,
@@ -171,7 +260,12 @@ bimonoidNetAxioms =
     assert "Net Symmetric instance runs braid on lanes" netBraidOk,
     assert "Net fan-in pipeline built from rows evaluates to the arithmetic result" netFanInPipelineOk,
     assert "Net shard pipeline built from rows evaluates to twice the input" netShardPipelineOk,
-    assert "bind unit on Net typechecks with the structural instances and agrees by value" netBindUnitOk
+    assert "bind unit on Net typechecks with the structural instances and agrees by value" netBindUnitOk,
+    assert "bimonoid Copy/Discard comonoid laws at (->) pairs and pairs of values" copyDiscardLawOk,
+    assert "bimonoid Merge/Zero monoid laws across Int, Bool, list, and pair carriers" mergeZeroLawOk,
+    assert "bimonoid Copy/Discard carrier instances for (), scalars, Bool, pairs, lists, Maybe" copyCarriersOk,
+    assert "Dagger interlock dualises copy/discard/merge/zero and dagger is involutive" daggerInterlockOk,
+    assert "CopyDiscard, MergeZero, and Bimonoid bundles are satisfiable and usable" bimonoidBundleOk
   ]
 
 bimonoidNetTopic :: Verbosity -> IO [Bool]
