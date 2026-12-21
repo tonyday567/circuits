@@ -42,6 +42,16 @@ or observe a hidden channel. `stepAsKnot` is total and lossless at the body
 level, with no general inverse. `scan`/`fold` and `trace` are different
 semantics of the same body; neither is the universal runner.
 
+**Entry ladder.** The [readme](readme.md#example-ladder) walks six checked
+steps from function/pair `Moore`/`trace` through `FreeTrace`/`Net`,
+dagger/bimonoid rows, shared-medium scheduling, and `Hyper`; its
+[glossary/name map](readme.md#glossary-and-name-map),
+[type-application notes](readme.md#type-applications-and-constrained-entry-points),
+[`bind unit` caveat](readme.md#layer-folds-and-the-bind-unit-caveat), and
+[peripheral positioning](readme.md#peripheral-vocabulary-and-client-ecosystems)
+are the canonical narrative. This card links to them rather than duplicating
+the ladder.
+
 The tensors and base arrow are independent parameters: `(,)`, `Either`, and
 `These` give different channel behaviour; `(->)` and `K m` are the standard
 arrows.
@@ -162,17 +172,23 @@ innerSwap ((1, 2), 3 :: Int) :: ((Int, Int), Int)
 For `Syntax`, `eval` folds to the base arrow and `evalInto` to a chosen target.
 For any `Layer` (`Free`, `Knot`, `Net`, `SMC`, `FreeTrace`), `unit` includes a
 generator, `run` folds within the base category, and `bind` folds through an
-arrow mapping to a lawful target. For layers with structural rows, `bind unit`
-agrees by value (or up to structural unfolding), not syntactically.
+arrow mapping to a lawful target. The generic laws are `bind h . unit = h`
+and `bind unit = id`; the latter holds only up to structural unfolding for
+layers with structural rows, where folding turns syntax rows into target
+operations or `Lift`s. It agrees by value (see the readme's worked `Net`
+example).
 `Circuit.Axioma.Test` is the library's small public oracle kit (`Axiom`
 name/claim/check, `axiom`/`assert`/`assertIO`, `runAxiom`, `printCircle`);
 the executables own topic dispatch, rendering and CLI parsing.
 
-Optional context: `Circuit.Uniform` carries the interface vocabulary
-(`Uniform`, `Pos`/`Dir`, `Dirichlet`, `Eval`); the Moore/Mealy universal
-pairing is a follow-up oracle topic, not a prerequisite for channels or
-runners. The `State`/`Store`/internal-hom currying and `Pro` presentations in
-`Circuit.Channel` are secondary views of the two-lane body.
+Supporting vocabulary, not core circuit structure: `Circuit.Post`
+(post/name provenance graphs), `Circuit.Uniform` (interface vocabulary
+`Uniform`, `Pos`/`Dir`, `Dirichlet`, `Eval`; Moore/Mealy universal pairing is
+a follow-up oracle topic, not a prerequisite for channels or runners), and
+`Circuit.Uncons` (token-stream `Uncons`/`Cons`/`Snoc`/`Stream` interfaces with
+`These` boundaries; independent of channel runners). The `State`/`Store`/
+internal-hom currying and `Pro` presentations in `Circuit.Channel` are
+secondary views of the two-lane body.
 
 ```haskell
 observe (encode (Lift (+1) :: FreeTrace (,) (->) Int Int)) 41
@@ -182,8 +198,9 @@ observe (encode (Lift (+1) :: FreeTrace (,) (->) Int Int)) 41
 ## Contributor checks
 
 Use GHC2024 and pin ambiguous tensor/base-arrow choices explicitly, for example
-`:: FreeTrace (,) (->) Int Int`. Build before running docspec so it sees the
-current library. `cabal-docspec`, `ormolu`, `hlint`, and `cabal-gild` are
+`:: FreeTrace (,) (->) Int Int`, `copyNet :: Net (,) (->) Int (Int, Int)`, or
+`discard @(,) (5 :: Int)`/`zero @(,) () :: Int` (the tensor cannot be inferred
+from `Unit t`). Build before running docspec so it sees the current library. `cabal-docspec`, `ormolu`, `hlint`, and `cabal-gild` are
 external tools (install with `cabal install cabal-docspec ormolu hlint
 cabal-gild`); see [CONTRIBUTING.md](CONTRIBUTING.md) for setup.
 

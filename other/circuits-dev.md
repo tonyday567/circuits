@@ -1,6 +1,6 @@
 # circuits onboarding ⟜ channels, legs, and running
 
-> Dated companion note (21 Dec 2026; retained from the early `0.3.0.0` channel-API documentation pass). The current public API uses explicit `Circuit.*` module imports; the old `Circuit` re-export module has been removed in `0.3.0.0`. Current canonical entries are [readme.md](../readme.md) and [SKILL.md](../SKILL.md); this note remains optional deeper context.
+> Dated companion note (21 Dec 2026; retained from the early `0.3.0.0` channel-API documentation pass). The current public API uses explicit `Circuit.*` module imports; the old `Circuit` re-export module has been removed in `0.3.0.0`. Current canonical entries are [readme.md](../readme.md) and [SKILL.md](../SKILL.md): the readme carries the six-step entry ladder, glossary/name map, type-application notes, `bind unit` caveat, and peripheral-module positioning; SKILL.md is the agent cold start. This note remains optional deeper practice/design context and does not duplicate that ladder.
 
 step ⟜ begin with the open two-lane, two-ended body `arr (t ch i) (t' ch' o)`
   ⟜ the channel lane `ch`/`ch'` and interface lane `i`/`o` are one morphism, not two independent arrows; `Step` fuses that shape and carries neither seed nor runner
@@ -41,4 +41,4 @@ practice ⟜ practice notes at the schedule level
   ⟜ offered descriptions with forced turns in both directions and missing turns elsewhere remain evidence that running and wiring must be understood together; unwiring means naming every machine composed and how each is currently run, distinguishing queue, REPL, agent and the code that wires them
   ⟜ `free-agent` and predecessors predate this clearer account; their behaviour and failures remain evidence, while runner-first architecture is not automatic authority
 
-ground ⟜ early channel/design pass (20 Dec 2026), retained as an optional companion; canonical public docs: `readme.md`, `SKILL.md`, and the owning module Haddocks; longer walkthroughs and companion examples live in the companion repositories linked from the readme.
+ground ⟜ early channel/design pass (20 Dec 2026), retained as an optional dated companion; canonical public entry path: `readme.md` (ladder, glossary, type applications, bind unit, peripheral modules), `SKILL.md` (agent cold start), and the owning module Haddocks; longer walkthroughs and companion examples live in the companion repositories linked from the readme.

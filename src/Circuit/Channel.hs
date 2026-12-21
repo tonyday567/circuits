@@ -210,6 +210,8 @@ import Prelude hiding (id, init, (.))
 -- > s -> (s, o)
 --
 -- Starting with a state value, the function consumes and then produces an o (which is not the state).
+-- In channel terms, this equation means the state is the carried channel and
+-- the output is the interface value handed back to the caller.
 --
 -- Now allow the state to change type as part of the computation, giving
 -- 'Circuit.Category.State' (exactly @type State ch ch' o = ch -> (ch', o)@ in
@@ -224,6 +226,9 @@ import Prelude hiding (id, init, (.))
 -- > (ch, i) -> (ch', o)
 --
 -- and we call this two-lane computational arrow Step.
+-- This equation means the per-turn input and the state transition are
+-- transported together as one morphism; currying only moves the input into an
+-- internal hom when you want the state-monad view.
 --
 -- > Step t t' ch ch' arr i o ~ (t ch i) `arr` (t' ch' o)
 --
@@ -232,6 +237,9 @@ import Prelude hiding (id, init, (.))
 -- > (ch, i) -> (ch', o)
 -- >   ≅ ch -> (i -> (ch', o))
 -- >   =  ch -> State i ch' o
+--
+-- This equation means a curried Step is a stateful function from the old
+-- channel alone, with the per-turn input still to come.
 --
 -- and the comonadic dual is the 'Circuit.Category.Store' synonym in "Circuit.Category",
 -- @type Store ch ch' o = (ch, ch' -> o)@.
@@ -310,6 +318,10 @@ import Prelude hiding (id, init, (.))
 -- > Update ch ch' i ≅ (ch, i)  -> (ch', ()) ≅ Step ch ch' i  ()
 -- > arr    i  o     ≅ ((), i)  -> ((),  o)  ≅ Step () ()   i  o
 --
+-- Each line means that fixing an interface to the unit @()@ collapses the
+-- two-lane Step to a state, view, use, update, or plain arrow; at the
+-- @(,)@/@(->)@ corner every isomorphism here is literal.
+--
 -- Currying then gives the 'Circuit.Category.State' presentation:
 --
 -- > Step ch ch' i o
@@ -327,6 +339,10 @@ import Prelude hiding (id, init, (.))
 -- >   ≅ ch -> State i  o   ch'
 -- >   ≅ i  -> State ch ch' o
 -- >   ≅ i  -> State ch o   ch'
+--
+-- These equations mean that swapping the channel and interface lanes, or
+-- swapping old/new with input/output, is just re-currying; the bare arrow does
+-- not privilege either lane.
 --
 -- Lenses
 --
@@ -349,6 +365,9 @@ import Prelude hiding (id, init, (.))
 -- >   = ch -> Store o i ch'
 --
 -- Thus @o@ is the held position and @i@ is the domain of the update function.
+-- This equation means a Lens is a Store coalgebra: the old channel holds the
+-- position @o@, and the update is an @i@-indexed function producing the
+-- replacement channel.
 --
 -- A lens runner uses both legs on the same old channel:
 --
@@ -357,6 +376,9 @@ import Prelude hiding (id, init, (.))
 -- Here @△@ is fanout: @(f △ g) x = (f x, g x)@. Both functions receive the
 -- same input. In this case @fst@ supplies the old @ch@ to @view@, while
 -- @update@ also receives @i@. Modulo the emit unit, the result is @(ch', o)@.
+-- This equation means both legs read the same old channel; @view@ ignores the
+-- input, @update@ consumes it, and fanout pairs the new channel with the
+-- old-channel view.
 --
 -- Bodies
 --
@@ -381,6 +403,8 @@ import Prelude hiding (id, init, (.))
 --
 -- The second equation must hold independently of @i@. None of the individual
 -- update, view, commit, and emit legs need be equal.
+-- In words, equality of the two fused Steps constrains only the two
+-- projections of the composite, not the legs separately.
 --
 -- Lens and body channels need not even share the same channel parameters. If
 -- the body's fresh channel is @new@ and the lens's result channel is @ch'@, a
@@ -446,8 +470,11 @@ import Prelude hiding (id, init, (.))
 --
 -- > \(ch, i) -> let (r, o) = focus ch in (rebuild (r, i), o)
 --
--- The residual is what focus preserves for rebuild. A lens can use the old
--- channel itself:
+-- The residual is what focus preserves for rebuild. This equation means focus
+-- makes the output @o@ available from the old channel, and the residual @r@ is
+-- exactly what rebuild still needs from the input to produce @ch'@; the runner
+-- swaps the residual past the input and pairs the new channel with the output.
+-- A lens can use the old channel itself:
 --
 -- > r = ch
 -- > focus ch = (ch, view ch)
@@ -477,9 +504,12 @@ import Prelude hiding (id, init, (.))
 -- > proAsStep (Pro pre pmap post) =
 -- >   Step (pre .> pmap .> post .> constIn)
 --
--- At the function corner @pmap@ is literally @ch -> ch'@. This is not an
--- existential residual: Pro insists on naming the navigation between the two
--- channels, and produces its output only after that navigation.
+-- At the function corner @pmap@ is literally @ch -> ch'@. This equation
+-- means the input first delivers a channel value, the middle map navigates it,
+-- and only then is the output emitted; cutting the output channel at @Const@ is
+-- what stops a @Pro@-built step from being iterated as an open channel. This is
+-- not an existential residual: Pro insists on naming the navigation between
+-- the two channels, and produces its output only after that navigation.
 --
 -- The middle map can slide into either Body leg:
 --
