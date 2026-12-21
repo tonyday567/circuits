@@ -4,6 +4,7 @@
 {-# LANGUAGE PolyKinds #-}
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeFamilies #-}
 
 -- | Local category hierarchy without object constraints.
 --
@@ -44,6 +45,10 @@ module Circuit.Category
     BiK (..),
     Op (..),
     FunctionLike (..),
+    Uniform,
+    Pos,
+    Dir,
+    Dirichlet,
   )
 where
 
@@ -238,3 +243,33 @@ instance FunctionLike (->) where
 -- monad.
 instance (Monad m) => FunctionLike (K m) where
   function f = K (pure . f)
+
+-- | Interface objects: one direction set at every position.
+--
+-- The category vocabulary above names morphisms and their companions; these
+-- four names are the object side. A @Uniform i o@ interface has @o@
+-- positions and @i@ directions at every position. 'Pos' and 'Dir' project
+-- those coordinates, and 'Dirichlet' is the Day-× product: positions pair
+-- and directions pair. There are no term values or choice objects here.
+
+-- | A uniform interface with directions @i@ and positions @o@.
+data Uniform (i :: Type) (o :: Type)
+
+-- | Position set: the outputs.
+--
+-- >>> (7 :: Dir (Uniform Int String), "s" :: Pos (Uniform Int String))
+-- (7,"s")
+type family Pos (p :: Type) :: Type where
+  Pos (Uniform i o) = o
+
+-- | Direction set: the inputs.
+type family Dir (p :: Type) :: Type where
+  Dir (Uniform i o) = i
+
+-- | The Day-× (Dirichlet) product of uniform interfaces: positions pair and
+-- directions pair. It is the Day convolution induced by the product on
+-- direction sets, and uniform interfaces are closed under it.
+--
+-- > Dirichlet (Uniform i o) (Uniform j p) = Uniform (i, j) (o, p)
+type family Dirichlet (p :: Type) (q :: Type) :: Type where
+  Dirichlet (Uniform i o) (Uniform j p) = Uniform (i, j) (o, p)

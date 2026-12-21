@@ -17,7 +17,6 @@ import Axioma.Syntax (syntaxTopic)
 import Axioma.These (theseTopic)
 import Axioma.Traced (tracedTopic)
 import Axioma.Uncons (unconsTopic)
-import Axioma.Uniform (uniformTopic)
 
 topics :: [Topic]
 topics =
@@ -36,7 +35,6 @@ topics =
     ("syntax", "Syntax oracles: free-layer beta, eta, and run/bind coherence", syntaxTopic),
     ("these", "These oracles: hand-written instances vs the derived (,) + Either reference", theseTopic),
     ("traced", "Traced oracles: base structural laws and their composite spends", tracedTopic),
-    ("uniform", "Uniform oracles: Eval functor behaviour (Pos/Dir/Dirichlet are type-level definitions)", uniformTopic),
     ("uncons", "Uncons oracles: observation boundaries, stream coalgebras, and list Cons/Snoc", unconsTopic)
   ]
 

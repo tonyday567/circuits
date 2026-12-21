@@ -16,7 +16,8 @@ description:
   interface lane, separated into commit/emit legs or fused as Step, and run
   by explicit runner choices such as scan/fold or trace. It provides generic
   free syntax (Syntax, Trace, Net, Hyper), structural traced and tensor
-  classes, channel machines and runners (Channel, Uniform, Shared, Linear),
+  classes, channel machines and runners (Channel, Shared, Linear), uniform
+  interface objects (Uniform, Pos, Dir, Dirichlet),
   stream/post interfaces.
 
 build-type: Simple
@@ -79,7 +80,6 @@ library
     Circuit.Trace
     Circuit.Traced
     Circuit.Uncons
-    Circuit.Uniform
 
   build-depends:
     base >=4.20 && <5,
@@ -110,7 +110,6 @@ executable circuits-axioma
     Axioma.These
     Axioma.Traced
     Axioma.Uncons
-    Axioma.Uniform
 
   build-depends:
     base >=4.20 && <5,

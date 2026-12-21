@@ -345,17 +345,15 @@ homomorphism (automatic for the generator embedding).
 
 ## Peripheral vocabulary and client ecosystems
 
-`Circuit.Post`, `Circuit.Uniform`, and `Circuit.Uncons` are supporting
-vocabulary rather than core circuit structure:
+`Circuit.Post` and `Circuit.Uncons` are supporting vocabulary rather than
+core circuit structure (the interface vocabulary `Uniform`, `Pos`, `Dir` and
+`Dirichlet` lives in `Circuit.Category` beside the category and comonad
+names):
 
 - `Circuit.Post` is the post/name provenance graph (authorship, routing,
   claimed ancestry, duplicate-tolerant set relations). It serves the bus and
   thread ecosystem and has its own Axioma topic; it is not a channel
   representation.
-- `Circuit.Uniform` is the uniform-interface vocabulary (`Uniform i o`,
-  `Pos`/`Dir`, the `Dirichlet` Day-× product, `Eval`/`At`); the Moore/Mealy
-  universal pairing remains a follow-up oracle topic, not a prerequisite for
-  channels or runners.
 - `Circuit.Uncons` is a neutral token-stream observation/construction
   interface (`Uncons`, `Cons`, `Snoc`, `Stream`, `These` boundaries) for
   parsers, logs, and inboxes; it is independent of `Channel` runners and has

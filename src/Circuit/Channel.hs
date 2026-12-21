@@ -124,7 +124,7 @@
 -- gives @[3, 3, 3]@.
 --
 -- ('uniformLens' is named for an update that ignores the source channel,
--- distinct from "Circuit.Uniform", where @uniform@ names one direction set
+-- distinct from "Circuit.Category", where @Uniform@ names one direction set
 -- at every position.)
 --
 -- There is no separate @Circuit@ sum type: the packagings above are the

@@ -16,7 +16,7 @@ names ⟜ use the representation names precisely
   ⟜ there is no missing `Circuit` sum type to add; these representations preserve different capabilities
   ⟜ `Moore t ch arr i o` is the recurrent separated corner `Channel t (,) ch ch ch () arr i o`: commit consumes old channel plus input, emit observes the channel alone; `Mealy` is the fused `Step` alias; `Poles ch arr i o` is the memoryless `(Const, Const)` channel with one write and one read leg and no previous channel entering either
   ⟜ `Lens ch ch' arr i o` is the off-diagonal channel with update and old-channel view; `Optic` and `Pro` are residual and serial factorisations, not extra machine records
-  ⟜ `Uniform i o` (in `Circuit.Uniform`) is the interface vocabulary: positions `o`, directions `i`, Dirichlet pairing, and `Eval`/`At` as a chosen position with a direction assignment; `Dirichlet` is definitionally the pair; `uniformLens` is named for its update ignoring the source channel, distinct from a `Uniform` interface where one direction set sits at every position
+  ⟜ `Uniform i o` (in `Circuit.Category`) is the interface vocabulary: positions `o`, directions `i`, and `Dirichlet` pairing (`Dirichlet (Uniform i o) (Uniform j p) = Uniform (i, j) (o, p)`); `uniformLens` is named for its update ignoring the source channel, distinct from a `Uniform` interface where one direction set sits at every position
 
 runner ⟜ a machine does not determine how it is run
   ⟜ scheduling, composition, output delivery and backpressure are semantic choices, not incidental plumbing

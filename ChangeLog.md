@@ -60,12 +60,12 @@ tensor structure, and channel-based machines.
   and currying views. `circuits-axioma -- machine` adds non-boolean
   fused/separated, old/fresh observation, productive/unproductive feedback,
   Step/Knot trace, and effectful `K IO` witnesses.
-- `Circuit.Uniform` replaces `Circuit.Poly` with the uniform interface
-  vocabulary: `Uniform i o` (positions `o`, directions `i`), `Pos` / `Dir`,
-  the Day-× `Dirichlet` product
-  `Dirichlet (Uniform i o) (Uniform j p) = Uniform (i, j) (o, p)`, and `Eval`
-  with constructor `At`. The Poly grammar and the `Mono`, `MonoI`, `PTensor`,
-  `tensorMono` and `MooreP` names are gone.
+- `Circuit.Category` gains the interface objects `Uniform i o` (positions
+  `o`, directions `i`), `Pos` / `Dir`, and the Day-× `Dirichlet` product
+  `Dirichlet (Uniform i o) (Uniform j p) = Uniform (i, j) (o, p)`; the
+  separate `Circuit.Uniform` module and its `Eval` / `At` functor are gone.
+  The Poly grammar and the `Mono`, `MonoI`, `PTensor`, `tensorMono` and
+  `MooreP` names are gone.
 - Function-corner lens helpers `lens` / `uniformLens` / `applyLens` /
   `composeLens` move into `Circuit.Channel` and keep Channel's `ch ch' i o`
   order: `Lens s t (->) i o` is an update `(s, i) -> t` and a view

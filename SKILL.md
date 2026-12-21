@@ -182,11 +182,11 @@ name/claim/check, `axiom`/`assert`/`assertIO`, `runAxiom`, `printCircle`);
 the executables own topic dispatch, rendering and CLI parsing.
 
 Supporting vocabulary, not core circuit structure: `Circuit.Post`
-(post/name provenance graphs), `Circuit.Uniform` (interface vocabulary
-`Uniform`, `Pos`/`Dir`, `Dirichlet`, `Eval`; Moore/Mealy universal pairing is
-a follow-up oracle topic, not a prerequisite for channels or runners), and
-`Circuit.Uncons` (token-stream `Uncons`/`Cons`/`Snoc`/`Stream` interfaces with
-`These` boundaries; independent of channel runners). The `State`/`Store`/
+(post/name provenance graphs) and `Circuit.Uncons` (token-stream
+`Uncons`/`Cons`/`Snoc`/`Stream` interfaces with `These` boundaries;
+independent of channel runners). The interface vocabulary `Uniform`,
+`Pos`/`Dir` and `Dirichlet` lives in `Circuit.Category` beside the category
+and comonad names. The `State`/`Store`/
 internal-hom currying and `Pro` presentations in `Circuit.Channel` are
 secondary views of the two-lane body.
 
