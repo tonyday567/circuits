@@ -382,8 +382,39 @@ enumCartesian :: [a] -> [b] -> [(a, b)]
 enumCartesian xs ys = [(x, y) | x <- xs, y <- ys]
 
 -- | All functions from a finite bounded enumerable type to 'Bool'.
+--
+-- The truth-table width is computed in widened 'Integer' arithmetic from
+-- @maxBound@ and @minBound@, and each value is indexed relative to
+-- @fromEnum minBound@. A negative-based or nonzero-singleton enumeration
+-- therefore works, while an invalid range or a range too wide for list
+-- indexing fails explicitly instead of overflowing 'Int'. The enumeration
+-- itself is lazy: taking a prefix and applying those functions does not force
+-- the full table of functions.
+--
+-- >>> map (\f -> (f False, f True)) (allBoolFns :: [Bool -> Bool])
+-- [(False,False),(False,True),(True,False),(True,True)]
 allBoolFns :: forall a. (Bounded a, Enum a) => [a -> Bool]
-allBoolFns = map (\bits a -> bits !! fromEnum a) (replicateM (fromEnum (maxBound :: a) + 1) [False, True])
+allBoolFns =
+  map (\bits a -> bits !! offset a) (replicateM width [False, True])
+  where
+    lo, hi :: Integer
+    lo = toInteger (fromEnum (minBound :: a))
+    hi = toInteger (fromEnum (maxBound :: a))
+    widthInteger :: Integer
+    widthInteger = hi - lo + 1
+    width :: Int
+    width
+      | widthInteger <= 0 =
+          error "allBoolFns: invalid Bounded Enum range (minBound > maxBound)"
+      | widthInteger > toInteger (maxBound :: Int) =
+          error "allBoolFns: Bounded Enum range too wide for list indexing"
+      | otherwise = fromInteger widthInteger
+    offset :: a -> Int
+    offset x =
+      let i = toInteger (fromEnum x) - lo
+       in if i < 0 || i >= widthInteger
+            then error "allBoolFns: enumeration value outside minBound..maxBound"
+            else fromInteger i
 
 -- | All functions on pairs drawn from the supplied finite enumeration.
 --

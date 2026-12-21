@@ -1,12 +1,12 @@
 -- | Pullback oracles — the chain-rule-under-feedback claim of
--- 'Circuit.Pullback.evalPullback' and the affine-feedback claim of the
+-- 'Circuit.Pullback.evalPullback' and the lazy-knot behaviour of the
 -- @Trace (,) Pullback@ instance.
 --
--- Each clause is the named creditor of the haddock claim it guards:
--- 'evalPullback' claims the cotangent of a composite is the composite of
--- the cotangents, and the @Trace (,) Pullback@ instance claims the lazy
--- knot solves the affine cotangent equation, diverging on strict carriers
--- exactly when the channel self-coupling is nonzero.
+-- Each assertion names exactly what it tests: 'evalPullback' composition
+-- through copy/tensor/merge and through a library 'trace' knot; the
+-- zero-coupling lazy knot; an identity self-coupling knot whose output path
+-- does not demand the recursive channel; and a strict-'Double' knot whose
+-- output path demands nonzero self-coupling and diverges.
 module Axioma.Pullback
   ( pullbackTopic,
   )
@@ -42,15 +42,22 @@ chainNet = mergeN . parN . copyN
 -- | Convergent feedback body: the channel-out cotangent @dx = 3 dy@ has no
 -- self-coupling, so the lazy 'trace' knot terminates.  Primal story:
 -- @x' = 2u@, @y = 3x@, composite gradient @dy/du = 6@.  Guards the
--- @Trace (,) Pullback@ zero-coupling half of the affine-feedback claim.
+-- zero-coupling lazy-knot behaviour of the @Trace (,) Pullback@ instance.
 convergentBody :: Pullback (Double, Double) (Double, Double)
 convergentBody = Pullback (\(dx', dy) -> (3.0 * dy, 2.0 * dx'))
 
--- | Divergent feedback body: channel self-coupling @a = 0.5@ sends the lazy
--- 'trace' knot into a strict 'Double' loop.  Primal story: @x' = 0.5x + 2u@,
--- @y = 2x@, fixpoint @x = 4u@, composite gradient @8@.  The gradient is
--- read in closed form @b ⋅ star a ⋅ c@ with @star a = 1/(1-a)@ — the
--- star-elimination route the @Trace (,) Pullback@ haddock points at.
+-- | Cotangent net combining a library 'trace' knot with a downstream
+-- pullback: @evalPullback@ composes the knot's cotangent with the later
+-- stage under plain arrow composition.  The downstream scale doubles the
+-- convergent body's @6@ to @12@.
+traceChainNet :: Net (,) Pullback Double Double
+traceChainNet = unit (Pullback (* 2)) . unit (trace convergentBody)
+
+-- | Demanding feedback body: channel self-coupling @a = 0.5@ and output
+-- @db = b * dx'@ demands @dx'@, so the lazy 'trace' knot loops on strict
+-- 'Double' despite the primal fixed point @x = 4u@ (composite gradient @8@).
+-- Guards only the divergence of nonzero demanding self-coupling; no closed
+-- form is used or asserted.
 divergentBody :: Pullback (Double, Double) (Double, Double)
 divergentBody = Pullback (\(dx', dy) -> (a * dx' + c * dy, b * dx'))
   where
@@ -58,32 +65,23 @@ divergentBody = Pullback (\(dx', dy) -> (a * dx' + c * dy, b * dx'))
     b = 2.0
     c = 2.0
 
--- | Closed-form gradient of the divergent body, composed with a downstream
--- stage @z = 2y@ through 'evalPullback': the cotangent of the composite is
--- the composite of the cotangents, even when the feedback contribution
--- arrived as a closed-form star rather than a lazy knot.  Guards the
--- 'evalPullback' claim at @16@.
-divergentGradient :: Double -> Double
-divergentGradient = evalPullback net
-  where
-    a = 0.5
-    b = 2.0
-    c = 2.0
-    starA = 1 / (1 - a)
-    closedForm = Pullback (\dy -> b * starA * (c * dy))
-    downstream = Pullback (* 2)
-    net :: Net (,) Pullback Double Double
-    net = unit downstream . unit closedForm
+-- | Identity self-coupling feedback body: the channel self-coupling is @1@,
+-- yet the output @db = dc@ does not demand @dx@, so the lazy knot returns
+-- the input cotangent rather than diverging.
+identitySelfCouplingBody :: Pullback (Double, Double) (Double, Double)
+identitySelfCouplingBody = Pullback (\(dx, dc) -> (dx, dc))
 
 pullbackAxioms :: [Axiom]
 pullbackAxioms =
-  [ assert "evalPullback: cotangent of a composite is the composite of cotangents" $
+  [ assert "evalPullback: acyclic cotangent chain rule via copy, tensor, and merge" $
       approx (evalPullback chainNet 1.0) 5.0,
-    assert "trace (Pullback): zero channel self-coupling solves the affine cotangent equation" $
+    assert "evalPullback: cotangent chain rule composes a library trace knot with a downstream pullback" $
+      approx (evalPullback traceChainNet 1.0) 12.0,
+    assert "trace (Pullback): zero-coupling lazy knot returns the demanded cotangent" $
       approx (runPullback (trace convergentBody) 1.0) 6.0,
-    assert "evalPullback: closed-form feedback gradient composes with downstream stages" $
-      approx (divergentGradient 1.0) 16.0,
-    assertIO "trace (Pullback): nonzero channel self-coupling diverges on strict Double" $ do
+    assert "trace (Pullback): identity self-coupling does not diverge when the output path ignores the channel" $
+      approx (runPullback (trace identitySelfCouplingBody) 1.0) 1.0,
+    assertIO "trace (Pullback): demanding nonzero self-coupling diverges on strict Double" $ do
       result <- timeout 1000000 (evaluate (runPullback (trace divergentBody) 1.0))
       pure (isNothing result)
   ]

@@ -1,19 +1,19 @@
--- | These oracles: the derived-'These' reference block.
+-- | These oracles: hand-written 'These' instances against independent
+-- references.
 --
--- The hand-written 'These' instances for 'Circuit.Tensor' and
--- 'Circuit.Traced' have no surviving structural witness (only 'Trace
--- These' has doctests).  This topic pins each of them against an
--- independent reference built from living @(,)@ + 'Either' vocabulary via
--- the distributive iso @These a b ≅ a + b + a×b@ — the iso and the
--- references use only base 'tensor' / unitors / 'braid' / 'strength' /
--- 'assoc' / 'outerSwap', never the hand-written 'These' instances.
+-- The hand-written 'These' instances for 'Circuit.Tensor' ('SemiTensor',
+-- 'Unital', 'Symmetric', 'Strength') and 'Circuit.Traced' ('Assoc',
+-- 'OuterSwap') are pinned pointwise against independent reference functions
+-- built from living @(,)@ + 'Either' vocabulary via the distributive iso
+-- @These a b ≅ a + b + a×b@. The iso and references use only base
+-- 'tensor' / unitors / 'braid' / 'strength' / 'assoc' / 'outerSwap', never
+-- the hand-written 'These' instances.
 --
--- These are the strongest witnesses in the wave-4 rehome set: each
--- catches a /consistent-but-wrong/ 'These' instance that round-trip
--- checks miss, because agreement is checked against a reference with a
--- different shape of recursion.  The 'These' channels here are wider than
--- 1x1 — 'Char', 'Bool', 'Int', and nested 'These' — so wire swaps are
--- observable, not silently re-routed.
+-- Agreement against a reference with a different shape of recursion catches
+-- a /consistent-but-wrong/ 'These' instance that round-trip checks miss.
+-- The 'These' spaces include 'Char', 'Bool', 'Int', and nested 'These'
+-- values, so wire swaps are observable, not silently re-routed. ('Trace
+-- These' also has doctests in "Circuit.Traced".)
 module Axioma.These
   ( theseTopic,
   )
@@ -203,9 +203,10 @@ derivedTheseStrengthOk =
    in all (\x -> refTheseStrength f x == strength f x) space
 
 -- | Hand-written 'Assoc These' agrees with the derived reference on all
--- eight constructor shapes of @These (These (These Bool ()) Char) Int@ —
--- the space exercises every constructor combination, so a swap of any
--- single shape is caught.
+-- fifteen constructor shapes of @These (These (These Bool ()) Char) Int@:
+-- one outer 'That', seven outer 'This', and seven outer 'These'. The space
+-- exercises every constructor combination, so a swap of any single shape is
+-- caught.
 derivedTheseAssocOk :: Bool
 derivedTheseAssocOk =
   let shapes n b c =
@@ -216,7 +217,14 @@ derivedTheseAssocOk =
           This (This (These b ())),
           This (These (This b) c),
           This (These (That ()) c),
-          This (These (These b ()) c)
+          This (These (These b ()) c),
+          These (That c) n,
+          These (This (This b)) n,
+          These (This (That ())) n,
+          These (This (These b ())) n,
+          These (These (This b) c) n,
+          These (These (That ()) c) n,
+          These (These (These b ()) c) n
         ] ::
           [These (These (These Bool ()) Char) Int]
       space = concat [shapes n b c | n <- [-1, 0, 1] :: [Int], b <- [False, True], c <- ['x', 'y']]

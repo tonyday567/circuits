@@ -2,18 +2,22 @@
 {-# LANGUAGE TupleSections #-}
 {-# LANGUAGE UndecidableInstances #-}
 
--- | Linear cotangent maps — the base arrow for reverse-mode gradients.
+-- | Cotangent maps — the base arrow for reverse-mode gradients.
 --
--- @Pullback b a@ is a linear map @b -> a@ read as an arrow from @b@
--- (output cotangent) to @a@ (input cotangent).  Composition is plain
--- function composition — the /reversal/ is not in this category, it is
--- in how a net is transposed so that output cotangents flow back to input
--- cotangents.  Within an arrow the chain rule is then just @(.)@.
+-- @Pullback b a@ is an unchecked wrapper around a plain function @b -> a@,
+-- read as an arrow from @b@ (output cotangent) to @a@ (input cotangent).
+-- The type imposes no linearity law: treating a @Pullback@ as a linear
+-- cotangent map is a semantic obligation on the client constructing it.
+-- Composition is plain function composition — the /reversal/ is not in this
+-- category, it is in how a net is transposed so that output cotangents flow
+-- back to input cotangents.  Within an arrow the chain rule is then just
+-- @(.)@.
 --
 -- This is the linear semantics behind reverse-mode automatic
 -- differentiation: a 'Net' whose wires carry pullbacks rather than smooth
 -- maps, avoiding the second-derivative confusion that comes from trying to
--- compose Diff arrows directly.
+-- compose Diff arrows directly.  The library does not check the linearity of
+-- supplied functions.
 module Circuit.Pullback
   ( -- * Linear cotangent arrow
     Pullback (..),
@@ -41,8 +45,9 @@ import Prelude hiding (id, (.))
 -- >>> import Circuit.Syntax (Syntax (Lift))
 -- >>> import Prelude hiding (id, (.))
 
--- | A linear map from output cotangents to input cotangents, read as
--- an arrow @b -> a@.
+-- | An unchecked function from output cotangents to input cotangents, read
+-- as an arrow @b -> a@. Linearity is a client semantic obligation, not a
+-- type guarantee.
 --
 -- >>> let pb = Pullback (*2) :: Pullback Double Double
 -- >>> runPullback pb 3
@@ -91,21 +96,22 @@ instance Strength (,) Pullback where
   strength (Pullback f) = Pullback (\(a, b) -> (a, f b))
   {-# INLINE strength #-}
 
--- | The cartesian trace for pullbacks.
+-- | The cartesian trace for pullbacks, a lazy knot.
 --
--- The body is a linear map @f :: (x, c) -> (x, b)@.  The traced
--- pullback @c -> b@ solves the affine feedback equation in cotangent
--- space:
+-- The body is a function @f :: (x, c) -> (x, b)@.  The traced pullback
+-- @c -> b@ is
 --
--- > (dx, db) = f (dx, dc)
+-- > let ~(dx, db) = f (dx, dc) in db
 --
--- solved by the same lazy knot that a differentiable arrow uses.  For
--- strict carriers with nonzero channel self-coupling this diverges,
--- exactly as the lazy differentiable trace does.  Unlike the differentiable
--- case, though, the equation here is /always affine/ — @Pullback@ arrows are
--- linear by construction — so a knot over a star-semiring carrier can be
--- eliminated outright rather than iterated.  Both regimes are guarded by
--- the pullback topic of @circuits-axioma@ ("Axioma.Pullback").
+-- with no closed-form elimination. The recursive channel @dx@ is demanded
+-- only along the demand path of the result @db@. If the output path ignores
+-- @dx@, the knot can be productive even with nonzero channel self-coupling —
+-- @trace (Pullback (\\(dx, dc) -> (dx, dc)))@ applied to
+-- @1.0 :: Double@ returns @1.0@. If demanding the output demands @dx@ in a
+-- strict carrier loop, the trace diverges. Termination therefore depends on
+-- what the result demands, not merely on whether self-coupling is nonzero.
+-- The pullback topic of @circuits-axioma@ ("Axioma.Pullback") pins these
+-- behaviours.
 --
 -- >>> let body = Pullback (\(dx', dc) -> (2.0 * dc, dx')) :: Pullback (Double, Double) (Double, Double)
 -- >>> runPullback (trace body) 1.0
@@ -122,8 +128,10 @@ instance Trace (,) Pullback where
 -- cotangent.
 --
 -- These are not used by the transposition step of reverse-mode AD (which
--- encodes structural rows as @Lift@s to avoid channel-type constraints), but
--- they make @Pullback@ a full bimonoid carrier.
+-- encodes structural rows as @Lift@s to avoid channel-type constraints).
+-- They supply the comonoid half of the carrier; the monoid half below is
+-- available only under the base 'Merge' and 'Zero' constraints, so this is a
+-- bimonoid carrier under those constraints rather than an unconstrained one.
 --
 -- >>> runPullback (copy :: Pullback Int (Int, Int)) 3
 -- (3,3)
@@ -162,12 +170,12 @@ instance (Zero (->) a) => ZeroT (,) Pullback a where
 --
 -- The load-bearing claim is the chain rule under feedback: the cotangent
 -- of a composite is the composite of the cotangents — including through a
--- 'Trace' feedback loop, whose affine channel equation the lazy knot solves
--- when the channel self-coupling is zero and diverges on strict carriers
--- when it is not.  In the divergent case the feedback gradient is read in
--- closed form (@b ⋅ star a ⋅ c@) and composed downstream like any other
--- cotangent map.  Guarded by the pullback topic of @circuits-axioma@
--- ("Axioma.Pullback").
+-- 'Trace' feedback loop, where 'Circuit.Traced.trace' defines the lazy knot
+-- @let ~(dx, db) = f (dx, dc) in db@. Termination of that knot depends on the
+-- result's demand path, not merely on whether the channel self-coupling is
+-- nonzero; the pullback topic of @circuits-axioma@ ("Axioma.Pullback") pins
+-- the productive, non-forcing, and demanding-divergent cases. There is no
+-- closed-form star elimination here.
 --
 -- Composing linear pullbacks in a net is plain arrow composition:
 --

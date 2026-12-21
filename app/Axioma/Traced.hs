@@ -3,9 +3,10 @@
 -- that ladder in the free 'Circuit.Trace' strength and 'Circuit.Tensor'
 -- superposition.
 --
--- The wave-4a slimming deleted the pointwise witnesses for the living
--- base-instance laws; this topic rehomes them. Every check is named for its
--- counterexample — see the per-block notes above each witness.
+-- Coverage is pointwise at named witnesses for each base-instance law and
+-- coherence check, plus runner-agreement checks for 'trace', 'Knot', and the
+-- tape runner. Every check is named for the behaviour it pins; see the
+-- per-block notes above each witness.
 module Axioma.Traced
   ( tracedTopic,
 
@@ -147,18 +148,10 @@ outerSwapAxioms =
 -- * Braid
 
 --
--- Unwitnessed equations:
---
-
--- * naturality: @tensor f g .> braid = braid .> tensor g f@.
-
--- * hexagons:
-
---   @assoc .> braid .> assoc = tensor braid id .> assoc .> tensor id braid@;
---   @assoc' .> braid .> assoc' = tensor id braid .> assoc' .> tensor braid id@.
---
--- The derived These reference pins braid's routing independently of these
--- round-trip witnesses.
+-- Witnessed below: involution at (,), Either, These, and K Identity;
+-- naturality at (,), Either, and These; and both hexagons at (,). No Either
+-- or These hexagon witnesses are provided. The derived These reference pins
+-- braid's routing independently of these round-trip witnesses.
 
 pairBraidInvolution :: (Eq a, Eq b) => (a, b) -> Bool
 pairBraidInvolution a = (braid . braid) a == a
@@ -184,8 +177,9 @@ braidAxioms =
 
 --
 -- innerSwap is derived API, not a class method. Its involution is a theorem of
--- the structural equations rather than another instance obligation. The
--- alternate decomposition has no K witness.
+-- the structural equations rather than another instance obligation. Involution
+-- and decomposition are witnessed at (,), Either, and These; there is no K
+-- witness.
 
 pairInnerSwapInvolution :: (Eq a, Eq b, Eq c) => ((a, b), c) -> Bool
 pairInnerSwapInvolution a = (innerSwap . innerSwap) a == a
@@ -252,20 +246,11 @@ innerSwapAxioms =
 -- * Associator
 
 --
--- Unwitnessed equations:
---
-
--- * naturality:
-
---   @tensor (tensor f g) h .> assoc = assoc .> tensor f (tensor g h)@.
-
--- * pentagon:
-
---   @assoc .> assoc = tensor assoc id .> assoc .> tensor id assoc@.
---
--- Pair and Either cover both inverse directions. These covers them at selected
--- shapes, with full constructor-space routing pinned by its derived reference.
--- K and Op have no direct associator round-trip witnesses.
+-- Witnessed below: inverse directions at (,), Either (both directions), and
+-- These (both directions); assoc naturality at (,) and Either; and the pair
+-- pentagon. No direct associator round-trip witnesses are provided at K or Op,
+-- and no These/K/Op assoc-naturality or pentagon witnesses are provided; the
+-- derived These reference pins full constructor-space routing.
 
 eitherAssocRoundTrip :: (Eq a, Eq b, Eq c) => Either (Either a b) c -> Bool
 eitherAssocRoundTrip a = (assoc' . assoc) a == a
@@ -296,14 +281,28 @@ assocAxioms =
       [Left (1 :: Int), Right (Left True), Right (Right 'c')],
     Axiom
       "inverses"
-      "assoc' . assoc == id at These"
+      "assoc' . assoc == id at These on all seven shapes"
       theseAssocRoundTrip
-      [This (This 'a'), This (That True), That (1 :: Int), These (This 'a') 1],
+      [ This (This 'a'),
+        This (That True),
+        This (These 'a' True),
+        That (1 :: Int),
+        These (This 'a') 1,
+        These (That True) 1,
+        These (These 'a' True) 1
+      ],
     Axiom
       "inverses"
-      "assoc . assoc' == id at These"
+      "assoc . assoc' == id at These on all seven shapes"
       theseAssocRoundTrip'
-      [This 'a', That (This True), That (That (1 :: Int)), These 'a' (That 1)],
+      [ This 'a',
+        That (This True),
+        That (That (1 :: Int)),
+        That (These True 1),
+        These 'a' (This True),
+        These 'a' (That 1),
+        These 'a' (These True 1)
+      ],
     Axiom "inverses" "assoc . assoc' == id at (,)" pairAssocRoundTrip [(1, (2, 3)) :: (Int, (Int, Int))]
   ]
 
@@ -347,26 +346,62 @@ traceEitherStrengthOk =
         && eval (strength t) payload == strength (eval t) payload
 
 -- | Superpose fusion against the lawful independent-evaluation fallback
--- on the 'Either' tensor.  The fused form spends assoc / outerSwap / strength
+-- on the 'Either' tensor. The fused form spends assoc / outerSwap / strength
 -- to merge two traces into one loop; the lawful 'Tensor'
--- ('Circuit.Trace') fallback evaluates each branch independently.  The
--- named countdown body writes distinct markers per channel, so a swapped
--- pre/post scaffold mis-wires a loop channel and the outputs differ.
--- (The sharedBy-vs-superpose discriminator cannot see a wrong
--- rearrangement — it still reads as shared vs independent.)
+-- ('Circuit.Trace') fallback evaluates each branch independently. The two
+-- loops use distinct transitions and exit values (countdown to @100@ versus
+-- count-up to @200@), and the assertion checks both concrete branch results
+-- and agreement with the independent 'tensor', so a swapped pre/post scaffold
+-- or exchanged loop is observable.
 superposeEitherFusionOk :: Bool
 superposeEitherFusionOk =
-  let step :: Either Int Int -> Either Int Int
-      step (Right n) = Left n
-      step (Left 0) = Right 100
-      step (Left n) = Left (n - 1)
+  let stepX :: Either Int Int -> Either Int Int
+      stepX (Right n) = Left n
+      stepX (Left 0) = Right 100
+      stepX (Left n) = Left (n - 1)
+      stepY :: Either Int Int -> Either Int Int
+      stepY (Right n) = Left n
+      stepY (Left 5) = Right 200
+      stepY (Left n) = Left (n + 1)
       x, y :: FreeTrace Either (->) Int Int
-      x = trace (Lift step)
-      y = trace (Lift step)
+      x = trace (Lift stepX)
+      y = trace (Lift stepY)
       fallback :: Either Int Int -> Either Int Int
       fallback = tensor (eval x) (eval y)
-   in eval (superpose x y) (Left 3) == fallback (Left 3)
-        && eval (superpose x y) (Right 5) == fallback (Right 5)
+      fused = eval (superpose x y)
+   in eval x 3 == 100
+        && eval y 5 == 200
+        && fused (Left 3) == Left 100
+        && fused (Right 5) == Right 200
+        && fused (Left 3) == fallback (Left 3)
+        && fused (Right 5) == fallback (Right 5)
+
+-- | Asymmetric superpose: one loop plus one plain arrow, in both orders.
+-- The countdown loop and the distinct plain arrow pin concrete branch
+-- results and agreement with independent 'tensor' evaluation for the
+-- Knot/Arr and Arr/Knot shapes.
+superposeAsymmetricOk :: Bool
+superposeAsymmetricOk =
+  let stepX :: Either Int Int -> Either Int Int
+      stepX (Right n) = Left n
+      stepX (Left 0) = Right 100
+      stepX (Left n) = Left (n - 1)
+      knotX :: FreeTrace Either (->) Int Int
+      knotX = trace (Lift stepX)
+      arrY :: FreeTrace Either (->) Int Int
+      arrY = Lift (\n -> n * 10 + 7)
+      knotArr = eval (superpose knotX arrY)
+      arrKnot = eval (superpose arrY knotX)
+      fallbackKnotArr = eval (tensor knotX arrY)
+      fallbackArrKnot = eval (tensor arrY knotX)
+   in knotArr (Left 3) == Left 100
+        && knotArr (Right 5) == Right 57
+        && knotArr (Left 3) == fallbackKnotArr (Left 3)
+        && knotArr (Right 5) == fallbackKnotArr (Right 5)
+        && arrKnot (Left 3) == Left 37
+        && arrKnot (Right 5) == Right 100
+        && arrKnot (Left 3) == fallbackArrKnot (Left 3)
+        && arrKnot (Right 5) == fallbackArrKnot (Right 5)
 
 -- | Superpose normalisation, extensional half: a composed input
 -- (@trace f . Lift g@) is one 'Knot' after normalisation and must agree
@@ -386,11 +421,30 @@ superposeComposedOk =
       independent = eval (tensor composed other)
    in fused (3, 4) == independent (3, 4)
 
+-- | Value-level 'Knot' category fusion: composing two productive stream knots
+-- fuses their channels into one knot, and running the fused knot matches the
+-- intended sequential traces. The two bodies use their own recursive stream
+-- channel, so a mis-paired fused channel changes the observed prefix.
+knotFusionOk :: Bool
+knotFusionOk =
+  let g :: Knot (,) (->) Int [Int]
+      g = Knot (\ ~(xs, x) -> (x : xs, take 3 xs))
+      f :: Knot (,) (->) [Int] [Int]
+      f = Knot (\ ~(ys, xs) -> (sum xs : ys, take 2 (map (+ 1) ys)))
+      fused = run (f . g) :: Int -> [Int]
+      sequential x = run f (run g x)
+      expected = [22, 22]
+   in fused 7 == expected
+        && sequential 7 == expected
+        && all (\x -> fused x == sequential x) [0, 3, 7, -2]
+
 compositeAxioms :: [Axiom]
 compositeAxioms =
   [ assert "FreeTrace Either strength: eval-then-strengthen == strengthen-then-eval" traceEitherStrengthOk,
-    assert "superpose fusion agrees with the fallback on the Either tensor" superposeEitherFusionOk,
-    assert "superpose composed shape agrees with independent evaluation" superposeComposedOk
+    assert "superpose fusion agrees with independent tensor on distinct Either loops" superposeEitherFusionOk,
+    assert "superpose fusion agrees with independent tensor for Knot/Arr and Arr/Knot" superposeAsymmetricOk,
+    assert "superpose composed shape agrees with independent evaluation" superposeComposedOk,
+    assert "Knot category fusion agrees with sequential traces on productive channels" knotFusionOk
   ]
 
 -- * Cross-class coherence
@@ -494,12 +548,9 @@ structuralNaturalityAxioms =
 -- The hypothesis is checked separately so a failed precondition cannot be
 -- mistaken for a failed uniformity conclusion.
 --
--- Re-derived over living 'Trace Either': the old scaffolding (Body,
--- feedbackBody, runFlowchart) was deleted in the wave-4a sweep, so the
--- closed loops below keep feedbackBody's plumbing — @assoc .> f .> assoc'@
--- re-embeds the feedback wire as the carrier, with the vacuous 'Void'
--- carrier kept explicit — and close it with the living 'trace'.  No deleted
--- name is resurrected.
+-- The closed loops below re-embed the feedback wire as the carrier via
+-- @assoc .> f .> assoc'@, keeping the vacuous 'Void' carrier explicit, and
+-- close the loop with 'trace'.
 
 -- | Open loop body for the uniformity witness: a fresh input @a@ moves
 -- onto the feedback wire; a fed-back @n@ halts with 7 or 9 by the wire
@@ -528,7 +579,7 @@ uniformityHypothesisOk =
    in all (\x -> fmap h (uniformitySrcOpen x) == uniformityTgtOpen (fmap h x)) payloadSpace
 
 -- | Closed uniformity loops: the feedback wire becomes the carrier via
--- the associator plumbing, as in the deleted feedbackBody.
+-- the associator plumbing.
 uniformitySrcClosed :: Either (Either Void Int) Int -> Either (Either Void Int) Int
 uniformitySrcClosed = assoc .> uniformitySrcOpen .> assoc'
 

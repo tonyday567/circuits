@@ -44,8 +44,11 @@
 --
 -- * 'Body' names the diagonal lane, @Channel t t' old new new new arr i o@:
 --   commit produces the fresh channel that emit reads. Gain: one open
---   transition with a reusable state. Loss: commit and emit share the
---   channel boundary, so the legs cannot be observed independently.
+--   transition with a reusable state. Loss: the fresh channel type couples
+--   commit's output, emit's input, and emit's emitted channel. @Body@ is a
+--   public @Channel@ alias, so its exposed @commit@ and @emit@ legs can still
+--   be called independently; it is those channel positions that are coupled,
+--   not the leg functions.
 -- * 'Lens' names the off-diagonal lane, @Channel (,) (,) ch ch' ch () arr i o@:
 --   update produces @ch'@ from @(ch, i)@ while the view observes the old @ch@
 --   and eliminates the emitted channel at @()@. Gain: a get/put pair on the
@@ -101,10 +104,13 @@
 -- exposed 'Moore' channel over a 'Foldable' tape ('scanM' and 'foldM' are
 -- list specialisations; 'scanM_' drops the initial observation), while
 -- 'scanAsStep' and 'foldAsStep' are the same list runs as closed
--- @Step (,) (,) () ()@ arrows. 'scanAsStep' includes the initial observation
--- of the seed up front; 'foldAsStep' keeps only the final emit. Neither is
--- the universal runner. A worked example below gives one body different
--- answers under 'scanM' and 'Circuit.Traced.trace'.
+-- @Step (,) (,) () ()@ arrows. 'scanAsStep' keeps the incremental tape path
+-- and includes the initial observation of the seed up front. 'foldAsStep'
+-- shares the strict @foldl'@ commit path of 'fold'/'foldM', forces each
+-- intermediate commit-produced channel to weak-head normal form, and keeps
+-- only the final emit; like 'fold', it therefore requires finite input.
+-- Neither is the universal runner. A worked example below gives one body
+-- different answers under 'scanM' and 'Circuit.Traced.trace'.
 --
 -- A runner respects one composition, not both. 'tape' threads one shared
 -- channel sequentially (Step's diagonal 'Category'); 'Circuit.Traced.trace'
@@ -538,11 +544,15 @@ import Prelude hiding (id, init, (.))
 --   step factors as @f x = (k x, e (k x))@. The shift register
 --   @\\(s, i) -> (i, s)@ fails here — its output reads the stale
 --   channel.
--- * A step traces at @(,)@ iff it is productive: the fresh channel's
---   constructor is produced before the stale channel is demanded. The
---   accumulator @\\(n, i) -> (n + i, n + i)@ fails here — the knot is
---   circular. At 'Either' the trace iterates strictly and productivity is
---   free.
+-- * At @(,)@ 'Circuit.Traced.trace' always defines the lazy recursive value
+--   @let ~(acc, out) = f (acc, x) in out@. Productivity is demanded only on
+--   the output's demand path: demanding the output must not require the
+--   recursive channel in a way that never bottoms out in a constructor. An
+--   unused recursive channel may remain bottom — @trace (\\(acc, x) ->
+--   (acc, x + 1)) 5 == 6@ — while an output that demands the stale channel
+--   before its constructor is available, such as the accumulator
+--   @\\(n, i) -> (n + i, n + i)@, does not terminate. At 'Either' the trace
+--   iterates strictly and productivity is free.
 --
 -- == Counter and runners
 --
@@ -688,11 +698,15 @@ bodyAsStep (Channel k p) = Step (p . k)
 -- an assembly, not 'Category' composition: the outer legs are independent in
 -- each input, but categorical identity does not preserve them.
 --
--- In particular, @glue (Channel c e) (Channel id id)@ is
--- @Channel (c .> e) id@, which fuses the original legs into a step-like
--- commit. Sliding the middle arrows into emit instead makes left identity
--- fail as @Channel id (c .> e)@. Hiding the middle channel as @SomeChannel@
--- fixes neither law, so that category packaging is deliberately refused.
+-- There is no unit body @Channel id id@ for standard tensors to serve as a
+-- categorical identity. In a second body @Body t' t'' middle new arr b c@,
+-- committing with @id@ forces @new ~ t' middle b@, while emitting with @id@
+-- forces @new ~ t'' new c@; both cannot hold at once for tensors such as
+-- @(,)@ and 'Either'. Sliding the middle arrows into emit instead cannot
+-- repair this: it merely moves the absorbed leg from commit to emit while
+-- leaving the channel-parameter coupling in place. Hiding the middle channel
+-- as @SomeChannel@ fixes neither law, so that category packaging is
+-- deliberately refused.
 --
 -- The two factorisations nevertheless have the same fused behaviour:
 --
@@ -957,9 +971,11 @@ scanAsStep c0 m@(Channel _ e) =
 -- | 'foldM' as a closed @Step@ over lists:
 -- @Step (,) (,) () () (->) [i] o@, the trivial closed channel.
 --
--- Built from the primitives as @seed c0 (dropCh (tape (mooreStep m)))@,
--- keeping the final observation: empty input observes the seed, and any
--- other input observes the final commit-produced channel, matching 'foldM'.
+-- Runs through the same strict @foldl'@ commit path as 'fold'/'foldM' and
+-- adds the single final emit: empty input observes the seed, and non-empty
+-- input observes the final commit-produced channel. Each intermediate commit
+-- is forced to weak-head normal form, so a bottoming intermediate commit is
+-- raised here too and finite input is required, matching 'foldM'.
 --
 -- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
 -- >>> case foldAsStep 0 sumM of Step f -> f ((), [1,2,3])
@@ -967,12 +983,4 @@ scanAsStep c0 m@(Channel _ e) =
 -- >>> case foldAsStep 0 sumM of Step f -> f ((), [])
 -- ((),0)
 foldAsStep :: ch -> Moore (,) ch (->) i o -> Step (,) (,) () () (->) [i] o
-foldAsStep c0 m@(Channel _ e) =
-  Step
-    ( \((), is) -> case is of
-        [] -> ((), observe c0)
-        _ -> let ((), os) = runTape ((), is) in ((), last os)
-    )
-  where
-    observe = unitl . e
-    Step runTape = seed c0 (dropCh (tape (mooreStep m)))
+foldAsStep c0 m = Step (\((), is) -> ((), fold c0 m is))

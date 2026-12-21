@@ -11,10 +11,10 @@ where
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assertIO, checkAxiom)
 import Circuit.Category (K (..), id, runK, (.))
 import Circuit.Channel qualified as Step
-import Circuit.Syntax (Syntax (Lift))
+import Circuit.Syntax (Layer (run), Syntax (Lift))
 import Circuit.Syntax qualified as Syn
 import Circuit.Tensor (tensor)
-import Circuit.Trace (FreeTrace)
+import Circuit.Trace (FreeTrace, Knot (..))
 import Circuit.Traced (trace)
 import Control.Monad (when)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
@@ -111,7 +111,33 @@ effectAxioms =
         r1 <- runK (Syn.eval loopFG) 5
         writeIORef ref 1
         r2 <- runK (Syn.eval handBuiltFG) 5
-        pure (r1 == r2)
+        pure (r1 == r2),
+    -- Knot category fusion over K IO/IORef: composing two effectful knots
+    -- fuses their channels into one knot; evaluating the fused knot must match
+    -- the sequential reference and preserve the non-commutative effect order.
+    assertIO "Knot category fusion over K IO matches sequential reference and effect order" $
+      do
+        logRef <- newIORef ([] :: [String])
+        let gBody = K $ \ ~(st, x) -> do
+              modifyIORef' logRef (++ ["g"])
+              pure (st, x + 1)
+            fBody = K $ \ ~(st, y) -> do
+              modifyIORef' logRef (++ ["f"])
+              pure (st, y * 2)
+            g = Knot gBody :: Knot (,) (K IO) Int Int
+            f = Knot fBody :: Knot (,) (K IO) Int Int
+            fused = run (f . g) :: K IO Int Int
+            reference = run f . run g :: K IO Int Int
+        fusedValue <- runK fused 5
+        fusedLog <- readIORef logRef
+        writeIORef logRef []
+        referenceValue <- runK reference 5
+        referenceLog <- readIORef logRef
+        pure $
+          fusedValue == referenceValue
+            && fusedValue == 12
+            && fusedLog == ["g", "f"]
+            && referenceLog == fusedLog
   ]
 
 effectTopic :: Verbosity -> IO [Bool]

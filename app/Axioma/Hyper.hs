@@ -3,13 +3,15 @@ module Axioma.Hyper
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
-import Circuit.Category (K (..), (.))
+import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, assertIO, checkAxiom)
+import Circuit.Category (K (..), runK, (.))
 import Circuit.Hyper
 import Circuit.Syntax (SigCompose (..), Syntax (..), eval, (:+:) (..))
 import Circuit.Trace (FreeTrace, SigTrace (..))
+import Circuit.Traced (trace)
 import Control.Monad (when)
 import Data.Functor.Identity (Identity (..))
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Prelude hiding (id, (.))
 
 composed :: FreeTrace (,) (->) Int Int
@@ -57,6 +59,76 @@ encodeKTrace () =
     == runIdentity (runK (eval loopedK) ())
     && runIdentity (runK (eval loopedK) ()) == [0, 0, 0]
 
+-- | A @K IO@ term with pre/body/post composition around a trace. Effects are
+-- appended to the supplied log; input @5@ yields @27@ with log
+-- @["pre","body","post"]@.
+transcriptTerm :: IORef [String] -> FreeTrace (,) (K IO) Int Int
+transcriptTerm logRef =
+  Lift post . trace (Lift body) . Lift pre
+  where
+    append tag = modifyIORef' logRef (++ [tag])
+    pre = K $ \x -> do
+      append "pre"
+      pure (x + 1)
+    body = K $ \ ~(st, x) -> do
+      append "body"
+      pure (st, x * 4 + 3)
+    post = K $ \y -> do
+      append "post"
+      pure y
+
+-- | Compare the @K IO@ transcript produced by @observeK . encodeK@ with
+-- @runK . eval@, checking both the value and the exact effect order.
+encodeKEffectTranscript :: IO Bool
+encodeKEffectTranscript = do
+  logRef <- newIORef []
+  let term = transcriptTerm logRef
+  encodedValue <- observeK (encodeK term) 5
+  encodedLog <- readIORef logRef
+  writeIORef logRef []
+  evaledValue <- runK (eval term) 5
+  evaledLog <- readIORef logRef
+  pure $
+    encodedValue == 27
+      && evaledValue == 27
+      && encodedLog == ["pre", "body", "post"]
+      && evaledLog == encodedLog
+
+-- | Nested feedback: an inner trace lives inside the body of an outer trace.
+-- Input @5@ yields @13@ with log @["outer-pre","inner-body","outer-post"]@.
+nestedTranscriptTerm :: IORef [String] -> FreeTrace (,) (K IO) Int Int
+nestedTranscriptTerm logRef =
+  trace (Lift outerPost . inner . Lift outerPre)
+  where
+    append tag = modifyIORef' logRef (++ [tag])
+    outerPre = K $ \ ~(_, x) -> do
+      append "outer-pre"
+      pure (x + 1)
+    innerBody = K $ \ ~(st, z) -> do
+      append "inner-body"
+      pure (st, z * 2 + 1)
+    inner = trace (Lift innerBody) :: FreeTrace (,) (K IO) Int Int
+    outerPost = K $ \y -> do
+      append "outer-post"
+      pure (0 :: Int, y)
+
+-- | Compare encoded and evaluated nested feedback transcripts for value and
+-- non-commutative effect order.
+nestedEncodeKEffectTranscript :: IO Bool
+nestedEncodeKEffectTranscript = do
+  logRef <- newIORef []
+  let term = nestedTranscriptTerm logRef
+  encodedValue <- observeK (encodeK term) 5
+  encodedLog <- readIORef logRef
+  writeIORef logRef []
+  evaledValue <- runK (eval term) 5
+  evaledLog <- readIORef logRef
+  pure $
+    encodedValue == 13
+      && evaledValue == 13
+      && encodedLog == ["outer-pre", "inner-body", "outer-post"]
+      && evaledLog == encodedLog
+
 -- | Function-category helpers: lift/observe/push/baseHyper/runHyper and the
 -- bidirectional pattern must agree on values, constants, and loop closure.
 hyperHelpersOk :: Bool
@@ -83,6 +155,8 @@ hyperAxioms =
     Axiom "encodeK lift triangle" "observeK . encodeK == eval at Lift" encodeKLift [-2, 0, 3],
     Axiom "encodeK composition triangle" "observeK . encodeK == eval at SigCompose" encodeKComposition [-2, 0, 3],
     Axiom "encodeK trace triangle" "observeK . encodeK == eval at SigTrace through mfix" encodeKTrace [()],
+    assertIO "K IO transcript: pre/body/post around trace gives 27 and [pre,body,post] through both paths" encodeKEffectTranscript,
+    assertIO "K IO nested feedback transcript: trace around trace gives 13 and [outer-pre,inner-body,outer-post] through both paths" nestedEncodeKEffectTranscript,
     assert "function hyperfunction helpers: lift/observe/push/baseHyper/runHyper and pattern Hyper" hyperHelpersOk,
     assert "Kleisli hyperfunction helpers: liftK/observeK/pushK/baseK/runHyperK" hyperKHelpersOk
   ]

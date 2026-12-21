@@ -6,15 +6,16 @@ module Axioma.Machine
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, assertIO, checkAxiom)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), allBoolFns, assert, assertIO, checkAxiom)
 import Circuit.Category (K (..), runK, (.>))
 import Circuit.Channel (Body, Channel (..), Lens, Moore, Step (..), bodyAsStep, dropCh, foldAsStep, foldM, lens, lensAsStep, scanAsStep, scanM, scanM_, seed, stepAsKnot, swapLanes, tape)
 import Circuit.Syntax (run)
 import Circuit.Tensor (Const (..))
 import Circuit.Traced (trace)
-import Control.Exception (SomeException, evaluate, try)
+import Control.Exception (NonTermination, SomeException, evaluate, fromException, try)
 import Control.Monad (when)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
+import Data.Int (Int8)
 import System.Timeout (timeout)
 
 -- | A named 'Body' at the @(Const, (,))@ corner: 'commit' writes the
@@ -266,6 +267,33 @@ closedRunnerAgreement =
     )
     [[], [7], [1, 2, 3, 4]]
 
+-- | A machine whose first commit bottoms, whose second commit ignores the old
+-- channel, and whose emit returns the channel. The final observation is
+-- demanded, so a strict commit path must force the first commit and raise.
+bottomingMachine :: Moore (,) Int (->) Int Int
+bottomingMachine =
+  Channel
+    ( \(_, i) ->
+        if i == 0
+          then 7
+          else error "intermediate commit demanded"
+    )
+    (\ch -> ((), ch))
+
+-- | Both foldM and the closed foldAsStep raise on the bottoming intermediate
+-- commit instead of returning the final observation @7@ from a later commit
+-- that ignored the recursive channel. Bounded with timeout to avoid hanging.
+bottomingFoldCheck :: IO Bool
+bottomingFoldCheck = do
+  viaFoldM <-
+    timeout 1000000 (try (evaluate (foldM 0 bottomingMachine [1, 0])) :: IO (Either SomeException Int))
+  viaStep <-
+    timeout 1000000 (try (evaluate (runClosed (foldAsStep 0 bottomingMachine) [1, 0])) :: IO (Either SomeException Int))
+  pure (raises viaFoldM && raises viaStep)
+  where
+    raises (Just (Left _)) = True
+    raises _ = False
+
 -- | tape respects the shared sequential channel (Step Category composition);
 -- tapping each step separately reseeds, giving the paired-channel answer.
 tapeSharedPaired :: Bool
@@ -346,15 +374,31 @@ seamEitherEq = case seamEither of
 seamUnproductive :: Step (,) (,) [Int] [Int] (->) Char [Int]
 seamUnproductive = Step $ \(history, _) -> (history, history)
 
-seamUnproductiveCheck :: IO Bool
-seamUnproductiveCheck = do
+-- | Bounded observation of an unproductive seam. Only intended nontermination
+-- (GHC 'NonTermination') or a bounded timeout is accepted; any ordinary
+-- exception fails.
+seamNonterminationAccepted :: forall a. a -> IO Bool
+seamNonterminationAccepted result = do
   outcome <-
-    try (timeout 100000 (evaluate (take 1 (run (stepAsKnot seamUnproductive) 'a')))) ::
-      IO (Either SomeException (Maybe [Int]))
+    try (timeout 2000000 (evaluate result)) ::
+      IO (Either SomeException (Maybe a))
   pure $ case outcome of
-    Left _ -> True
+    Left e -> case fromException e :: Maybe NonTermination of
+      Just _ -> True
+      Nothing -> False
     Right Nothing -> True
     Right (Just _) -> False
+
+seamUnproductiveCheck :: IO Bool
+seamUnproductiveCheck =
+  seamNonterminationAccepted (take 1 (run (stepAsKnot seamUnproductive) 'a'))
+
+-- | Negative control for 'seamUnproductiveCheck': an ordinary 'ErrorCall' is
+-- an unrelated exception and must not be classified as intended
+-- nontermination.
+seamOrdinaryExceptionRejected :: IO Bool
+seamOrdinaryExceptionRejected =
+  not <$> seamNonterminationAccepted (error "ordinary ErrorCall" :: [Int])
 
 -- | An effectful (Kleisli) channel witness: both runs execute the same body
 -- and make the same number of IO steps.
@@ -379,6 +423,57 @@ seamEffectful = do
       && knotSteps > 0
       && knotSteps == directSteps
 
+-- * Finite-enumeration boundary witnesses
+
+-- | A nonzero-singleton bounded enumeration whose sole value has
+-- @fromEnum = -1@.
+data NegSingleton = NegSingleton
+  deriving (Eq, Show)
+
+instance Bounded NegSingleton where
+  minBound = NegSingleton
+  maxBound = NegSingleton
+
+instance Enum NegSingleton where
+  fromEnum NegSingleton = -1
+  toEnum (-1) = NegSingleton
+  toEnum other = error ("NegSingleton.toEnum: " ++ show other)
+
+-- | A negative-based bounded enumeration with @fromEnum@ values @-1, 0, 1@.
+data NegBased = NegOne | ZeroBased | PosOne
+  deriving (Eq, Show)
+
+instance Bounded NegBased where
+  minBound = NegOne
+  maxBound = PosOne
+
+instance Enum NegBased where
+  fromEnum NegOne = -1
+  fromEnum ZeroBased = 0
+  fromEnum PosOne = 1
+  toEnum (-1) = NegOne
+  toEnum 0 = ZeroBased
+  toEnum 1 = PosOne
+  toEnum other = error ("NegBased.toEnum: " ++ show other)
+
+-- | Boundary witnesses for 'allBoolFns': a nonzero-singleton negative
+-- enumeration, a negative-based three-value enumeration, and an 'Int8'
+-- prefix evaluated only at @minBound@ and @maxBound@ (never forcing the full
+-- @2^256@ function list).
+enumerationBoundaryOk :: Bool
+enumerationBoundaryOk =
+  let singletonFns = allBoolFns :: [NegSingleton -> Bool]
+      negBasedFns = allBoolFns :: [NegBased -> Bool]
+      int8Sample = take 2 (allBoolFns :: [Int8 -> Bool])
+   in length singletonFns == 2
+        && map ($ NegSingleton) singletonFns == [False, True]
+        && length negBasedFns == 8
+        && map ($ NegOne) negBasedFns == [False, False, False, False, True, True, True, True]
+        && map ($ PosOne) negBasedFns == [False, True, False, True, False, True, False, True]
+        && length int8Sample == 2
+        && map ($ minBound) int8Sample == [False, False]
+        && map ($ maxBound) int8Sample == [False, True]
+
 machineAxioms :: [Axiom]
 machineAxioms =
   [ assert "body fusion composes commit then emit" fusion,
@@ -396,6 +491,8 @@ machineAxioms =
     assert "scanM restores delay1 1 . delay1 2 as [1,1,2,0]" composedDelayScan,
     assert "tape, seed, and dropCh act on the channel and eliminate it at the unit" runnerPrimitives,
     assert "scanAsStep and foldAsStep agree with scanM and foldM (including empty input)" closedRunnerAgreement,
+    assertIO "foldM and foldAsStep raise on a demanded bottoming intermediate commit" bottomingFoldCheck,
+    assert "allBoolFns handles negative-based and singleton enums plus Int8 boundaries lazily" enumerationBoundaryOk,
     assert "tape threads the shared channel: composition gives [1,2,3], reseeding gives [3,3,3]" tapeSharedPaired,
     assert "swapLanes is an involution and only one lane choice Body-factorises f" laneSwap,
     assert "a link slides between commit and emit without changing fusion" linkSliding,
@@ -407,7 +504,8 @@ machineAxioms =
     assert "lensAsStep observes the old channel while bodyAsStep observes the fresh channel" seamObservationSchedule,
     assert "Step/Knot seam: productive pair feedback agrees with trace" seamProductiveEq,
     assert "Step/Knot seam: terminating Either feedback agrees with trace" seamEitherEq,
-    assertIO "productive pair feedback is observable while unproductive feedback is not" seamUnproductiveCheck,
+    assertIO "productive pair feedback is observable; unproductive feedback raises NonTermination or times out" seamUnproductiveCheck,
+    assertIO "an ordinary ErrorCall is not accepted as unproductive nontermination" seamOrdinaryExceptionRejected,
     assertIO "Step/Knot seam: effectful K IO Either feedback agrees with trace" seamEffectful
   ]
 
