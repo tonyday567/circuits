@@ -17,8 +17,8 @@
 -- here for @(->)@ and @K m@. For @(->)@ it supplies 'Trace' instances for
 -- @(,)@, @Either@, and @These@. For @K m@ it supplies @Trace Either (K m)@
 -- for any @Monad m@ (with a constant-stack @K IO@ @Either@ instance) and
--- @Trace (,) (K m)@ when @MonadFix m@ holds; there is no
--- @Trace These (K m)@ instance. These classes describe the monoidal
+-- @Trace (,) (K m)@ when @MonadFix m@ holds, and @Trace These (K m)@ for any
+-- @Monad m@. These classes describe the monoidal
 -- associator, the outer swap (braiding-with-payload), tensorial strength,
 -- and feedback-fixing trace that underlie the syntax in "Circuit.Trace".
 --
@@ -332,10 +332,9 @@ instance Trace Either (->) where
 -- third feedback peer after @(,)@ and 'Either'.
 --
 -- The loop is iteration, not a lazy knot, so unlike the @(,)@ instance it
--- needs no 'Control.Monad.Fix.mfix'.  Unlike @Either@ (which has a @K m@
--- instance below), there is no @Trace These (K m)@ instance yet: effectful
--- iteration over @These@ has no caller.  Such an instance would be
--- implementable for any 'Monad' with the same iterative loop.
+-- needs no 'Control.Monad.Fix.mfix'. Unlike @Either@ (which has a @K m@
+-- instance below), @These@ has one too, for any 'Monad' with the same
+-- iterative loop.
 --
 -- >>> :{
 -- let step = \case
@@ -480,6 +479,32 @@ instance (Monad m) => Strength These (K m) where
       This a -> pure (This a)
       That b -> That <$> f b
       These a b -> These a <$> f b
+
+-- | Trace for @K m@ with the 'These' tensor, for any @Monad m@.
+--
+-- Mirrors the pure 'Trace These (->)' loop: 'This' feeds the residual back,
+-- while 'That' or @These@ exits with the payload. Uses plain recursion, so
+-- the stack grows with the iteration count.
+--
+-- >>> :{
+-- let step = K $ \case
+--       That x | x > (0 :: Int) -> pure (This (x - 1))
+--              | otherwise      -> pure (That x)
+--       This 0 -> pure (That 0)
+--       This s -> pure (These (s - 1) s)
+-- :}
+--
+-- >>> runK (trace step) 3
+-- 2
+instance (Monad m) => Trace These (K m) where
+  trace (K f) =
+    K $ \b -> go (That b)
+    where
+      go x =
+        f x >>= \case
+          That c -> pure c
+          This s -> go (This s)
+          These _ c -> pure c
 
 -- | Trace for @K m@ with the 'Either' tensor, for any @Monad m@.
 --

@@ -189,7 +189,7 @@ One shared state is threaded through both bodies. `PickL`/`PickR` advance one
 side and emit `This`/`That`; `Both LeftFirst` and `Both RightFirst` advance
 both in the chosen order and emit `These`. The two orders differ exactly when
 the bodies do not commute on the shared channel. This is operational shared
-medium, not the symmetric-monoidal product: `Circuit.Tensor.superpose` keeps
+medium, not the symmetric-monoidal product: `Circuit.Trace.superpose` keeps
 channels independent (`⊗`), whereas `sharedBy` interleaves two bodies on one
 carrier and its laws are schedule-relative (premonoidal centrality).
 

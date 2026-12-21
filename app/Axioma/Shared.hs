@@ -15,8 +15,8 @@ import Circuit.Shared (Pick (..), Schedule (..), SharedTrace, SigShared (..), sh
 import Circuit.Shared qualified as Shared
 import Circuit.Syntax (Syntax (..), eval, (:+:) (..))
 import Circuit.Syntax qualified as Syn
-import Circuit.Tensor (Bias (..), SemiTensor (..), Tensor, superpose)
-import Circuit.Trace (FreeTrace, SigTrace (..))
+import Circuit.Tensor (Bias (..), SemiTensor (..), Tensor)
+import Circuit.Trace (FreeTrace, SigTrace (..), superpose)
 import Circuit.Traced (assoc, assoc', outerSwap, trace)
 import Data.List (sort)
 import Data.These (These (..), these)

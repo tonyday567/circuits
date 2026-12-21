@@ -16,7 +16,7 @@
 -- This module collects the cartesian and cocartesian structure over the
 -- standard tensors @(,)@ and 'Either', plus the tensor action on morphisms.
 --
--- The goal is to keep the core 'FreeTrace' syntax and 'Circuit.Syntax.eval' fold
+-- The goal is to keep the core @FreeTrace@ syntax and 'Circuit.Syntax.eval' fold
 -- independent of these structural details.
 --
 -- 'SemiTensor' / 'Tensor' / 'Symmetric' are kind-polymorphic, forming the
@@ -32,7 +32,6 @@ module Circuit.Tensor
     SemiTensor (..),
     Tensor,
     Symmetric (..),
-    superpose,
 
     -- * Derived swaps
     innerSwap,
@@ -50,10 +49,7 @@ where
 
 import Circuit.Category (Category (..), K (..), (.>))
 import Circuit.Category qualified as Cat (Op (..))
-import Circuit.Syntax (Syntax (..), eval, evalInto, (:+:) (..))
-import Circuit.Trace (FreeTrace, Knot (..), SigTrace (..))
-import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
-import Circuit.Traced qualified as Ch
+import Circuit.Traced (Assoc (..), OuterSwap (..))
 import Data.Bifunctor (Bifunctor (..))
 import Data.Kind (Type)
 import Data.These (These (..))
@@ -501,13 +497,6 @@ instance (Monad m) => Symmetric These (K m) where
         These a b -> These b a
   {-# INLINE braid #-}
 
--- | Lift 'Unital' through 'FreeTrace'.
-instance (Unital t arr) => Unital t (FreeTrace t' arr) where
-  unitl = Lift unitl
-  unitl' = Lift unitl'
-  unitr = Lift unitr
-  unitr' = Lift unitr'
-
 -- | Opposite category: unitors are reversed along with the base arrow.
 instance (Unital t arr) => Unital t (Cat.Op arr) where
   unitl = Cat.Op unitl'
@@ -532,109 +521,3 @@ instance ConstInject (->) where
 instance (Monad m) => ConstInject (K m) where
   constIn = K $ pure . Const
   {-# INLINE constIn #-}
-
--- | Lift 'ConstInject' through 'FreeTrace'.
-instance (ConstInject arr) => ConstInject (FreeTrace t' arr) where
-  constIn = Lift constIn
-  {-# INLINE constIn #-}
-
--- | Lift 'SemiTensor' through 'FreeTrace'.
---
--- This is the single lawful instance: it evaluates each 'FreeTrace' branch
--- independently with 'Circuit.Syntax.eval' and combines the results using the
--- base arrow's tensor. It is correct and black-hole-free, but does not fuse
--- feedback loops. For the fused superposition of two 'Circuit.Trace.trace's,
--- use 'superpose'.
---
--- The 'Assoc' constraint propagates: 'SemiTensor' inherits associativity,
--- and at 'FreeTrace' it reaches the base arrow's associator whenever the
--- feedback tensor matches (@t ~ t'@, per the 'Assoc' lift in
--- "Circuit.Trace").
-instance
-  (SemiTensor t arr, Trace t' arr, Assoc t (FreeTrace t' arr)) =>
-  SemiTensor t (FreeTrace t' arr)
-  where
-  tensor f g = Lift (tensor (eval f) (eval g))
-
--- | 'Tensor' through 'FreeTrace' is the conjunction instance: the 'Unital'
--- lift above together with this 'SemiTensor' lift.
-instance
-  (Tensor t arr, Trace t' arr, Assoc t (FreeTrace t' arr)) =>
-  Tensor t (FreeTrace t' arr)
-
-instance
-  (Symmetric t arr, Trace t' arr, Assoc t (FreeTrace t' arr)) =>
-  Symmetric t (FreeTrace t' arr)
-  where
-  braid = Lift braid
-
--- | Fused parallel composition for 'FreeTrace' when the feedback tensor matches.
---
--- Two 'Circuit.Traced.trace's in parallel superpose into one
--- 'Circuit.Traced.trace' over a paired channel,
--- satisfying the superposing axiom of traced monoidal categories:
---
--- @superpose (trace f) (trace g) = trace (pre . tensor f g . post)@
---
--- where @pre@ and @post@ rearrange the paired channel via associators
--- and braiding.
---
--- Both inputs are normalised through the @Knot@ existential normal form
--- ('evalInto' 'Arr') before the match, so fusion does not depend on the input
--- being a literal top-level 'trace': a loop with a lifted arrow in front,
--- @trace f . Lift g@, is one @Knot@ after normalisation and fuses like any
--- other loop.  The result is again a single trace over one lifted base
--- arrow.  There is no silent fallback to independent evaluation — every
--- input shape takes the sharing-preserving path, and the 'Tensor'
--- instance for 'FreeTrace' remains the lawful independent-evaluation form.
---
--- >>> let k1 = trace (Lift (\(ns, _) -> (1 : ns, take 3 ns))) :: FreeTrace (,) (->) [Int] [Int]
--- >>> let k2 = trace (Lift (\(ns, _) -> (2 : ns, take 3 ns)))
--- >>> eval (superpose k1 k2) ([], [])
--- ([1,1,1],[2,2,2])
---
--- The same fusion works for @K@, preserving sharing across the
--- recursive channels under @MonadFix@.
---
--- >>> let k1 = trace (Lift (K $ \(ns, _) -> pure (1 : ns, take 3 ns))) :: FreeTrace (,) (K Identity) [Int] [Int]
--- >>> let k2 = trace (Lift (K $ \(ns, _) -> pure (2 : ns, take 3 ns)))
--- >>> runK (eval (superpose k1 k2)) ([], [])
--- Identity ([1,1,1],[2,2,2])
---
--- A composed input still fuses — normalisation, not surface shape, decides:
---
--- >>> let composed = trace (Lift (\(ns, x) -> (1 : ns, take 3 ns ++ [x]))) . Lift (+ 100) :: FreeTrace (,) (->) Int [Int]
--- >>> case superpose composed (Lift (* 2)) of { Oper (R (SigTrace _)) -> "fused"; _ -> "fallback" }
--- "fused"
-superpose ::
-  forall t arr a b c d.
-  (Tensor t arr, Trace t arr) =>
-  FreeTrace t arr a b ->
-  FreeTrace t arr c d ->
-  FreeTrace t arr (t a c) (t b d)
-superpose x y =
-  case (toKnot x, toKnot y) of
-    (Arr f, Arr g) ->
-      Lift (tensor f g)
-    (Knot f, Arr g) ->
-      trace (Lift (reassoc' .> tensor f g .> reassoc))
-    (Arr f, Knot g) ->
-      trace (Lift (shuffle .> tensor f g .> shuffle))
-    (Knot f, Knot g) ->
-      trace (Lift (pre .> tensor f g .> post))
-  where
-    toKnot :: FreeTrace t arr u v -> Knot t arr u v
-    toKnot = evalInto Arr
-
-    reassoc :: forall x y z. arr (t (t x y) z) (t x (t y z))
-    reassoc = Ch.assoc
-
-    reassoc' :: forall x y z. arr (t x (t y z)) (t (t x y) z)
-    reassoc' = Ch.assoc'
-
-    shuffle :: forall x y z. arr (t x (t y z)) (t y (t x z))
-    shuffle = Ch.outerSwap
-
-    pre, post :: forall u v w x. arr (t (t u v) (t w x)) (t (t u w) (t v x))
-    pre = reassoc .> strength shuffle .> reassoc'
-    post = reassoc .> strength shuffle .> reassoc'

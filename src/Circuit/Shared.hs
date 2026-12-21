@@ -11,7 +11,7 @@
 -- The connective here is the multiplicative disjunction @⅋@ in operational
 -- form: two sub-loops share a single channel, and a @Schedule@ resolves the
 -- interleaving.  This is the mixed-mode counterpart to
--- 'Circuit.Tensor.superpose', which keeps channels independent
+-- 'Circuit.Trace.superpose', which keeps channels independent
 -- (the @⊗@ product).
 --
 -- 'Bias' lives in "Circuit.Tensor"; import it from there if you need the
@@ -86,7 +86,7 @@ newtype Schedule s = Schedule
 --
 -- This is the operational content of the multiplicative disjunction: two
 -- sub-loops share one channel, and a @Schedule@ resolves the interleaving.
--- Contrast 'Circuit.Tensor.superpose', which keeps the channels independent (⊗).
+-- Contrast 'Circuit.Trace.superpose', which keeps the channels independent (⊗).
 class (Tensor t arr) => Shared t arr where
   -- | Fuse two knot bodies over a shared channel.
   --
@@ -188,7 +188,7 @@ transcriptSharedBy sched f g s0 = go s0
 -- Shared-medium fusion signature
 
 -- | Shared-medium fusion: the shared-carrier side of the @⊗@\/@⅋@ contrast,
--- parameterised by a schedule.  Contrast 'Circuit.Tensor.superpose' (the @⊗@
+-- parameterised by a schedule.  Contrast 'Circuit.Trace.superpose' (the @⊗@
 -- side, independent channels) and the multiplicative disjunction
 -- 'Circuit.Linear.Par'.
 --

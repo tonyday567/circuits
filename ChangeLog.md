@@ -11,8 +11,9 @@ tensor structure, and channel-based machines.
   `Algebra`, `eval` / `evalInto`, the `Layer` fold tower, and the free-category
   example `Free`.
 - `Circuit.Trace` replaces `Circuit.Loop`: `FreeTrace` is inspectable
-  composition/trace syntax, `SigTrace` is its feedback signature, and `Knot` is
-  the separate one-loop normal form.
+  composition/trace syntax, `SigTrace` is its feedback signature, `Knot` is
+  the separate one-loop normal form, and `superpose` plus the `FreeTrace`
+  tensor instances live here (Tensor no longer imports Trace).
 - `Circuit.Net` is abstract `SMC` syntax extended with bimonoid rows, with
   `widen`, `melt`, `daggerSMC`, smart constructors (`copyNet`, `discardNet`,
   `mergeNet`, `zeroNet`, `parNet`, `swapNet`), exported `SigPar` / `SigSwap`,
@@ -32,10 +33,10 @@ tensor structure, and channel-based machines.
   interlock, with no overlapping or incoherent bimonoid instances. The row
   classes do not require a `Tensor` superclass, preserving arrows with
   explicitly constrained combinators such as `FinRel`.
-- `Circuit.Traced` owns `Assoc`, `OuterSwap`, `Strength`, and `Trace`.
-  `Circuit.Tensor` provides the `Unital` / `SemiTensor` / `Tensor` /
-  `Symmetric` ladder, `Distributive`, `Const` / `ConstInject`, `Bias`,
-  derived swaps, and `superpose`. The duplicate pair/either reassociation
+- `Circuit.Traced` owns `Assoc`, `OuterSwap`, `Strength`, and `Trace`
+  (including `Trace These (K m)` for any `Monad m`). `Circuit.Tensor` provides the `Unital` / `SemiTensor` / `Tensor` /
+  `Symmetric` ladder, `Distributive`, `Const` / `ConstInject`, `Bias`, and
+  derived swaps. The duplicate pair/either reassociation
   helpers (`reassocL`, `reassocR`, `coassoc`, `coassoc'`), the `Cocartesian`
   and `TheseElim` classes, and the doc-only Either wire helpers (`coseed`,
   `coabsorbL/R`, `coreleaseL/R`) are removed; `Traced.Assoc` is the single

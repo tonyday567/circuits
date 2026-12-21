@@ -45,8 +45,8 @@ import Circuit.Category (K (..), Op (..), id, runK, runOp, (.), (.>))
 import Circuit.Channel (Channel (..), Moore, foldM, scanM)
 import Circuit.Net (Net)
 import Circuit.Syntax (Layer (..), Syntax (..), eval, (:+:) (..))
-import Circuit.Tensor (Const (..), SemiTensor (..), Symmetric (..), Tensor, Unital (..), innerSwap, superpose)
-import Circuit.Trace (FreeTrace, Knot (..))
+import Circuit.Tensor (Const (..), SemiTensor (..), Symmetric (..), Tensor, Unital (..), innerSwap)
+import Circuit.Trace (FreeTrace, Knot (..), superpose)
 import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Data.Bifunctor (first)
 import Data.Functor.Identity (Identity (..), runIdentity)
@@ -584,6 +584,27 @@ traceEitherKOk =
         | otherwise -> pure (Right n)
       Right () -> pure (Left 0)
 
+-- | Trace These for a generic monad mirrors the pure iterative loop:
+-- 'This' feeds back, 'That' and @These@ exit with the payload.
+traceTheseKOk :: Bool
+traceTheseKOk =
+  runIdentity (runK (trace step) 3) == 2
+    && runIdentity (runK (trace step) 0) == 0
+    && runIdentity (runK (trace exitAt7) 7) == 70
+  where
+    step :: K Identity (These Int Int) (These Int Int)
+    step = K $ \case
+      That x
+        | x > 0 -> pure (This (x - 1))
+        | otherwise -> pure (That x)
+      This s -> pure (These (s - 1) s)
+      These s c -> pure (These (s - 1) c)
+    exitAt7 :: K Identity (These Int Int) (These Int Int)
+    exitAt7 = K $ \case
+      That x -> pure (This x)
+      This s -> pure (These (s + 1) (s * 10))
+      These s _ -> pure (These (s + 1) (s * 10))
+
 traceEitherIOOk :: IO Bool
 traceEitherIOOk = do
   ref <- newIORef (0 :: Int)
@@ -627,6 +648,7 @@ traceInstanceAxioms :: [Axiom]
 traceInstanceAxioms =
   [ assert "trace structural laws: vanishing, yanking, tightening, sliding at (,)/Either/These" traceStructuralLawsOk,
     assert "Trace Either (K m) at Identity iterates to the target" traceEitherKOk,
+    assert "Trace These (K m) at Identity matches the pure iterative loop" traceTheseKOk,
     assertIO "Trace Either (K IO) iterates with delimited continuations and counts steps" traceEitherIOOk,
     assert "Op co-trace agrees with the trace of the flipped body at (,) and Either" traceOpOk,
     assert "K Identity and Op associator round trips" assocKOpOk
