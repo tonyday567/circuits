@@ -43,21 +43,8 @@ module Circuit.Tensor
     -- * Forgetful semigroupoidal tensor
     Const (..),
 
-    -- * Coproduct eliminators and phantom injection
-    Cocartesian (..),
-    TheseElim (..),
+    -- * Phantom injection
     ConstInject (..),
-
-    -- * Cartesian / cocartesian associators
-    reassocL,
-    reassocR,
-    coassoc,
-    coassoc',
-    coseed,
-    coabsorbL,
-    coabsorbR,
-    coreleaseL,
-    coreleaseR,
   )
 where
 
@@ -69,7 +56,7 @@ import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Circuit.Traced qualified as Ch
 import Data.Bifunctor (Bifunctor (..))
 import Data.Kind (Type)
-import Data.These (These (..), these)
+import Data.These (These (..))
 import Data.Void (Void, absurd)
 import Prelude hiding (id, (.))
 
@@ -84,81 +71,14 @@ import Prelude hiding (id, (.))
 
 -- * Schedule bias
 
--- | Bias for ordered choice in scheduling and additive disjunction.
+-- | Bias for ordered choice in shared-medium scheduling.
 --
 -- 'LeftFirst' and 'RightFirst' are used by shared-medium fusion in
--- "Circuit.Shared".
+-- "Circuit.Shared" (and by @circuits-repl@). 'Bias' lives here because
+-- "Circuit.Shared" already imports "Circuit.Tensor" (for the tensor
+-- classes); no linear-logic additive-disjunction instance currently uses it.
 data Bias = LeftFirst | RightFirst
   deriving (Eq, Show)
-
--- * Cartesian structure ((,))
-
--- | Toward left-nesting: @(a, (b, c)) -> ((a, b), c)@.
-reassocL :: (a, (b, c)) -> ((a, b), c)
-reassocL ~(a, ~(b, c)) = ((a, b), c)
-
--- | Toward right-nesting: @((a, b), c) -> (a, (b, c))@.
-reassocR :: ((a, b), c) -> (a, (b, c))
-reassocR ~(~(a, b), c) = (a, (b, c))
-
--- * Cocartesian structure (Either)
-
--- | Coassociator for sums.
---
--- >>> coassoc (Left 1 :: Either Int (Either Bool Char))
--- Left (Left 1)
-coassoc :: Either a (Either b c) -> Either (Either a b) c
-coassoc (Left a) = Left (Left a)
-coassoc (Right (Left b)) = Left (Right b)
-coassoc (Right (Right c)) = Right c
-
--- | Inverse coassociator.
---
--- >>> coassoc' (Left (Left 1) :: Either (Either Int Bool) Char)
--- Left 1
-coassoc' :: Either (Either a b) c -> Either a (Either b c)
-coassoc' (Left (Left a)) = Left a
-coassoc' (Left (Right b)) = Right (Left b)
-coassoc' (Right c) = Right (Right c)
-
--- | Tag a channel value onto whichever branch of the sum is active.
---
--- >>> coseed "st" (Left 42 :: Either Int Char)
--- Left ("st",42)
-coseed :: s -> Either a b -> Either (s, a) (s, b)
-coseed s = bimap (s,) (s,)
-
--- | If the left branch is taken, move a value from the payload into the channel wire.
---
--- >>> coabsorbL (+) (Left (10, (3, 7)) :: Either (Int, (Int, Int)) Bool)
--- Left (13,7)
-coabsorbL :: (t -> s -> s') -> Either (s, (t, a)) b -> Either (s', a) b
-coabsorbL f (Left (s, (t, a))) = Left (f t s, a)
-coabsorbL _ (Right b) = Right b
-
--- | If the right branch is taken, move a value from the payload into the channel wire.
---
--- >>> coabsorbR (+) (Right (10, (3, 7)) :: Either Bool (Int, (Int, Int)))
--- Right (13,7)
-coabsorbR :: (t -> s -> s') -> Either a (s, (t, b)) -> Either a (s', b)
-coabsorbR f (Right (s, (t, b))) = Right (f t s, b)
-coabsorbR _ (Left a) = Left a
-
--- | If the left branch is taken, move a value from the channel wire into the payload.
---
--- >>> coreleaseL (\s -> (s+1, s*2)) (Left (5, 99) :: Either (Int, Int) Char)
--- Left (6,(10,99))
-coreleaseL :: (s -> (s', t)) -> Either (s, a) b -> Either (s', (t, a)) b
-coreleaseL f (Left (s, a)) = let (s', t) = f s in Left (s', (t, a))
-coreleaseL _ (Right b) = Right b
-
--- | If the right branch is taken, move a value from the channel wire into the payload.
---
--- >>> coreleaseR (\s -> (s+1, s*2)) (Right (5, 99) :: Either Char (Int, Int))
--- Right (6,(10,99))
-coreleaseR :: (s -> (s', t)) -> Either a (s, b) -> Either a (s', (t, b))
-coreleaseR f (Right (s, b)) = let (s', t) = f s in Right (s', (t, b))
-coreleaseR _ (Left a) = Left a
 
 -- * Tensor / Symmetric — tensor action on morphisms
 
@@ -595,64 +515,18 @@ instance (Unital t arr) => Unital t (Cat.Op arr) where
   unitr = Cat.Op unitr'
   unitr' = Cat.Op unitr
 
--- * Coproduct and These eliminators
-
--- | A coproduct tensor @t@ on a category @arr@: injections and a case
--- eliminator. The canonical example is @t = Either@, where 'elim' is
--- 'either' and the injections are 'Left' and 'Right'.
-class (Tensor t arr) => Cocartesian t arr where
-  injectL :: arr a (t a b)
-  injectR :: arr b (t a b)
-  elim :: arr a c -> arr b c -> arr (t a b) c
-
--- | Eliminate a @These@ sum into an arrow. The three legs cover the
--- 'This', 'That', and @These@ constructors respectively; the third leg
--- consumes the pair of simultaneous values.
-class (Category arr) => TheseElim arr where
-  theseElim :: arr a c -> arr b c -> arr (a, b) c -> arr (These a b) c
+-- * Phantom injection
 
 -- | Inject a payload into the phantom @Const@ grammar. The channel slot
 -- is parametric: @ConstInject@ gives one arrow @o -> Const ch o@ for
--- every phantom @ch@.
+-- every phantom @ch@. Used by 'Circuit.Channel.proAsStep'.
 class (Category arr) => ConstInject arr where
   constIn :: arr o (Const ch o)
-
--- | @(->)@ is cocartesian at 'Either'.
-instance Cocartesian Either (->) where
-  injectL = Left
-  {-# INLINE injectL #-}
-  injectR = Right
-  {-# INLINE injectR #-}
-  elim f g = either f g
-  {-# INLINE elim #-}
-
--- | @(->)@ eliminates @These@.
-instance TheseElim (->) where
-  theseElim f g h = these f g (curry h)
-  {-# INLINE theseElim #-}
 
 -- | @(->)@ injects into @Const@.
 instance ConstInject (->) where
   constIn = Const
   {-# INLINE constIn #-}
-
--- | @K m@ is cocartesian at 'Either'.
-instance (Monad m) => Cocartesian Either (K m) where
-  injectL = K $ pure . Left
-  {-# INLINE injectL #-}
-  injectR = K $ pure . Right
-  {-# INLINE injectR #-}
-  elim (K f) (K g) = K $ either f g
-  {-# INLINE elim #-}
-
--- | @K m@ eliminates @These@.
-instance (Monad m) => TheseElim (K m) where
-  theseElim (K f) (K g) (K h) =
-    K $ \case
-      This a -> f a
-      That b -> g b
-      These a b -> h (a, b)
-  {-# INLINE theseElim #-}
 
 -- | @K m@ injects into @Const@.
 instance (Monad m) => ConstInject (K m) where

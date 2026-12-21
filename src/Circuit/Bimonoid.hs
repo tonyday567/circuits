@@ -7,7 +7,6 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeAbstractions #-}
 {-# LANGUAGE TypeFamilies #-}
-{-# LANGUAGE TypeOperators #-}
 {-# LANGUAGE UndecidableInstances #-}
 
 -- | The bimonoid layer of circuit wiring.
@@ -325,8 +324,7 @@ instance (Trace t arr) => Trace t (Dagger arr) where
 --
 -- Copy on the dagger requires merge on the base, discard requires zero, and
 -- conversely. These are the only dictionaries at the pair tensor too, through
--- the derived pair API; no overlap or commitment between routes remains. The
--- interlock makes 'Circuit.Net.daggerNet' total over a generic wiring tensor.
+-- the derived pair API; no overlap or commitment between routes remains.
 -- @Dagger FinRel@ exposes all four dualities in the circuits-rel oracle.
 --
 -- >>> let d = copyT @(,) @(Dagger (->)) @Int :: Dagger (->) Int (Int, Int)

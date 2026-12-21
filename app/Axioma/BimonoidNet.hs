@@ -1,6 +1,5 @@
 {-# LANGUAGE BlockArguments #-}
 {-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE TypeApplications #-}
 
 -- | Bimonoid net oracles.
 --
@@ -156,7 +155,7 @@ netShardPipelineOk =
 -- value rather than syntactically.
 netBindUnitOk :: Bool
 netBindUnitOk =
-  run ((bind unit (copy :: Net (,) (->) Integer (Integer, Integer))) :: Net (,) (->) Integer (Integer, Integer)) 5
+  run (bind unit (copy :: Net (,) (->) Integer (Integer, Integer)) :: Net (,) (->) Integer (Integer, Integer)) 5
     == (5, 5)
 
 bimonoidNetAxioms :: [Axiom]

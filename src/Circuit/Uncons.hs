@@ -5,6 +5,20 @@
 --
 -- These interfaces are independent of 'Circuit.Channel.Channel' and its
 -- runners. They serve parsers, logs, inboxes, and other token containers.
+--
+-- Scope: this is a small experimental module. Built-in instances are the
+-- list 'Cons' / 'Snoc' and the list / 'Stream' 'Uncons' instances; clients
+-- supply their own instances for ByteString, Text, and arrays (circuits-parser
+-- and circuits-mat). There are deliberately no functional dependencies:
+-- circuits-parser has two 'Uncons' instances for the same container with
+-- different token types (for example @Char@ and @Word8@), which a fundep
+-- would reject.
+--
+-- The package keeps @these@ as a dependency (alongside @containers@):
+-- @Data.These@ appears in public signatures across several modules and in
+-- client code, so a private @These@ would break type identity without
+-- removing a non-base dependency. 'These' is re-exported here for the
+-- token-stream clients.
 module Circuit.Uncons
   ( These (..),
     Stream (..),

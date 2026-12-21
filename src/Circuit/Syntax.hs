@@ -184,31 +184,24 @@ instance Algebra SigCompose arr arr' where
 
 -- * Free-layer / free-forgetful adjunction tower
 
--- | The kind of Haskell categories: type-to-type hom-sets.
-type Cat2 = Type -> Type -> Type
-
--- | An arrow-to-arrow mapping (a natural transformation between
--- profunctors).
-type arr :~> arr' = forall x y. arr x y -> arr' x y
-
 -- | A free construction over a base arrow.
 --
 -- * 'unit' includes the generators.
 -- * 'run' folds the free syntax back into the same base category.
 -- * 'bind' folds the free syntax into any 'Law'-abiding target.
-class Layer (f :: Cat2 -> Cat2) where
+class Layer (f :: (Type -> Type -> Type) -> Type -> Type -> Type) where
   -- | What the target category must satisfy to receive a 'bind' fold.
   -- 'run' requires the same structure on the base category.
-  type Law f (arr' :: Cat2) :: Constraint
+  type Law f (arr' :: Type -> Type -> Type) :: Constraint
 
   -- | Extra constraints the /source/ category must satisfy for a 'bind'
   -- fold.  Defaults to no extra constraints.
-  type Bind f (arr :: Cat2) :: Constraint
+  type Bind f (arr :: Type -> Type -> Type) :: Constraint
 
   type Bind f arr = ()
 
   -- | Include a base arrow as a single generator.
-  unit :: (Category arr) => arr :~> f arr
+  unit :: (Category arr) => forall x y. arr x y -> f arr x y
 
   -- | Fold the free syntax into the same base category.
   --
@@ -224,7 +217,7 @@ class Layer (f :: Cat2 -> Cat2) where
   -- 'Law'-abiding target category.
   bind ::
     (Law f arr', Bind f arr) =>
-    (arr :~> arr') ->
+    (forall x y. arr x y -> arr' x y) ->
     f arr a b ->
     arr' a b
 
@@ -258,7 +251,7 @@ instance Layer Free where
   type Law Free arr' = Category arr'
   type Bind Free arr = ()
   unit = FreeLift
-  bind :: forall arr' arr a b. (Law Free arr') => (arr :~> arr') -> Free arr a b -> arr' a b
+  bind :: forall arr' arr a b. (Law Free arr') => (forall x y. arr x y -> arr' x y) -> Free arr a b -> arr' a b
   bind h (FreeLift f) = h f
   bind h (FreeCompose @_ @_ g f) = bind h g . bind h f
 

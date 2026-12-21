@@ -4,9 +4,10 @@ module Axioma.Syntax
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
+import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, assertIO, checkAxiom, runAxiomWith, silent)
+import Circuit.Bimonoid (Dagger (..))
 import Circuit.Category (K (..), id, (.))
-import Circuit.Net (SMC)
+import Circuit.Net (SMC, daggerSMC)
 import Circuit.Syntax
 import Circuit.Tensor (SemiTensor (..), Symmetric (..))
 import Circuit.Trace (FreeTrace)
@@ -45,7 +46,7 @@ runReference a =
 smcLayerOk :: Bool
 smcLayerOk =
   run (tensor (Lift (+ 1)) (Lift (* 2)) :: SMC (,) (->) (Int, Int) (Int, Int)) (3, 4) == (4, 8)
-    && run ((bind unit (tensor (Lift (+ 1)) (Lift (+ 2)) :: SMC (,) (->) (Int, Int) (Int, Int))) :: SMC (,) (->) (Int, Int) (Int, Int)) (3, 4)
+    && run (bind unit (tensor (Lift (+ 1)) (Lift (+ 2)) :: SMC (,) (->) (Int, Int) (Int, Int)) :: SMC (,) (->) (Int, Int) (Int, Int)) (3, 4)
       == (4, 6)
 
 -- | The 'FreeTrace' Layer instance folds via 'run', including a trace row.
@@ -54,13 +55,30 @@ freeTraceLayerOk =
   run (Lift (+ 1) :: FreeTrace (,) (->) Int Int) 5 == 6
     && run (trace (Lift (\(ns, ()) -> (0 : ns, take 3 ns))) :: FreeTrace (,) (->) () [Int]) () == [0, 0, 0]
 
+-- | An Axiom with no witness inputs must fail loudly rather than pass
+-- vacuously. The oracle runs the guard through the silent channel.
+emptyWitnessFails :: IO Bool
+emptyWitnessFails = do
+  empty <- runAxiomWith silent (Axiom "empty-witness" "all over [] is not a check" (const True) ([] :: [Int]))
+  nonEmpty <- runAxiomWith silent (Axiom "nonempty-witness" "all over one input" (\n -> n == (1 :: Int)) [1])
+  pure (not empty && nonEmpty)
+
+-- | The kept daggerSMC mirror reverses composition and daggers each Lift.
+daggerSMCOk :: Bool
+daggerSMCOk =
+  let d = Lift (Dagger (+ 1) (subtract 1)) :: SMC (,) (Dagger (->)) Int Int
+      mirrored = eval (daggerSMC d)
+   in front mirrored 5 == 4 && back mirrored 4 == 5
+
 syntaxAxioms :: [Axiom]
 syntaxAxioms =
   [ Axiom "beta" "bind h . unit == h with a nontrivial K Identity embedding" beta [-2, 0, 3],
     Axiom "eta" "bind unit == id on nested Free composition" eta [-2, 0, 3],
     Axiom "run/bind reference" "run and bind agree with the direct composition reference" runReference [-2, 3],
     assert "SMC Layer instance runs and bind unit agrees by value on a structural row" smcLayerOk,
-    assert "FreeTrace Layer instance runs Lift and trace rows" freeTraceLayerOk
+    assert "FreeTrace Layer instance runs Lift and trace rows" freeTraceLayerOk,
+    assertIO "empty witness list fails loudly instead of passing vacuously" emptyWitnessFails,
+    assert "daggerSMC mirrors a lifted Dagger arrow by swapping directions" daggerSMCOk
   ]
 
 syntaxTopic :: Verbosity -> IO [Bool]

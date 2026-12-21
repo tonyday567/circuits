@@ -111,7 +111,9 @@ instance (Monad m) => Par Either (K m) where
 -- For @(,)@ and @Either@ this is the one-way product-over-coproduct map.
 -- Note that @(_, Right c) = Right c@ discards the @a@; this is legal
 -- affinely but not in strict MLL. The distributors already live in the
--- affine fragment.
+-- affine fragment. Compare 'Circuit.Tensor.Distributive.distl' / 'Circuit.Tensor.Distributive.distr',
+-- which preserve the factor on both branches and are the strict
+-- distributive laws; this function weakens the right branch.
 --
 -- >>> affineDistL (1 :: Int, Left "b")
 -- Left (1,"b")
@@ -133,7 +135,8 @@ affineDistR (Right c, a) = Right (c, a)
 
 -- | Mix: the canonical map @⊥ -> 1@ from tensor unit to tensor unit.
 --
--- Every @⊥@-value is vacuous, so it maps to the unique tensor unit.
+-- Every @⊥@-value is vacuous, so it maps to the unique tensor unit. The map
+-- is trivial and carries no oracle; it is kept as the canonical mix witness.
 mix :: Void -> ()
 mix = absurd
 {-# INLINE mix #-}
@@ -197,6 +200,13 @@ instance Hom (,) (->) where
 --   'Circuit.Bimonoid', these correspond respectively to
 --   'Circuit.Bimonoid.Zero' (the unit) and 'Circuit.Bimonoid.Merge' (the
 --   merge).
+--
+-- Naming: @!@ is 'Bang' and @?@ is 'WhyNot', standard linear-logic
+-- vocabulary. 'BangWeaken' bundles two standard rules: weakening (@!A -> I@,
+-- 'weaken') and dereliction (@!A -> A@, 'derelict'). 'zeroE' is the
+-- @⅋@-unit introduction @⊥ -> ?A@, not a zero value; the name is retained
+-- for 0.3.0.0. 'LinearBang', 'AffineBang' and 'RelevantBang' are constraint
+-- bundles (both, weakening-only, contraction-only), not object formers.
 class (Tensor t arr) => Exponential t arr where
   type Bang t arr a :: Type
   type WhyNot t arr a = result | result -> a
@@ -223,7 +233,9 @@ class (Exponential t arr) => WhyNotIntro t arr where
 --
 -- Dual to the @!@-comonoid ('BangCopy' / 'BangWeaken'), but living on the
 -- par product (@⅋@) rather than the tensor product (@⊗@). 'mergeE' is the
--- multiplication @?A ⅋ ?A → ?A@ and 'zeroE' is the unit @⊥ → ?A@.
+-- multiplication @?A ⅋ ?A → ?A@ and 'zeroE' is the unit @⊥ → ?A@. At the
+-- @Either@/@Void@ model these are the codiagonal and @absurd@; see the
+-- 'Exponential' instance note.
 class (Exponential t arr, Par p arr) => WhyNotMonoid t p arr where
   mergeE ::
     arr (p (WhyNot t arr a) (WhyNot t arr a)) (WhyNot t arr a)
@@ -240,7 +252,15 @@ type AffineBang t arr = (Exponential t arr, BangWeaken t arr)
 -- | Relevant @!A@: contraction only.
 type RelevantBang t arr = (Exponential t arr, BangCopy t arr)
 
--- | Cartesian collapse: @!A ≅ A@, and @?A@ is the free monoid of lists.
+-- | Cartesian collapse at @(,)@ / @(->)@: @!A ≅ A@ and 'WhyNot' has carrier
+-- @[a]@.
+--
+-- The @?A@ operations are the coproduct model: with @Par = Either@ and
+-- @Bot Either = Void@, 'mergeE' is necessarily the codiagonal
+-- @either id id@ (it selects a branch, not concatenation) and 'zeroE' is
+-- @absurd@. 'introduce' gives singletons. List concatenation with @[]@ as
+-- unit is not implemented; the left/right unit oracles are vacuous with
+-- respect to 'zeroE' because @Void@ is uninhabited.
 instance Exponential (,) (->) where
   type Bang (,) (->) a = a
   type WhyNot (,) (->) a = [a]

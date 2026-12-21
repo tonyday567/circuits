@@ -4,11 +4,17 @@ module Axioma.Post
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom, enumFunctions)
 import Circuit.Post
 import Control.Monad (when)
 import Data.Tuple (Solo)
 import Numeric.Natural (Natural)
+
+-- | Local test predicate: does any subscription occur in the post's explicit
+-- routes? @deliversTo@ used to live in Circuit.Post; it moved to free-agent,
+-- and the Post topic keeps its own copy for the wire-adjacent checks.
+deliversTo :: (Eq name, Foldable f) => Post stamp f name post -> [name] -> Bool
+deliversTo p subs = any (`elem` to p) subs
 
 p0, p1 :: Post Natural [] String String
 p0 = closePost 0 (OPost ["alice"] ["bob"] [] "zero")
@@ -143,6 +149,18 @@ postAxioms =
             graph = fromPosts [fmap (meta,) p | (meta, p) <- rows]
             project p = let (meta, payload) = post p in (meta, p {post = payload})
          in (map project . toPosts <$> graph) == Right rows
+      ),
+    assert
+      "post graphs canonicalise relations: duplicate recipients/edges collapse and sort ascending"
+      ( let p = Post ["a"] ["b", "a", "b"] 0 [2, 1, 2] "body" :: Post Natural [] String String
+            expected = Post ["a"] ["a", "b"] 0 [1, 2] "body" :: Post Natural [] String String
+         in (toPosts <$> fromPosts [p]) == Right [expected]
+      ),
+    assert
+      "enumFunctions documents the empty-domain contract (no functions; empty codomain also empty)"
+      ( null (enumFunctions ([] :: [Int]) [True, False])
+          && null (enumFunctions ([] :: [Int]) ([] :: [Int]))
+          && length (enumFunctions [()] [True, False]) == 2
       )
   ]
 

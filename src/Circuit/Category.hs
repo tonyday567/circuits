@@ -38,7 +38,6 @@ module Circuit.Category
     K (..),
     State,
     Store,
-    Co (..),
     Comonad (..),
     CoK (..),
     Dist (..),
@@ -165,26 +164,6 @@ type State ch ch' o = ch -> (ch', o)
 -- occurs in lens encodings with different parameter roles; those roles come
 -- from the surrounding body and its named legs.
 type Store ch ch' o = (ch, ch' -> o)
-
--- | The continuation construction over an output functor @w@.
---
--- When @w@ is a comonad, 'Co w' is a monad. At the Store corner the type
--- collapses to 'State' by the contravariant Yoneda lemma on the bare shape;
--- no (co)monadic structure is needed for the isomorphism:
---
--- @
--- Co (Store ch ch') o
---   = forall k. (ch, ch' -> o -> k) -> k
---   ≅ ch -> (ch', o)
---   = State ch ch' o
--- @
---
--- The rule is uniform: position becomes input state, peek's domain becomes
--- output state. The operations correspond under the isomorphism — extract
--- supplies return, duplicate supplies bind.
-newtype Co w o = Co
-  { runCo :: forall k. w (o -> k) -> k
-  }
 
 -- | Co-Kleisli arrows of a comonad, named locally.
 --

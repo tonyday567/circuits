@@ -12,13 +12,18 @@
 -- Address cardinality and ancestry cardinality answer different questions.
 -- Multiple authors or recipients do not imply multiple parents, and independent
 -- container choices can represent those concerns independently.
+--
+-- @PostGraph@ stores every relation as a 'Set', so it has set semantics:
+-- ingest is duplicate-tolerant, duplicates collapse, and 'toPosts' returns
+-- each relation in canonical ascending order. 'emptyGraph' is the empty value
+-- but there is no 'Monoid' instance because combining two graphs with a
+-- conflicting payload for one stamp needs an explicit policy.
 module Circuit.Post
   ( Post (..),
     OPost (..),
     closePost,
     replyFrom,
     replyAll,
-    deliversTo,
     PostGraph (..),
     emptyGraph,
     fromPosts,
@@ -93,35 +98,39 @@ replyAll authors parents content =
   where
     audience = filter (`notElem` authors) (foldMap (\p -> from p <> to p) parents)
 
--- | Whether any subscription occurs in the explicit routes.
---
--- Empty routes match no subscription. There is no null, discard, or broadcast
--- sentinel in this predicate; wire compatibility conventions belong to codecs.
-deliversTo :: (Eq name, Foldable f) => Post stamp f name post -> [name] -> Bool
-deliversTo p subs = any (`elem` to p) subs
-
 -- | Payload-bearing post vertices, name vertices, and their three relations.
--- Authorship and routing are directed relations and may contain cycles.
--- Provenance edges are claims about other post vertices; this graph records
--- them without requiring resolvable parents or rejecting cycles. Each stamp
--- identifies at most one payload. Metadata can ride in the payload, for example
--- @(UTCTime, Text)@ for the JSONL wire graph.
-data PostGraph name p = PostGraph
-  { posts :: Map Natural p,
+-- The graph is polymorphic in the stamp type. Authorship and routing are
+-- directed relations and may contain cycles. Provenance edges are claims about
+-- other post vertices; this graph records them without requiring resolvable
+-- parents or rejecting cycles. Each stamp identifies at most one payload.
+-- Metadata can ride in the payload, for example @(UTCTime, Text)@ for the
+-- JSONL wire graph.
+--
+-- All relation fields are sets, so ingestion is duplicate-tolerant: repeated
+-- authors, routes, or edges collapse, and 'toPosts' emits each relation once
+-- in canonical ascending order.
+data PostGraph stamp name p = PostGraph
+  { posts :: Map stamp p,
     names :: Set name,
-    provenance :: Set (Natural, Natural),
-    routes :: Set (Natural, name),
-    authors :: Set (name, Natural)
+    provenance :: Set (stamp, stamp),
+    routes :: Set (stamp, name),
+    authors :: Set (name, stamp)
   }
   deriving (Eq, Show)
 
 -- | The empty post graph: no posts, names, provenance edges, routes, or
--- authors.
-emptyGraph :: PostGraph name p
+-- authors. This is a plain value, not a 'Monoid' identity.
+emptyGraph :: PostGraph stamp name p
 emptyGraph = PostGraph Map.empty Set.empty Set.empty Set.empty Set.empty
 
--- | Insert a fresh post. A duplicate stamp is rejected without changing the graph.
-insertPost :: (Ord name) => Post Natural [] name p -> PostGraph name p -> Either Natural (PostGraph name p)
+-- | Insert a fresh post. A duplicate stamp is rejected without changing the
+-- graph. Repeated names or relation entries in the post collapse into the
+-- graph's sets.
+insertPost ::
+  (Ord stamp, Ord name) =>
+  Post stamp [] name p ->
+  PostGraph stamp name p ->
+  Either stamp (PostGraph stamp name p)
 insertPost p graph
   | Map.member identity (posts graph) = Left identity
   | otherwise =
@@ -139,15 +148,24 @@ insertPost p graph
 -- | Build a post graph from a list of posts by inserting them in order with
 -- 'insertPost'. Returns @Left@ at the first duplicate stamp without applying
 -- that insertion; otherwise returns the resulting graph.
-fromPosts :: (Ord name) => [Post Natural [] name p] -> Either Natural (PostGraph name p)
+--
+-- This is @Control.Monad.foldM@ over @Either stamp@ (which short-circuits on
+-- the first duplicate), not a @foldMap@: 'insertPost' is partial and a monoid
+-- fold would need a duplicate-conflict policy.
+fromPosts ::
+  (Ord stamp, Ord name) =>
+  [Post stamp [] name p] ->
+  Either stamp (PostGraph stamp name p)
 fromPosts = foldM (flip insertPost) emptyGraph
 
--- | The identity following the greatest post vertex.
-nextStamp :: PostGraph name p -> Natural
+-- | The identity following the greatest post vertex, for 'Natural'-stamped
+-- graphs (the wire-graph stamp type).
+nextStamp :: PostGraph Natural name p -> Natural
 nextStamp = maybe 0 (succ . fst) . Map.lookupMax . posts
 
--- | Project posts in ascending stamp order, with canonical relation ordering.
-toPosts :: PostGraph name p -> [Post Natural [] name p]
+-- | Project posts in ascending stamp order, with canonical relation ordering:
+-- authors, routes, and provenance edges are deduplicated and sorted.
+toPosts :: (Ord stamp) => PostGraph stamp name p -> [Post stamp [] name p]
 toPosts graph =
   [ Post
       (Map.findWithDefault [] identity authorsByPost)

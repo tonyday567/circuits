@@ -1,4 +1,5 @@
 {-# LANGUAGE DataKinds #-}
+{-# OPTIONS_GHC -Wno-partial-fields #-}
 {-# LANGUAGE ExistentialQuantification #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
@@ -17,7 +18,6 @@ module Circuit.Axioma.Test
     assert,
     assertIO,
     renderVerdict,
-    runAxiom,
     runAxiomWith,
     check,
     checkIO,
@@ -75,8 +75,18 @@ import Prelude hiding (curry, id, uncurry, (.))
 -- reusable input predicate and finite witness inputs; assertions preserve
 -- checks that do not have that shape. Different equations in one list may use
 -- different input types.
+--
+-- 'axiomName' and 'axiomClaim' are both rendered at 'Axioms' verbosity
+-- (@PASS name: claim@). An equation with no witness inputs is rejected as a
+-- failed check rather than passing vacuously; use 'assert' for a Boolean
+-- claim with no inputs.
 data Axiom
-  = forall a. Axiom String String (a -> Bool) [a]
+  = forall a. Axiom
+      { axiomName :: String,
+        axiomClaim :: String,
+        axiomPredicate :: a -> Bool,
+        axiomInputs :: [a]
+      }
   | Assert String (IO Bool)
 
 -- | A pure assertion that is not one extensional equation.
@@ -167,13 +177,11 @@ runCheckIOWith sink label action = do
 -- True
 runAxiomWith :: Poles () (K IO) String () -> Axiom -> IO Bool
 runAxiomWith sink axiom = case axiom of
-  Axiom _ label predicate inputs ->
-    runCheckWith sink label (all predicate inputs)
+  Axiom label claim predicate inputs ->
+    case inputs of
+      [] -> runCheckWith sink (label <> ": " <> claim <> " (no witness inputs)") False
+      _ -> runCheckWith sink (label <> ": " <> claim) (all predicate inputs)
   Assert label action -> runCheckIOWith sink label action
-
--- | Print and evaluate an axiom at all its inputs.
-runAxiom :: Axiom -> IO Bool
-runAxiom = runAxiomWith stdout
 
 -- | Print and return one pure assertion.
 --
@@ -367,8 +375,11 @@ approx x y = abs (x - y) < 1e-9
 
 -- | Enumerate all functions from a finite domain to a finite codomain.
 --
--- An empty domain or codomain enumerates to no functions (the empty-domain
--- case is not supported by this representation).
+-- An empty domain or codomain enumerates to no functions. Mathematically
+-- there is one function from an empty domain (for each codomain), but this
+-- list-based representation cannot exhibit one without an inhabitant of the
+-- codomain (or an unsafe empty case), so the empty-domain case is documented
+-- as unsupported and pinned by an oracle rather than silently changed.
 enumFunctions :: (Eq a) => [a] -> [b] -> [a -> b]
 enumFunctions [] _ = []
 enumFunctions _ [] = []

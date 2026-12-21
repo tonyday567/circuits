@@ -16,6 +16,11 @@
 --
 -- 'Bias' lives in "Circuit.Tensor"; import it from there if you need the
 -- schedule bias constructors.
+--
+-- The scheduling API ('Shared', 'Schedule', 'Pick', 'sharedBy') is the live
+-- surface (circuits-mat). 'SharedTrace' with 'SigShared' and
+-- 'transcriptSharedBy' is the small free-syntax family over the same idea; it
+-- is tested here but has no downstream client.
 module Circuit.Shared
   ( -- * Schedule decision
     Pick (..),

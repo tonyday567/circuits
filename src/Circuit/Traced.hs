@@ -71,7 +71,7 @@ import Prelude hiding (id, (.))
 --
 -- Direction note: 'assoc' nests right (@t (t a b) c -> t a (t b c)@) and
 -- 'assoc'' nests left; the prime follows the usual inverse convention.
--- 'Tensor' no longer exports separate pair/either reassociation helpers:
+-- "Circuit.Tensor" no longer exports separate pair/either reassociation helpers:
 -- these class methods are the single spelling, at every tensor.
 --
 -- The previous quantified superclass that stated closure of an object

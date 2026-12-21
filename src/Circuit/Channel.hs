@@ -109,8 +109,12 @@
 -- shares the strict @foldl'@ commit path of 'fold'/'foldM', forces each
 -- intermediate commit-produced channel to weak-head normal form, and keeps
 -- only the final emit; like 'fold', it therefore requires finite input.
--- Neither is the universal runner. A worked example below gives one body
--- different answers under 'scanM' and 'Circuit.Traced.trace'.
+-- Neither is the universal runner. The named runners are deliberately
+-- specialised to the function/pair corner: 'scan', 'fold', 'scanM', 'foldM',
+-- 'scanM_', 'scanAsStep' and 'foldAsStep' all speak @Moore (,) ch (->)@ (and
+-- closed @Step (,) (,) () () (->)@); only 'tape' is 'Traversable'-generic
+-- while still fixing @Step (,) (,) ch ch (->)@. A worked example below gives
+-- one body different answers under 'scanM' and 'Circuit.Traced.trace'.
 --
 -- A runner respects one composition, not both. 'tape' threads one shared
 -- channel sequentially (Step's diagonal 'Category'); 'Circuit.Traced.trace'
@@ -178,7 +182,7 @@ module Circuit.Channel
 where
 
 import Circuit.Bimonoid (Copy, copy)
-import Circuit.Category (Category (..), Co, State, Store, (.>))
+import Circuit.Category (Category (..), (.>))
 import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), Unital (..), innerSwap, unitl)
 import Circuit.Trace (Knot (..))
 import Circuit.Traced (OuterSwap (..))
@@ -208,7 +212,7 @@ import Prelude hiding (id, init, (.))
 -- Starting with a state value, the function consumes and then produces an o (which is not the state).
 --
 -- Now allow the state to change type as part of the computation, giving
--- 'State' (exactly @type State ch ch' o = ch -> (ch', o)@ in
+-- 'Circuit.Category.State' (exactly @type State ch ch' o = ch -> (ch', o)@ in
 -- "Circuit.Category"):
 --
 -- > type State ch ch' o = ch -> (ch', o)
@@ -229,11 +233,8 @@ import Prelude hiding (id, init, (.))
 -- >   ≅ ch -> (i -> (ch', o))
 -- >   =  ch -> State i ch' o
 --
--- and the existing @Co (Store ...)@ presentation follows by continuation
--- passing (with @type Store ch ch' o = (ch, ch' -> o)@ in
--- "Circuit.Category"):
---
--- > ch -> Co (Store i ch') o
+-- and the comonadic dual is the 'Circuit.Category.Store' synonym in "Circuit.Category",
+-- @type Store ch ch' o = (ch, ch' -> o)@.
 --
 -- This is an internal-hom/State reading: curry places an internal hom in an
 -- output slot, @ch -> (i -> (ch', o))@, and eval consumes that hom from an
@@ -292,18 +293,14 @@ import Prelude hiding (id, init, (.))
 --
 -- > (s, s -> o)
 --
--- a held position together with a way of observing from it. Allowing the state to change type gives 'Store', position first:
+-- a held position together with a way of observing from it. Allowing the state to change type gives 'Circuit.Category.Store', position first:
 --
 -- > type Store ch ch' o = (ch, ch' -> o)
 --
--- 'State' and 'Store' are not independent inventions. The product/exponential adjunction, @F o = (o, s)@ and @U o = s -> o@ with @F ⊣ U@, generates both: 'State' is @U . F@, its monad operations the adjunction's unit and @U ε@; 'Store' is @F . U@, its comonad operations the counit and @F η@. The laws are the triangle identities, and the operations themselves are forced by parametricity.
+-- 'Circuit.Category.State' and 'Circuit.Category.Store' are not independent inventions. The product/exponential adjunction, @F o = (o, s)@ and @U o = s -> o@ with @F ⊣ U@, generates both: 'Circuit.Category.State' is @U . F@, its monad operations the adjunction's unit and @U ε@; 'Circuit.Category.Store' is @F . U@, its comonad operations the counit and @F η@. The laws are the triangle identities, and the operations themselves are forced by parametricity.
 --
--- They meet again through 'Co' continuation-passing:
---
--- > Co (Store ch ch') o
--- >   = forall k. (ch, ch' -> o -> k) -> k
--- >   ≅ ch -> (ch', o)
--- >   = State ch ch' o
+-- Both are plain type synonyms: the continuation-passing carrier that would
+-- mediate them is not part of the library.
 --
 -- The unit specialisations are already visible directly at the @Step@ level:
 --
@@ -313,13 +310,11 @@ import Prelude hiding (id, init, (.))
 -- > Update ch ch' i ≅ (ch, i)  -> (ch', ()) ≅ Step ch ch' i  ()
 -- > arr    i  o     ≅ ((), i)  -> ((),  o)  ≅ Step () ()   i  o
 --
--- Currying and continuation-passing then give the 'State' and 'Co'/'Store'
--- presentations:
+-- Currying then gives the 'Circuit.Category.State' presentation:
 --
 -- > Step ch ch' i o
 -- >   ≅ (ch, i) -> (ch', o)
 -- >   ≅ ch -> State i ch' o
--- >   ≅ ch -> Co (Store i ch') o
 --
 -- Source and target swaps are independent:
 --
@@ -345,7 +340,7 @@ import Prelude hiding (id, init, (.))
 -- > view   :: ch -> ((), o)
 --
 -- Suppressing the unit in @view@, currying the update, swapping the pair, and
--- fanning out the shared @ch@ give the 'Store' coalgebra presentation:
+-- fanning out the shared @ch@ give the 'Circuit.Category.Store' coalgebra presentation:
 --
 -- > ((ch, i) -> ch', ch -> o)
 -- >   ≅ (ch -> i -> ch', ch -> o)
@@ -517,7 +512,7 @@ import Prelude hiding (id, init, (.))
 -- not independent arrows @x -> x'@ and @y -> y'@. Either result may depend
 -- on either source. Currying and braiding give two State readings,
 -- @y -> State x x' y'@ and @x -> State y y' x'@. The bare arrow chooses
--- neither; 'State' is a view, not Step's intrinsic semantics.
+-- neither; 'Circuit.Category.State' is a view, not Step's intrinsic semantics.
 --
 -- The library parameters @ch ch'@ and @i o@ preserve the channel and
 -- interface conventions used by machine composition. They do not remove
@@ -688,6 +683,13 @@ type Mealy t t' ch ch' arr i o = Step t t' ch ch' arr i o
 -- channel; no finiteness restriction is imposed.
 type Moore t ch arr i o = Channel t (,) ch ch ch () arr i o
 
+-- | The factorisation conversions ('stepAsKnot', 'bodyAsStep', 'lensAsStep',
+-- 'opticAsStep', 'proAsStep') are deliberately five explicit one-liners
+-- rather than one @AsStep@ class: their input types, constraints and result
+-- tensors differ (for example 'proAsStep' changes the input tensor to
+-- @Const@), and 'stepAsKnot' goes the other way, hiding a channel in a
+-- 'Knot'. Only 'bodyAsStep' has external callers.
+--
 -- | Bust up a body into a @Step@ by substituting composition for pairing:
 -- @commit .> emit@. Emit observes the fresh channel, and the body's channel
 -- parameters are preserved in the resulting Step.
@@ -748,6 +750,12 @@ lensAsStep (Channel update view) =
 -- the old channel; the update consumes @i@. Compare the old pair lens
 -- @Lens s t a b@ = @(get :: s -> a, put :: s -> b -> t)@: here @a = o@,
 -- @b = i@, and the legs are ordered @(update, view)@.
+--
+-- The four function-corner lens helpers ('lens', 'uniformLens', 'applyLens',
+-- 'composeLens') are live client API (circuits-diagrams, circuits-pca,
+-- circuits-sysl). The name @lens@ can collide with an optics library's lens
+-- when both are imported unqualified; clients import it explicitly or via an
+-- alias.
 --
 -- >>> let l = lens even (\n c -> replicate n c) :: Lens Int String (->) Char Bool
 -- >>> case l of Channel u v -> (u (3, 'x'), v 3)
