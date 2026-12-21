@@ -115,6 +115,8 @@ data PostGraph name p = PostGraph
   }
   deriving (Eq, Show)
 
+-- | The empty post graph: no posts, names, provenance edges, routes, or
+-- authors.
 emptyGraph :: PostGraph name p
 emptyGraph = PostGraph Map.empty Set.empty Set.empty Set.empty Set.empty
 
@@ -134,6 +136,9 @@ insertPost p graph
   where
     identity = node p
 
+-- | Build a post graph from a list of posts by inserting them in order with
+-- 'insertPost'. Returns @Left@ at the first duplicate stamp without applying
+-- that insertion; otherwise returns the resulting graph.
 fromPosts :: (Ord name) => [Post Natural [] name p] -> Either Natural (PostGraph name p)
 fromPosts = foldM (flip insertPost) emptyGraph
 

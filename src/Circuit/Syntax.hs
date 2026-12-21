@@ -36,12 +36,14 @@
 -- free construction from signature sums to any arrow transformer @f@, with
 -- 'unit' / 'run' / 'bind' as the generic include / same-category / target
 -- fold vocabulary, and 'Free' (the free category) as the prime example.
--- Concrete layers:
+-- Concrete 'Layer' instances:
 --
--- * @run@ Free — free category
--- * @run@ SMC — free symmetric monoidal category (in "Circuit.Net")
--- * @run@ Trace — free traced monoidal category (in "Circuit.Trace")
--- * @run@ Net — free symmetric monoidal category with bimonoid (in "Circuit.Net")
+-- * @Free@ — free category (this module)
+-- * @Knot t@ — one-knot normal form (in "Circuit.Trace")
+-- * @Net w@ — free symmetric monoidal category with bimonoid (in "Circuit.Net")
+--
+-- The @SMC@ and 'Circuit.Trace.FreeTrace' syntax types have no 'Layer'
+-- instance; fold them with 'eval' or 'evalInto'.
 --
 -- 'Law' says what the /target/ category must satisfy to receive a 'bind'
 -- fold, and hence what the /base/ category must satisfy for a same-category
@@ -54,6 +56,11 @@
 --   bind unit      = id            (η)
 --   run            = bind id       (coherence, where both sides are defined)
 -- @
+--
+-- The @bind unit = id@ law is stated for the structural-row-free case;
+-- 'bind' is a fold, and for layers with structural rows (notably @Net@)
+-- @bind unit@ turns structural rows into 'Lift's and need not preserve them
+-- syntactically.
 --
 -- Composition of layers is just nesting — no new operator, no bespoke
 -- coherence lemmas.

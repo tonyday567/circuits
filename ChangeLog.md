@@ -56,10 +56,11 @@ tensor structure, and channel-based machines.
 - `Circuit.Linear` adds `Par` / `Bot`, affine distributors and `mix`, the
   internal-hom `Hom` / `HomT` with `curryH` / `uncurryH` and explicit
   `evalLinear`, and the exponential/bang families. `Circuit.Shared` adds
-  scheduled shared-channel fusion, transcripts, `Stamped`, and `SharedTrace` syntax.
+  scheduled shared-channel fusion, transcripts, and `SharedTrace` syntax.
 - `Circuit.Uncons` provides coinductive `Stream` and the `Uncons`, `Cons`, and
-  `Snoc` classes. `Circuit.Pullback` provides cotangent maps; `Circuit.Post` provides generic
-  posts, ancestry, logs, inboxes, and delivery.
+  `Snoc` classes. `Circuit.Pullback` provides cotangent maps; `Circuit.Post`
+  provides generic posts, open-post replies, delivery, ancestry, and post
+  graphs.
 
 *Removals and migration*
 
@@ -95,8 +96,9 @@ tensor structure, and channel-based machines.
   imports and point at `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, and
   `SECURITY.md`. Mermaid sources and rendered SVGs live under
   `docs/diagrams/`; `scripts/verify-examples.sh` compiles and runs the
-  canonical readme/SKILL examples; `docs/mono-decision.md` and
-  `other/circuits-dev.md` are scrubbed for public release.
+  canonical readme/SKILL examples. Both remain in the repository:
+  `docs/mono-decision.md` is a historical Mono decision record and
+  `other/circuits-dev.md` is an optional dated onboarding/design companion.
 
 *Verification and dependencies*
 

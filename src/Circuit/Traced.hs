@@ -13,11 +13,14 @@
 -- | Structural semantics for traced monoidal categories.
 --
 -- This module collects the structural superclass chain
--- @Assoc → OuterSwap → Strength → Trace@ and all base instances for the
--- standard base arrows @(->)@ and @K m@.  These classes describe the
--- monoidal associator, the outer swap (braiding-with-payload), tensorial
--- strength, and feedback-fixing trace that underlie the syntax in
--- "Circuit.Trace".
+-- @Assoc → OuterSwap → Strength → Trace@ and the base instances supplied
+-- here for @(->)@ and @K m@. For @(->)@ it supplies 'Trace' instances for
+-- @(,)@, @Either@, and @These@. For @K m@ it supplies @Trace Either (K m)@
+-- for any @Monad m@ (with a constant-stack @K IO@ @Either@ instance) and
+-- @Trace (,) (K m)@ when @MonadFix m@ holds; there is no
+-- @Trace These (K m)@ instance. These classes describe the monoidal
+-- associator, the outer swap (braiding-with-payload), tensorial strength,
+-- and feedback-fixing trace that underlie the syntax in "Circuit.Trace".
 --
 -- The @K m@ associator, outer-swap, and sum-strength instances inherit
 -- @Monad m@ from @Category (K m)@ through the class ladder; their bodies

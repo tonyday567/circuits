@@ -47,7 +47,7 @@ import Prelude hiding (id, (.))
 import Circuit.Category (id, (.), (.>))
 import Circuit.Channel (Channel (..), Moore, Step (..), bodyAsStep, foldM, scanM, stepAsKnot)
 import Circuit.Hyper (encode, observe)
-import Circuit.Syntax (Syntax (Lift))
+import Circuit.Syntax (Layer (..), Syntax (Lift))
 import Circuit.Tensor (Symmetric (braid), innerSwap)
 import Circuit.Trace (FreeTrace, Knot (..))
 import Circuit.Traced (assoc', outerSwap, trace)
@@ -146,8 +146,8 @@ The representations make different trade-offs:
   general inverse.
 - `Net` preserves symmetric-monoidal and bimonoid wiring as static inspectable
   wiring, but has no feedback constructor. `melt` sends it to `FreeTrace`,
-  making structural rows opaque base arrows; the folds agree by
-  `run @Net = eval . melt`.
+  making structural rows opaque base arrows; for a concrete `Net w arr`
+  term `n`, the folds agree: `run n == eval (melt n)`.
 - `Hyper` is a final continuation encoding. It supports composition and
   observation without exposing the initial syntax.
 

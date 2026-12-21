@@ -6,6 +6,7 @@ where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
 import Circuit.Post
+import Control.Monad (when)
 import Data.Tuple (Solo)
 import Numeric.Natural (Natural)
 
@@ -146,4 +147,6 @@ postAxioms =
   ]
 
 postTopic :: Verbosity -> IO [Bool]
-postTopic verbosity = mapM (checkAxiom verbosity) postAxioms
+postTopic verbosity = do
+  when (verbosity == Axioms) $ putStrLn "Postal oracles: posts, ancestry, delivery, replies, and graphs"
+  mapM (checkAxiom verbosity) postAxioms

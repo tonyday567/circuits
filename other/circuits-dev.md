@@ -30,14 +30,14 @@ lens ⟜ function-corner lens helpers live in `Circuit.Channel` in `ch ch' i o` 
   ⟜ reading a lens as `Store`/`State` or a `Channel` as an internal hom is a presentation choice; neither turns the channel into a profunctor definition or adds an obligatory universal runner
 
 static ⟜ running names the semantics of one run; the static representation is its dual
-  ⟜ `Net` keeps symmetric-monoidal and bimonoid wiring inspectable without feedback; `FreeTrace` keeps `Lift`, sequential composition and trace syntax as a tree; `melt` sends `Net` to `FreeTrace` by making structural rows opaque base arrows, with `run @Net = eval . melt`
+  ⟜ `Net` keeps symmetric-monoidal and bimonoid wiring inspectable without feedback; `FreeTrace` keeps `Lift`, sequential composition and trace syntax as a tree; `melt` sends `Net` to `FreeTrace` by making structural rows opaque base arrows; for a concrete `Net w arr` term `n`, `run n == eval (melt n)`
   ⟜ `Knot` forgets the syntax tree and hides the channel, while `Hyper` is the final continuation encoding: `encode` maps function-based `FreeTrace` into it, `observe` extracts a function, and `observe . encode = eval`; `runHyper` eliminates a `Hyper a a` rather than acting as the generic `Layer` fold
   ⟜ equal attention to wiring and running is the point: composition, tensor, braid and feedback moves share construction, but hiding the channel changes which external operations remain available
   ⟜ hiding is a capability change, not just a type wrapper: an external runner can no longer seed or observe the channel directly
 
-practice ⟜ the agent, queue and REPL lessons still hold at the schedule level
+practice ⟜ practice notes at the schedule level
   ⟜ an agent has channel shape in most senses: backend invocation, token emission, tools, cancellation and publication need not collapse into one opaque turn; a REPL transition can fit `Step` while its blocking and buffering choices remain runner choices
-  ⟜ a queue is a machine on a wire with push and pop as legs; an empty pop is either waiting in STM or a failure according to the runner; composition such as `fq .> m .> bq` attaches front and back queues to a step-style machine and makes agreement and confusion pinpointable
+  ⟜ the 0.2 `Ends`/`Out`/`In`, box, queue, `openSTM`, and `openIO` APIs were removed in `0.3.0.0` and have no same-named core replacement. A queue can still be described as a machine on a wire with push and pop as legs, but the current library supplies no queue or STM runner; an empty pop is a runner choice, not a library operation
   ⟜ offered descriptions with forced turns in both directions and missing turns elsewhere remain evidence that running and wiring must be understood together; unwiring means naming every machine composed and how each is currently run, distinguishing queue, REPL, agent and the code that wires them
   ⟜ `free-agent` and predecessors predate this clearer account; their behaviour and failures remain evidence, while runner-first architecture is not automatic authority
 

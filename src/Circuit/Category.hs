@@ -201,12 +201,25 @@ instance (Comonad c) => Category (CoK c) where
   id = CoK extract
   CoK g . CoK f = CoK (\ca -> g (extend f ca))
 
+-- | A distributive law commuting a comonad over a monad.
+--
+-- @dist :: w (m a) -> m (w a)@ moves the comonadic context outside the
+-- monadic layer. Here it supplies the 'Category' composition for @BiK@; the
+-- product comonad instance @Dist ((,) s) m@ is provided for every 'Monad' @m@.
 class (Comonad w, Monad m) => Dist w m where
+  -- | Commute a comonadic context of monadic values into a monadic value of
+  -- comonadic contexts.
   dist :: w (m a) -> m (w a)
 
 instance (Monad m) => Dist ((,) s) m where
   dist (s, mb) = (s,) <$> mb
 
+-- | Arrows from a @w@-context input to a monadic output.
+--
+-- @BiK w m a b@ wraps a function @w a -> m b@. When 'Dist' @w@ @m@ holds it
+-- is a category: 'id' is @pure . extract@, and composition extends the first
+-- arrow, distributes the context over the monad, and binds the second arrow.
+-- 'runBiK' unwraps the underlying function.
 newtype BiK w m a b = BiK {runBiK :: w a -> m b}
 
 instance (Dist w m) => Category (BiK w m) where

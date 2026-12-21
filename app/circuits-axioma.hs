@@ -30,7 +30,7 @@ topics =
     ("linear", "Linear oracles: Par, distributors, internal hom, and exponentials", linearTopic),
     ("machine", "Machine and channel oracles: runners, Step/Knot seam, Lens/Body observations, and effects", machineTopic),
     ("poles", "Poles oracles: memoryless channels and bodyAsStep", polesTopic),
-    ("post", "Postal oracles: ancestry, delivery, logs, inboxes, and receipts", postTopic),
+    ("post", "Postal oracles: posts, ancestry, delivery, replies, and graphs", postTopic),
     ("pullback", "Pullback oracles: chain rule under feedback for cotangent nets", pullbackTopic),
     ("shared", "Shared-medium scheduling, centrality, and Channel These oracles", sharedTopic),
     ("semitensor", "SemiTensor oracles: Const, the forgetful semigroupoidal tensor", semiTensorTopic),

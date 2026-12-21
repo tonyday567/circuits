@@ -37,9 +37,10 @@
 -- Net  = SMC + Copy + Discard + Plus + Zero
 -- @
 --
--- 'run' @Net@ interprets a 'Net' to a plain arrow; @'evalInto' 'Lift'@
--- reinterprets the structural rows into the free traced syntax
--- ('FreeTrace'; bimonoid rows become opaque lifted arrows).
+-- 'run' on a concrete @Net w arr@ term interprets it to a plain @arr@
+-- arrow; @'evalInto' 'Lift'@ (or 'melt') reinterprets the structural rows
+-- into the free traced syntax ('FreeTrace'; bimonoid rows become opaque
+-- lifted arrows).
 module Circuit.Net
   ( -- * Net
     Net,
@@ -309,8 +310,9 @@ daggerNet (Oper op) = case op of
 -- of 'FreeTrace'. Totality is free — 'Net' has no feedback constructor, so
 -- the domain is a finite wiring tree and 'evalInto' is structural.
 --
--- The law: @'run' \@Net = 'eval' . 'melt'@ — folding a net straight to the
--- base arrow agrees with melting to 'FreeTrace' and evaluating there.
+-- The agreement: for a concrete @n :: Net w arr a b@,
+-- @'run' n == 'eval' ('melt' n)@ — folding a net straight to the base
+-- arrow agrees with melting to 'FreeTrace' and evaluating there.
 --
 -- >>> import Circuit.Bimonoid (SigCopy (..))
 -- >>> import Circuit.Syntax (Syntax (..), (:+:) (..))

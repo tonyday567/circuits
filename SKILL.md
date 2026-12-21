@@ -150,7 +150,7 @@ innerSwap ((1, 2), 3 :: Int) :: ((Int, Int), Int)
   fused feedback knot.
 - `Net` is feedback-free symmetric-monoidal wiring with bimonoid rows. `melt`
   maps it to `FreeTrace`, turning structural rows into opaque `Lift` arrows;
-  `run @Net = eval . melt`.
+  for a concrete `Net w arr` term `n`, `run n == eval (melt n)`.
 - `Hyper` is the final continuation encoding. `encode` maps function-based
   `FreeTrace` into it, `observe` extracts a function, and
   `observe . encode = eval`. `runHyper` eliminates a `Hyper a a`; it is not the

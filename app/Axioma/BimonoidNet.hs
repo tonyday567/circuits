@@ -2,21 +2,19 @@
 {-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE TypeApplications #-}
 
--- | Bimonoid net oracles — the claim example 1 rests on, as a law.
+-- | Bimonoid net oracles.
 --
--- Example 1 of the circuit-examples wave counts a corpus three ways and shows
--- the three transcripts agree. That is a fact about one corpus. This topic
--- states the law underneath it ⟜ the fan-in / fan-out shape of a bimonoid net
--- cannot change its result, because 'SigMerge' is commutative and associative
--- and 'SigCopy' with 'SigDiscard' is the identity.
+-- The law checked here: the fan-in / fan-out shape of a bimonoid net cannot
+-- change its result, because 'SigMerge' is commutative and associative and
+-- 'SigCopy' with 'SigDiscard' is the identity. Concrete folds, sharded
+-- fan-outs, regrouping, and copy/discard are checked on sums of 'Integer'
+-- under @(+)@, together with universal dagger-duality witnesses on a phantom
+-- arrow.
 --
--- The channel is 'Integer' under @(+)@, which the menu carries; the example's
--- keyed map is the example's complication, not the law's subject.
---
--- Mutation note ⟜ row 5 is the falsifier. A merge that keeps its left operand
--- (a left-biased union, the example's named counterexample) has the same channel
--- type but is not a commutative bimonoid and disagrees by value, so a green
--- suite here is a green suite that could have been red.
+-- Mutation note ⟜ The negative-control row is the falsifier. A merge that
+-- keeps its left operand has the same channel type but is not a commutative
+-- bimonoid and disagrees by value, so a green suite here is a green suite
+-- that could have been red.
 module Axioma.BimonoidNet
   ( bimonoidNetTopic,
   )

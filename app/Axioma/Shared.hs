@@ -294,11 +294,12 @@ sharedAxioms =
                   )
               )
        in eval term ((), ()) == That [2, 2, 2],
-    -- Receipt transcripts (equip-next phase 7): stamps are the schedule's
-    -- picks, payloads are the bodies' outputs.  The stamp at tick i is the
-    -- pick made at the pre-step state — the decision that caused the step.
-    -- The pre-step pick stream below is the schedule iterated directly, so
-    -- the agreement is with chooseS itself, not with a shadowing machine.
+    -- Transcript stamps are the schedule's picks at the pre-step state:
+    -- stamps are the picks, payloads are the bodies' outputs.  The stamp at
+    -- tick i is the pick made at the pre-step state — the decision that
+    -- caused the step.  The pre-step pick stream below is the schedule
+    -- iterated directly, so the agreement is with chooseS itself, not with a
+    -- shadowing machine.
     assert "transcript stamps are the schedule's picks at the pre-step states" $
       let alt = Schedule (\s -> (s + 1, if odd s then PickL else PickR)) :: Schedule Int
           f :: (Int, Int) -> (Int, Int)
@@ -326,10 +327,10 @@ sharedAxioms =
        in map fst ts == [Both LeftFirst, Both LeftFirst, Both LeftFirst]
             && map snd ts
               == zipWith These (solo f 0 [1, 2, 3]) (solo g 0 [10, 20, 30]),
-    -- The pointing conjecture (equip-next phase 7): marks/stamps are the
-    -- value-level shadow of unit cells, and the seeding crossing is the
-    -- first stamp.  Witness: two transcripts of the same system differing
-    -- only in the seed already differ in stamp at tick 0.
+    -- The seed is the first stamp: the stamp stream records the schedule's
+    -- pick at each tick starting from the seed.  Witness: two transcripts of
+    -- the same system differing only in the seed already differ in stamp at
+    -- tick 0.
     assert "the seed is the first stamp: seed difference shows from tick 0" $
       let alt = Schedule (\s -> (s + 1, if odd s then PickL else PickR)) :: Schedule Int
           f :: (Int, Int) -> (Int, Int)
