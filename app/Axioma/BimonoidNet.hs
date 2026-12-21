@@ -21,7 +21,7 @@ module Axioma.BimonoidNet
 where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
-import Circuit.Bimonoid (Copy, CopyT (..), Discard, DiscardT (..), copy, merge)
+import Circuit.Bimonoid (Copy (..), Discard (..), merge)
 import Circuit.Category (Category (..), (.>))
 import Circuit.Net (Net, copyNet, discardNet, mergeNet, parNet, zeroNet)
 import Circuit.Syntax (Layer (..), Syntax (..), bind, run)
@@ -37,10 +37,10 @@ import Prelude hiding (id, (.))
 -- | @SigCompose :+: SigPar :+: SigSwap :+: SigCopy :+: SigDiscard :+: SigMerge
 -- :+: SigZero@ — a row is an 'Oper' at a fixed injection depth; the smart
 -- constructors hide that depth.
-copyRow :: (Copy (->) a) => Net (,) (->) a (a, a)
+copyRow :: (Copy (,) (->) a) => Net (,) (->) a (a, a)
 copyRow = copyNet
 
-discardRow :: (Discard (->) a) => Net (,) (->) a ()
+discardRow :: (Discard (,) (->) a) => Net (,) (->) a ()
 discardRow = discardNet
 
 mergeRow :: Net (,) (->) (Integer, Integer) Integer
@@ -139,7 +139,7 @@ netFanInPipelineOk =
   run fanIn 5 == 16
   where
     fanIn :: Net (,) (->) Integer Integer
-    fanIn = copy .> tensor (Lift (+ 1)) (Lift (* 2)) .> merge
+    fanIn = copy @(,) .> tensor (Lift (+ 1)) (Lift (* 2)) .> merge @(,)
 
 -- | Equal fan-out/fan-in pipeline: copy, keep both lanes through a braid and
 -- a parallel identity, and merge back.
@@ -148,7 +148,7 @@ netShardPipelineOk =
   run shard 7 == 14
   where
     shard :: Net (,) (->) Integer Integer
-    shard = copy .> tensor (Lift id) (Lift id) .> braid .> merge
+    shard = copy @(,) .> tensor (Lift id) (Lift id) .> braid .> merge @(,)
 
 -- | @bind unit@ on 'Net' typechecks once the target row has the structural
 -- instances; the fold turns structural rows into 'Lift's, so it agrees by
@@ -166,7 +166,7 @@ bimonoidNetAxioms =
     assert "zero is the empty sum for every shape" zeroOk,
     assert "negative control (named left-biased counterexample): the left-biased merge disagrees (the oracle has teeth)" mutantDisagreesOk,
     assert "regrouping the fan-in does not change the result" regroupOk,
-    assert "Net CopyT instance runs copy as a free wiring row" netCopyOk,
+    assert "Net Copy instance runs copy as a free wiring row" netCopyOk,
     assert "Net SemiTensor instance runs tensor on lanes" netTensorOk,
     assert "Net Symmetric instance runs braid on lanes" netBraidOk,
     assert "Net fan-in pipeline built from rows evaluates to the arithmetic result" netFanInPipelineOk,

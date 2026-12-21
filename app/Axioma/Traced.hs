@@ -670,7 +670,7 @@ slidingAxioms =
 -- the other two and with the expected answer.
 --
 -- The Net leg runs the @SigMerge@ join and the 'Circuit.Trace.SigTrace' node
--- through @eval@. It agrees because @mergeT \@Either@ is tag dispatch, so both
+-- through @eval@. It agrees because @merge @Either@ is tag dispatch, so both
 -- of its legs carry the same function: this leg pins the join-and-trace
 -- plumbing, and the join's wiring is indistinguishable at 'Either'.
 tailLoopAgreementOk :: Bool

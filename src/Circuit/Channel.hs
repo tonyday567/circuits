@@ -181,7 +181,7 @@ module Circuit.Channel
   )
 where
 
-import Circuit.Bimonoid (Copy, copy)
+import Circuit.Bimonoid (Copy (..))
 import Circuit.Category (Category (..), (.>))
 import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), Unital (..), innerSwap, unitl)
 import Circuit.Trace (Knot (..))
@@ -734,7 +734,7 @@ glue (Channel c e) (Channel c' e') =
 -- >>> let l = Channel (\(c, i) -> c + i) (\c -> ((), c * 2)) :: Lens Int Int (->) Int Int
 -- >>> case lensAsStep l of Step f -> f (3, 4 :: Int)
 -- (7,6)
-lensAsStep :: (Symmetric (,) arr, OuterSwap (,) arr, Copy arr ch) => Lens ch ch' arr i o -> Step (,) (,) ch ch' arr i o
+lensAsStep :: (Symmetric (,) arr, OuterSwap (,) arr, Copy (,) arr ch) => Lens ch ch' arr i o -> Step (,) (,) ch ch' arr i o
 lensAsStep (Channel update view) =
   Step
     ( tensor (copy .> tensor id view) id

@@ -149,7 +149,7 @@ innerSwap ((1, 2), 3 :: Int) :: ((Int, Int), Int)
 - `Knot` forgets the tree and hides the channel, retaining only `Arr` or one
   fused feedback knot.
 - `Net` is feedback-free symmetric-monoidal wiring with bimonoid rows. Its
-  structural class instances (`Tensor`, `Symmetric`, `CopyT`, `MergeT`, ...)
+  structural class instances (`Tensor`, `Symmetric`, `Copy`, `Merge`, ...)
   and smart constructors (`copyNet`, `mergeNet`, `parNet`, ...) make it usable
   free syntax. `melt` maps it to `FreeTrace`, turning structural rows into
   opaque `Lift` arrows; for a concrete `Net w arr` term `n`,

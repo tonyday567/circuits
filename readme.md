@@ -146,8 +146,8 @@ The representations make different trade-offs:
   general inverse.
 - `Net` preserves symmetric-monoidal and bimonoid wiring as static inspectable
   wiring, but has no feedback constructor. It carries the structural class
-  instances (`Unital`, `Assoc`, `SemiTensor`, `Tensor`, `Symmetric`, `CopyT`,
-  `DiscardT`, `MergeT`, `ZeroT`) lifted from the base arrow, plus smart
+  instances (`Unital`, `Assoc`, `SemiTensor`, `Tensor`, `Symmetric`, `Copy`,
+  `Discard`, `Merge`, `Zero`) lifted from the base arrow, plus smart
   constructors (`copyNet`, `discardNet`, `mergeNet`, `zeroNet`, `parNet`,
   `swapNet`). `melt` sends it to `FreeTrace`, making structural rows opaque
   base arrows; for a concrete `Net w arr` term `n`, the folds agree:

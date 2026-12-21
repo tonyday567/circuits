@@ -11,18 +11,20 @@
 
 -- | The bimonoid layer of circuit wiring.
 --
--- 'CopyT', 'DiscardT', 'MergeT' and 'ZeroT' are the dictionaries for copying,
--- discarding, merging and introducing channel objects over a wiring tensor.
--- 'BimonoidT' bundles all four capabilities. The pair API — 'Copy', 'Discard',
--- 'Merge', 'Zero' and 'Bimonoid', with their lower-case methods — is derived
--- at @(,)@; it adds no second dictionary route. Bare names are the @(,)@
--- specialisation and @*T@ names quantify over the tensor.
+-- 'Copy', 'Discard', 'Merge' and 'Zero' are the tensor-generic dictionaries
+-- for copying, discarding, merging and introducing channel objects over a
+-- wiring tensor @t@. The tensor is an explicit class parameter: at the
+-- cartesian tensor write @Copy (,) arr a@, or let GHC infer @t ~ (,)@ from an
+-- argument such as a pair (the methods carry @t@ in the argument type for
+-- 'merge' and 'copy'; @Unit t@ is a non-injective type family so 'zero' and
+-- 'discard' may need @\@(,)@ or a signature). 'CopyDiscard t', 'MergeZero t'
+-- and 'Bimonoid t' bundle the capabilities over one tensor.
 --
--- Laws (instance obligations, not checked by the class): 'copyT' and
--- 'discardT' form a comonoid relative to the tensor's braiding and unitors
--- (coassociative, cocommutative where 'braid' exists, 'discardT' the counit);
--- 'mergeT' and 'zeroT' form a monoid relative to the tensor's associator and
--- unitors (commutativity is an instance property, not a class requirement);
+-- Laws (instance obligations, not checked by the class): 'copy' and
+-- 'discard' form a comonoid relative to the tensor's braiding and unitors
+-- (cocommutative where 'braid' exists, 'discard' the counit); 'merge' and
+-- 'zero' form a monoid relative to the tensor's associator and unitors
+-- (commutativity is an instance property, not a class requirement);
 -- compatibility of the two (copy/zero and discard/merge homomorphisms) is
 -- also an instance obligation. Numeric carriers use addition and zero;
 -- floating-point addition is only approximately associative.
@@ -35,15 +37,13 @@
 --
 -- Design note: see the copy/discard design note below.
 module Circuit.Bimonoid
-  ( -- * Pair API
-    Copy,
-    copy,
-    Discard,
-    discard,
-    Merge,
-    merge,
-    Zero,
-    zero,
+  ( -- * Tensor-generic bimonoid classes
+    Copy (..),
+    Discard (..),
+    Merge (..),
+    Zero (..),
+
+    -- * Bundles
     CopyDiscard,
     MergeZero,
     Bimonoid,
@@ -53,13 +53,6 @@ module Circuit.Bimonoid
     SigDiscard (..),
     SigMerge (..),
     SigZero (..),
-
-    -- * Tensor-generic capabilities
-    CopyT (..),
-    DiscardT (..),
-    MergeT (..),
-    ZeroT (..),
-    BimonoidT,
 
     -- * Free dagger category
     Dagger (..),
@@ -90,87 +83,71 @@ import Prelude hiding (id, (.))
 -- The row dictionaries use the tensor's object former and unit, but do not
 -- require a 'Tensor' instance. This preserves arrows such as @FinRel@ whose
 -- categorical combinators carry explicit object-dimension evidence.
-class MergeT t arr a where
-  mergeT :: arr (t a a) a
+class Merge t arr a where
+  merge :: arr (t a a) a
 
 -- | The neutral element under the wiring tensor.
-class ZeroT t arr a where
-  zeroT :: arr (Unit t) a
+class Zero t arr a where
+  zero :: arr (Unit t) a
 
--- | The pair specialisation of 'MergeT'.
-type Merge arr a = MergeT (,) arr a
-
--- | Combine a pair of values. This is 'mergeT' at @(,)@.
-merge :: (Merge arr a) => arr (a, a) a
-merge = mergeT @(,)
-{-# INLINE merge #-}
-
--- | The pair specialisation of 'ZeroT'.
-type Zero arr a = ZeroT (,) arr a
-
--- | Introduce the neutral value. This is 'zeroT' at @(,)@.
-zero :: (Zero arr a) => arr () a
-zero = zeroT @(,)
-{-# INLINE zero #-}
-
--- | The bundled pair monoid.
-type MergeZero arr a = (Merge arr a, Zero arr a)
+-- | The bundled monoid over one wiring tensor.
+type MergeZero t arr a = (Merge t arr a, Zero t arr a)
 
 -- | The unit type carries the trivial monoid.
 --
 -- >>> merge ((), ()) :: ()
 -- ()
--- >>> zero () :: ()
+-- >>> zero @(,) () :: ()
 -- ()
-instance MergeT (,) (->) () where
-  mergeT _ = ()
-  {-# INLINE mergeT #-}
+instance Merge (,) (->) () where
+  merge _ = ()
+  {-# INLINE merge #-}
 
-instance ZeroT (,) (->) () where
-  zeroT _ = ()
-  {-# INLINE zeroT #-}
+instance Zero (,) (->) () where
+  zero _ = ()
+  {-# INLINE zero #-}
 
 -- | Numeric carriers.  'merge' is addition, 'zero' is 0.
 --
 -- >>> merge (1, 2) :: Int
 -- 3
--- >>> zero () :: Int
+-- >>> zero @(,) () :: Int
 -- 0
 -- >>> merge (1.0, 2.0) :: Double
 -- 3.0
--- >>> zero () :: Double
+-- >>> zero @(,) () :: Double
 -- 0.0
-instance MergeT (,) (->) Int where
-  mergeT = uncurry (+)
-  {-# INLINE mergeT #-}
+instance Merge (,) (->) Int where
+  merge = uncurry (+)
+  {-# INLINE merge #-}
 
-instance ZeroT (,) (->) Int where
-  zeroT _ = 0
-  {-# INLINE zeroT #-}
+instance Zero (,) (->) Int where
+  zero _ = 0
+  {-# INLINE zero #-}
 
-instance MergeT (,) (->) Integer where
-  mergeT = uncurry (+)
-  {-# INLINE mergeT #-}
+instance Merge (,) (->) Integer where
+  merge = uncurry (+)
+  {-# INLINE merge #-}
 
-instance ZeroT (,) (->) Integer where
-  zeroT _ = 0
-  {-# INLINE zeroT #-}
+instance Zero (,) (->) Integer where
+  zero _ = 0
+  {-# INLINE zero #-}
 
-instance MergeT (,) (->) Double where
-  mergeT = uncurry (+)
-  {-# INLINE mergeT #-}
+instance Merge (,) (->) Double where
+  merge = uncurry (+)
+  {-# INLINE merge #-}
 
-instance ZeroT (,) (->) Double where
-  zeroT _ = 0
-  {-# INLINE zeroT #-}
+instance Zero (,) (->) Double where
+  zero _ = 0
+  {-# INLINE zero #-}
 
-instance MergeT (,) (->) Float where
-  mergeT = uncurry (+)
-  {-# INLINE mergeT #-}
+instance Merge (,) (->) Float where
+  merge = uncurry (+)
+  {-# INLINE merge #-}
 
-instance ZeroT (,) (->) Float where
-  zeroT _ = 0
-  {-# INLINE zeroT #-}
+instance Zero (,) (->) Float where
+  zero _ = 0
+  {-# INLINE zero #-}
 
 -- | Boolean monoid under disjunction.
 --
@@ -178,27 +155,27 @@ instance ZeroT (,) (->) Float where
 --
 -- >>> merge (True, False) :: Bool
 -- True
--- >>> zero () :: Bool
+-- >>> zero @(,) () :: Bool
 -- False
-instance MergeT (,) (->) Bool where
-  mergeT = uncurry (||)
-  {-# INLINE mergeT #-}
+instance Merge (,) (->) Bool where
+  merge = uncurry (||)
+  {-# INLINE merge #-}
 
-instance ZeroT (,) (->) Bool where
-  zeroT _ = False
-  {-# INLINE zeroT #-}
+instance Zero (,) (->) Bool where
+  zero _ = False
+  {-# INLINE zero #-}
 
 -- | Componentwise 'merge' on pairs.
 --
 -- >>> merge ((3, 4), (5, 6)) :: (Int, Int)
 -- (8,10)
-instance (Merge (->) a, Merge (->) b) => MergeT (,) (->) (a, b) where
-  mergeT ((a, b), (a', b')) = (merge (a, a'), merge (b, b'))
-  {-# INLINE mergeT #-}
+instance (Merge (,) (->) a, Merge (,) (->) b) => Merge (,) (->) (a, b) where
+  merge ((a, b), (a', b')) = (merge (a, a'), merge (b, b'))
+  {-# INLINE merge #-}
 
-instance (Zero (->) a, Zero (->) b) => ZeroT (,) (->) (a, b) where
-  zeroT u = (zero u, zero u)
-  {-# INLINE zeroT #-}
+instance (Zero (,) (->) a, Zero (,) (->) b) => Zero (,) (->) (a, b) where
+  zero u = (zero @(,) u, zero @(,) u)
+  {-# INLINE zero #-}
 
 -- | Lists via elementwise 'merge', padded with 'zero'.
 --
@@ -209,45 +186,22 @@ instance (Zero (->) a, Zero (->) b) => ZeroT (,) (->) (a, b) where
 -- [4,6,5]
 -- >>> merge ([], [3, 4, 5]) :: [Int]
 -- [3,4,5]
-instance (Merge (->) a, Zero (->) a) => MergeT (,) (->) [a] where
-  mergeT (xs, ys) = go xs ys
+instance (Merge (,) (->) a, Zero (,) (->) a) => Merge (,) (->) [a] where
+  merge (xs, ys) = go xs ys
     where
       go [] [] = []
-      go [] (y : ys') = merge (zero (), y) : go [] ys'
-      go (x : xs') [] = merge (x, zero ()) : go xs' []
+      go [] (y : ys') = merge (zero @(,) (), y) : go [] ys'
+      go (x : xs') [] = merge (x, zero @(,) ()) : go xs' []
       go (x : xs') (y : ys') = merge (x, y) : go xs' ys'
-  {-# INLINE mergeT #-}
+  {-# INLINE merge #-}
 
-instance ZeroT (,) (->) [a] where
-  zeroT _ = []
-  {-# INLINE zeroT #-}
+instance Zero (,) (->) [a] where
+  zero _ = []
+  {-# INLINE zero #-}
 
 -- * Copy / Discard: comonoid structure on channel objects
 
 -- | Copy a value into the tensor product with itself.
-class CopyT t arr a where
-  copyT :: arr a (t a a)
-
--- | Discard a value to the tensor unit.
-class DiscardT t arr a where
-  discardT :: arr a (Unit t)
-
--- | All four structural capabilities over one wiring tensor.
---
--- This is a constraint synonym implemented as an empty class with a blanket
--- instance: one quantified constraint can carry all four dictionaries. It
--- imposes no law and no compatibility check; see the module header for the
--- laws instances are expected to obey. GHC also accepts four separate
--- quantified constraints, and universal-only quantification remains limited
--- to base arrows with instances for every object.
-class (CopyT t arr a, DiscardT t arr a, MergeT t arr a, ZeroT t arr a) => BimonoidT t arr a
-
-instance (CopyT t arr a, DiscardT t arr a, MergeT t arr a, ZeroT t arr a) => BimonoidT t arr a
-
--- | The pair specialisation of 'CopyT'.
-type Copy arr a = CopyT (,) arr a
-
--- | Copy a value into a pair. This is 'copyT' at @(,)@.
 --
 -- Laws:
 --
@@ -257,23 +211,25 @@ type Copy arr a = CopyT (,) arr a
 --   (copy × id) . copy = (id × copy) . copy  -- coassociativity
 --   braid . copy = copy          -- cocommutativity
 -- @
-copy :: (Copy arr a) => arr a (a, a)
-copy = copyT @(,)
-{-# INLINE copy #-}
+class Copy t arr a where
+  copy :: arr a (t a a)
 
--- | The pair specialisation of 'DiscardT'.
-type Discard arr a = DiscardT (,) arr a
+-- | Discard a value to the tensor unit.
+class Discard t arr a where
+  discard :: arr a (Unit t)
 
--- | Discard a value. This is 'discardT' at @(,)@.
-discard :: (Discard arr a) => arr a ()
-discard = discardT @(,)
-{-# INLINE discard #-}
+-- | The bundled comonoid over one wiring tensor.
+type CopyDiscard t arr a = (Copy t arr a, Discard t arr a)
 
--- | The bundled pair comonoid.
-type CopyDiscard arr a = (Copy arr a, Discard arr a)
+-- | All four structural capabilities over one wiring tensor.
+--
+-- This is a constraint synonym implemented as an empty class with a blanket
+-- instance: one quantified constraint can carry all four dictionaries. It
+-- imposes no law and no compatibility check; see the module header for the
+-- laws instances are expected to obey.
+class (Copy t arr a, Discard t arr a, Merge t arr a, Zero t arr a) => Bimonoid t arr a
 
--- | The pair specialisation of 'BimonoidT'.
-type Bimonoid arr a = BimonoidT (,) arr a
+instance (Copy t arr a, Discard t arr a, Merge t arr a, Zero t arr a) => Bimonoid t arr a
 
 -- * Free dagger category
 
@@ -323,30 +279,30 @@ instance (Trace t arr) => Trace t (Dagger arr) where
 -- | Bimonoid interlock through @Dagger@.
 --
 -- Copy on the dagger requires merge on the base, discard requires zero, and
--- conversely. These are the only dictionaries at the pair tensor too, through
--- the derived pair API; no overlap or commitment between routes remains.
+-- conversely. These are the only dictionaries at any tensor; the tensor is
+-- the explicit class parameter, so no separate pair route exists.
 -- @Dagger FinRel@ exposes all four dualities in the circuits-rel oracle.
 --
--- >>> let d = copyT @(,) @(Dagger (->)) @Int :: Dagger (->) Int (Int, Int)
+-- >>> let d = copy @(,) @(Dagger (->)) @Int :: Dagger (->) Int (Int, Int)
 -- >>> front d 5
 -- (5,5)
 -- >>> back d (2, 3)
 -- 5
-instance (CopyT t arr a, MergeT t arr a) => CopyT t (Dagger arr) a where
-  copyT = Dagger (copyT @t) (mergeT @t)
-  {-# INLINE copyT #-}
+instance (Copy t arr a, Merge t arr a) => Copy t (Dagger arr) a where
+  copy = Dagger (copy @t) (merge @t)
+  {-# INLINE copy #-}
 
-instance (DiscardT t arr a, ZeroT t arr a) => DiscardT t (Dagger arr) a where
-  discardT = Dagger (discardT @t) (zeroT @t)
-  {-# INLINE discardT #-}
+instance (Discard t arr a, Zero t arr a) => Discard t (Dagger arr) a where
+  discard = Dagger (discard @t) (zero @t)
+  {-# INLINE discard #-}
 
-instance (MergeT t arr a, CopyT t arr a) => MergeT t (Dagger arr) a where
-  mergeT = Dagger (mergeT @t) (copyT @t)
-  {-# INLINE mergeT #-}
+instance (Merge t arr a, Copy t arr a) => Merge t (Dagger arr) a where
+  merge = Dagger (merge @t) (copy @t)
+  {-# INLINE merge #-}
 
-instance (ZeroT t arr a, DiscardT t arr a) => ZeroT t (Dagger arr) a where
-  zeroT = Dagger (zeroT @t) (discardT @t)
-  {-# INLINE zeroT #-}
+instance (Zero t arr a, Discard t arr a) => Zero t (Dagger arr) a where
+  zero = Dagger (zero @t) (discard @t)
+  {-# INLINE zero #-}
 
 instance (Unital t arr) => Unital t (Dagger arr) where
   unitl = Dagger unitl unitl'
@@ -380,11 +336,11 @@ instance (OuterSwap t arr) => OuterSwap t (Dagger arr) where
 -- $copy-discard-design
 --
 -- The free-syntax copy and discard rows ('SigCopy', 'SigDiscard') require a
--- 'CopyT' / 'DiscardT' dictionary at construction or fold time; the
+-- 'Copy' / 'Discard' dictionary at construction or fold time; the
 -- dictionaries below are that explicit capability for selected base types.
 --
 -- Two limits are worth stating plainly. First, the base arrow @(->)@ is
--- unrestricted: @Lift (\x -> (x, x))@ copies any value without a 'CopyT'
+-- unrestricted: @Lift (\x -> (x, x))@ copies any value without a 'Copy'
 -- instance, so nothing stops silent copying at the base category. Second,
 -- this is unrelated to @Circuit.Linear@'s @!A@ / 'Circuit.Linear.Bang',
 -- which is a separate exponential subsystem in another module.
@@ -395,172 +351,172 @@ instance (OuterSwap t arr) => OuterSwap t (Dagger arr) where
 
 -- | Unit trivially copies and discards.
 --
--- >>> copy (() :: ())
+-- >>> copy @(,) (() :: ())
 -- ((),())
--- >>> discard (() :: ())
+-- >>> discard @(,) (() :: ())
 -- ()
-instance CopyT (,) (->) () where
-  copyT u = (u, u)
-  {-# INLINE copyT #-}
+instance Copy (,) (->) () where
+  copy u = (u, u)
+  {-# INLINE copy #-}
 
-instance DiscardT (,) (->) () where
-  discardT _ = ()
-  {-# INLINE discardT #-}
+instance Discard (,) (->) () where
+  discard _ = ()
+  {-# INLINE discard #-}
 
 -- | Numeric scalars copy and discard pointwise.
 --
--- >>> copy (42 :: Int)
+-- >>> copy @(,) (42 :: Int)
 -- (42,42)
--- >>> discard (42 :: Int)
+-- >>> discard @(,) (42 :: Int)
 -- ()
-instance CopyT (,) (->) Int where
-  copyT a = (a, a)
-  {-# INLINE copyT #-}
+instance Copy (,) (->) Int where
+  copy a = (a, a)
+  {-# INLINE copy #-}
 
-instance DiscardT (,) (->) Int where
-  discardT _ = ()
-  {-# INLINE discardT #-}
+instance Discard (,) (->) Int where
+  discard _ = ()
+  {-# INLINE discard #-}
 
-instance CopyT (,) (->) Integer where
-  copyT a = (a, a)
-  {-# INLINE copyT #-}
+instance Copy (,) (->) Integer where
+  copy a = (a, a)
+  {-# INLINE copy #-}
 
-instance DiscardT (,) (->) Integer where
-  discardT _ = ()
-  {-# INLINE discardT #-}
+instance Discard (,) (->) Integer where
+  discard _ = ()
+  {-# INLINE discard #-}
 
-instance CopyT (,) (->) Double where
-  copyT a = (a, a)
-  {-# INLINE copyT #-}
+instance Copy (,) (->) Double where
+  copy a = (a, a)
+  {-# INLINE copy #-}
 
-instance DiscardT (,) (->) Double where
-  discardT _ = ()
-  {-# INLINE discardT #-}
+instance Discard (,) (->) Double where
+  discard _ = ()
+  {-# INLINE discard #-}
 
-instance CopyT (,) (->) Float where
-  copyT a = (a, a)
-  {-# INLINE copyT #-}
+instance Copy (,) (->) Float where
+  copy a = (a, a)
+  {-# INLINE copy #-}
 
-instance DiscardT (,) (->) Float where
-  discardT _ = ()
-  {-# INLINE discardT #-}
+instance Discard (,) (->) Float where
+  discard _ = ()
+  {-# INLINE discard #-}
 
 -- | Booleans copy and discard.
 --
--- >>> copy True
+-- >>> copy @(,) True
 -- (True,True)
--- >>> discard True
+-- >>> discard @(,) True
 -- ()
-instance CopyT (,) (->) Bool where
-  copyT a = (a, a)
-  {-# INLINE copyT #-}
+instance Copy (,) (->) Bool where
+  copy a = (a, a)
+  {-# INLINE copy #-}
 
-instance DiscardT (,) (->) Bool where
-  discardT _ = ()
-  {-# INLINE discardT #-}
+instance Discard (,) (->) Bool where
+  discard _ = ()
+  {-# INLINE discard #-}
 
 -- | Products copy and discard as a whole value.
-instance CopyT (,) (->) (a, b) where
-  copyT ab = (ab, ab)
-  {-# INLINE copyT #-}
+instance Copy (,) (->) (a, b) where
+  copy ab = (ab, ab)
+  {-# INLINE copy #-}
 
-instance DiscardT (,) (->) (a, b) where
-  discardT _ = ()
-  {-# INLINE discardT #-}
+instance Discard (,) (->) (a, b) where
+  discard _ = ()
+  {-# INLINE discard #-}
 
 -- | Lists copy and discard as a whole value.
-instance CopyT (,) (->) [a] where
-  copyT as = (as, as)
-  {-# INLINE copyT #-}
+instance Copy (,) (->) [a] where
+  copy as = (as, as)
+  {-# INLINE copy #-}
 
-instance DiscardT (,) (->) [a] where
-  discardT _ = ()
-  {-# INLINE discardT #-}
+instance Discard (,) (->) [a] where
+  discard _ = ()
+  {-# INLINE discard #-}
 
 -- | Maybe copies and discards as a whole value.
-instance CopyT (,) (->) (Maybe a) where
-  copyT m = (m, m)
-  {-# INLINE copyT #-}
+instance Copy (,) (->) (Maybe a) where
+  copy m = (m, m)
+  {-# INLINE copy #-}
 
-instance DiscardT (,) (->) (Maybe a) where
-  discardT _ = ()
-  {-# INLINE discardT #-}
+instance Discard (,) (->) (Maybe a) where
+  discard _ = ()
+  {-# INLINE discard #-}
 
 -- * Free-syntax signatures for the bimonoid generators
 
 -- | Copy: the contraction half of the comonoid.
 --
--- The constructor carries a 'CopyT' constraint on the wiring tensor @w@,
+-- The constructor carries a 'Copy' constraint on the wiring tensor @w@,
 -- resolved at pattern-match time rather than in the algebra context.
 data SigCopy (w :: Type -> Type -> Type) arr rec a b where
   SigCopy ::
-    (CopyT w arr a) =>
+    (Copy w arr a) =>
     SigCopy w arr rec a (w a a)
 
 instance Algebra (SigCopy w) arr arr' where
   type Ctx (SigCopy w) arr arr' = ()
-  alg emb _ SigCopy = emb (copyT @w)
+  alg emb _ SigCopy = emb (copy @w)
 
 -- | Discard: the weakening half of the comonoid.
 --
--- The constructor carries a 'DiscardT' constraint on the wiring tensor @w@,
+-- The constructor carries a 'Discard' constraint on the wiring tensor @w@,
 -- resolved at pattern-match time rather than in the algebra context.
 data SigDiscard (w :: Type -> Type -> Type) arr rec a b where
   SigDiscard ::
-    (DiscardT w arr a) =>
+    (Discard w arr a) =>
     SigDiscard w arr rec a (Unit w)
 
 instance Algebra (SigDiscard w) arr arr' where
   type Ctx (SigDiscard w) arr arr' = ()
-  alg emb _ SigDiscard = emb (discardT @w)
+  alg emb _ SigDiscard = emb (discard @w)
 
 -- | Plus: the multiplication half of the monoid.
 --
--- The constructor carries a 'MergeT' constraint on the wiring tensor @w@,
+-- The constructor carries a 'Merge' constraint on the wiring tensor @w@,
 -- resolved at pattern-match time rather than in the algebra context.
 data SigMerge (w :: Type -> Type -> Type) arr rec a b where
   SigMerge ::
-    (MergeT w arr a) =>
+    (Merge w arr a) =>
     SigMerge w arr rec (w a a) a
 
 instance Algebra (SigMerge w) arr arr' where
   type Ctx (SigMerge w) arr arr' = ()
-  alg emb _ SigMerge = emb (mergeT @w)
+  alg emb _ SigMerge = emb (merge @w)
 
 -- | Zero: the unit half of the monoid.
 --
--- The constructor carries a 'ZeroT' constraint on the wiring tensor @w@,
+-- The constructor carries a 'Zero' constraint on the wiring tensor @w@,
 -- resolved at pattern-match time rather than in the algebra context.
 data SigZero (w :: Type -> Type -> Type) arr rec a b where
   SigZero ::
-    (ZeroT w arr a) =>
+    (Zero w arr a) =>
     SigZero w arr rec (Unit w) a
 
 instance Algebra (SigZero w) arr arr' where
   type Ctx (SigZero w) arr arr' = ()
-  alg emb _ SigZero = emb (zeroT @w)
+  alg emb _ SigZero = emb (zero @w)
 
 -- | @K m@ copies and discards structurally: duplication and weakening are
 -- performed in the monad around the unchanged value.
-instance (Monad m) => CopyT (,) (K m) a where
-  copyT = K $ \a -> pure (a, a)
-  {-# INLINE copyT #-}
+instance (Monad m) => Copy (,) (K m) a where
+  copy = K $ \a -> pure (a, a)
+  {-# INLINE copy #-}
 
-instance (Monad m) => DiscardT (,) (K m) a where
-  discardT = K $ const (pure ())
-  {-# INLINE discardT #-}
+instance (Monad m) => Discard (,) (K m) a where
+  discard = K $ const (pure ())
+  {-# INLINE discard #-}
 
 -- * Other wiring tensors
 
 -- | The coproduct's merge is free for every object — the codiagonal,
 -- uniform in a way the cartesian merge is not. This uniformity is the
 -- coproduct fact the trace-to-iteration correspondence lives on:
--- @trace (either g g) = trace (g . mergeT)@ at 'Either'.
+-- @trace (either g g) = trace (g . merge)@ at 'Either'.
 --
--- >>> (mergeT :: Either Int Int -> Int) (Left 3)
+-- >>> (merge :: Either Int Int -> Int) (Left 3)
 -- 3
--- >>> (mergeT :: Either Int Int -> Int) (Right 3)
+-- >>> (merge :: Either Int Int -> Int) (Right 3)
 -- 3
-instance MergeT Either (->) a where
-  mergeT = either id id
-  {-# INLINE mergeT #-}
+instance Merge Either (->) a where
+  merge = either id id
+  {-# INLINE merge #-}

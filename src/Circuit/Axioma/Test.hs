@@ -389,12 +389,16 @@ approx x y = abs (x - y) < 1e-9
 -- >>> length (enumFunctions [False, True] ([] :: [Int]))
 -- 0
 enumFunctions :: (Eq a) => [a] -> [b] -> [a -> b]
-enumFunctions [] _ = [\x -> case x of {}]
+enumFunctions [] _ = [emptyFunction]
 enumFunctions _ [] = []
 enumFunctions domain codomain@(defaultVal : _) =
   map
     (\vals x -> fromMaybe defaultVal (lookup x (zip domain vals)))
     (replicateM (length domain) codomain)
+
+-- | The unique function from an empty type, by empty case.
+emptyFunction :: a -> b
+emptyFunction x = case x of {}
 
 -- | Cartesian product of two lists.
 enumCartesian :: [a] -> [b] -> [(a, b)]

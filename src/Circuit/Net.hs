@@ -39,8 +39,8 @@
 -- @
 --
 -- 'Net' is a usable free syntax: the structural classes ('Unital', 'Assoc',
--- 'SemiTensor', 'Tensor', 'Symmetric', and the bimonoid 'CopyT' / 'DiscardT' /
--- 'MergeT' / 'ZeroT') have instances on @Net w arr@ lifted from the base
+-- 'SemiTensor', 'Tensor', 'Symmetric', and the bimonoid 'Copy' / 'Discard' /
+-- 'Merge' / 'Zero') have instances on @Net w arr@ lifted from the base
 -- arrow @arr@, and the smart constructors ('copyNet', 'discardNet',
 -- 'mergeNet', 'zeroNet', 'parNet', 'swapNet') spell the raw rows.
 -- 'SMC' and 'FreeTrace' also carry 'Layer' instances; see 'Circuit.Syntax'
@@ -79,15 +79,15 @@ module Circuit.Net
 where
 
 import Circuit.Bimonoid
-  ( CopyT (..),
+  ( Copy (..),
     Dagger (..),
-    DiscardT (..),
-    MergeT (..),
+    Discard (..),
+    Merge (..),
     SigCopy (..),
     SigDiscard (..),
     SigMerge (..),
     SigZero (..),
-    ZeroT (..),
+    Zero (..),
     dagger,
   )
 import Circuit.Category (Category (..))
@@ -256,12 +256,12 @@ instance (Strength t arr, Symmetric w arr) => Strength t (SMC w arr) where
   strength f = Lift (strength (eval f))
 
 -- | Trace in the base arrow. Iteration as a loop with joined wires needs no
--- new syntax: the codiagonal is @trace (either g g) = trace (g . mergeT)@.
+-- new syntax: the codiagonal is @trace (either g g) = trace (g . merge)@.
 --
 -- The codiagonal joins an iteration's entry and feedback wires.
 -- The @SigMerge@ node 'Net' already supplies the join, and the
 -- 'Circuit.Trace.SigTrace' node supplies the loop. The body melts Net to a
--- function through the 'Circuit.Bimonoid.MergeT' Either dictionary, lifts
+-- function through the 'Circuit.Bimonoid.Merge' Either dictionary, lifts
 -- into 'FreeTrace', and folds through 'Trace' Either:
 --
 -- >>> import Circuit.Bimonoid (SigMerge (..))
@@ -298,22 +298,22 @@ instance (Category arr) => Category (Net w arr) where
   f . g = Oper (L (SigCompose f g))
 
 -- | Copy row: the contraction half of the comonoid.
-copyNet :: (CopyT w arr a) => Net w arr a (w a a)
+copyNet :: (Copy w arr a) => Net w arr a (w a a)
 copyNet = Oper (R (R (R (L SigCopy))))
 {-# INLINE copyNet #-}
 
 -- | Discard row: the weakening half of the comonoid.
-discardNet :: (DiscardT w arr a) => Net w arr a (Unit w)
+discardNet :: (Discard w arr a) => Net w arr a (Unit w)
 discardNet = Oper (R (R (R (R (L SigDiscard)))))
 {-# INLINE discardNet #-}
 
 -- | Merge row: the multiplication half of the monoid.
-mergeNet :: (MergeT w arr a) => Net w arr (w a a) a
+mergeNet :: (Merge w arr a) => Net w arr (w a a) a
 mergeNet = Oper (R (R (R (R (R (L SigMerge))))))
 {-# INLINE mergeNet #-}
 
 -- | Zero row: the unit half of the monoid.
-zeroNet :: (ZeroT w arr a) => Net w arr (Unit w) a
+zeroNet :: (Zero w arr a) => Net w arr (Unit w) a
 zeroNet = Oper (R (R (R (R (R (R SigZero))))))
 {-# INLINE zeroNet #-}
 
@@ -360,25 +360,25 @@ instance (Category arr, Tensor w arr) => Symmetric w (Net w arr) where
   braid = Oper (R (R (L SigSwap)))
   {-# INLINE braid #-}
 
--- | 'CopyT' for 'Net' builds a 'SigCopy' node from the base dictionary.
-instance (CopyT w arr a) => CopyT w (Net w arr) a where
-  copyT = Oper (R (R (R (L SigCopy))))
-  {-# INLINE copyT #-}
+-- | 'Copy' for 'Net' builds a 'SigCopy' node from the base dictionary.
+instance (Copy w arr a) => Copy w (Net w arr) a where
+  copy = Oper (R (R (R (L SigCopy))))
+  {-# INLINE copy #-}
 
--- | 'DiscardT' for 'Net' builds a 'SigDiscard' node from the base dictionary.
-instance (DiscardT w arr a) => DiscardT w (Net w arr) a where
-  discardT = Oper (R (R (R (R (L SigDiscard)))))
-  {-# INLINE discardT #-}
+-- | 'Discard' for 'Net' builds a 'SigDiscard' node from the base dictionary.
+instance (Discard w arr a) => Discard w (Net w arr) a where
+  discard = Oper (R (R (R (R (L SigDiscard)))))
+  {-# INLINE discard #-}
 
--- | 'MergeT' for 'Net' builds a 'SigMerge' node from the base dictionary.
-instance (MergeT w arr a) => MergeT w (Net w arr) a where
-  mergeT = Oper (R (R (R (R (R (L SigMerge))))))
-  {-# INLINE mergeT #-}
+-- | 'Merge' for 'Net' builds a 'SigMerge' node from the base dictionary.
+instance (Merge w arr a) => Merge w (Net w arr) a where
+  merge = Oper (R (R (R (R (R (L SigMerge))))))
+  {-# INLINE merge #-}
 
--- | 'ZeroT' for 'Net' builds a 'SigZero' node from the base dictionary.
-instance (ZeroT w arr a) => ZeroT w (Net w arr) a where
-  zeroT = Oper (R (R (R (R (R (R SigZero))))))
-  {-# INLINE zeroT #-}
+-- | 'Zero' for 'Net' builds a 'SigZero' node from the base dictionary.
+instance (Zero w arr a) => Zero w (Net w arr) a where
+  zero = Oper (R (R (R (R (R (R SigZero))))))
+  {-# INLINE zero #-}
 
 -- ** Layer instance
 

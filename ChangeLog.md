@@ -17,19 +17,21 @@ tensor structure, and channel-based machines.
   `widen`, `melt`, `daggerSMC`, smart constructors (`copyNet`, `discardNet`,
   `mergeNet`, `zeroNet`, `parNet`, `swapNet`), exported `SigPar` / `SigSwap`,
   and structural instances (`Unital`, `Assoc`, `SemiTensor`, `Tensor`,
-  `Symmetric`, `CopyT`, `DiscardT`, `MergeT`, `ZeroT`). `daggerNet` is removed
+  `Symmetric`, `Copy`, `Discard`, `Merge`, `Zero`). `daggerNet` is removed
   (universal-only constraint, no usable `Dagger (->)` client).
 - `Layer` instances now cover `SMC` (`Law = Symmetric`), `FreeTrace` (`Law =
   Trace`), `Net`, `Knot`, and `Free`; `bind = evalInto`, with `bind unit` up to
   structural unfolding. The nested `Trace t (Knot t arr)` context is relaxed to
   `Strength t arr`.
-- `Circuit.Bimonoid` makes `CopyT`, `DiscardT`, `MergeT`, and `ZeroT` the sole
-  dictionaries. The `Copy`, `Discard`, `Merge`, `Zero`, and `Bimonoid` pair API
-  is derived at `(,)`; `BimonoidT` remains a constraint-synonym class over the
-  four dictionaries. Dagger uses only the generic interlock, with no overlapping or
-  incoherent bimonoid instances. The row classes do not require a `Tensor`
-  superclass, preserving arrows with explicitly constrained combinators such
-  as `FinRel`.
+- `Circuit.Bimonoid` exposes the tensor-generic classes `Copy`, `Discard`,
+  `Merge`, and `Zero` (methods `copy`, `discard`, `merge`, `zero`) and the
+  tensor-parameterised bundles `CopyDiscard t`, `MergeZero t`, and `Bimonoid t`.
+  The `*T`-suffixed names and the pair alias/wrapper layer are gone: the tensor
+  is an explicit class parameter (`Copy (,) arr a`, `zero @(,) ()`), or is
+  inferred from an argument such as a pair. Dagger uses only the generic
+  interlock, with no overlapping or incoherent bimonoid instances. The row
+  classes do not require a `Tensor` superclass, preserving arrows with
+  explicitly constrained combinators such as `FinRel`.
 - `Circuit.Traced` owns `Assoc`, `OuterSwap`, `Strength`, and `Trace`.
   `Circuit.Tensor` provides the `Unital` / `SemiTensor` / `Tensor` /
   `Symmetric` ladder, `Distributive`, `Const` / `ConstInject`, `Bias`,
