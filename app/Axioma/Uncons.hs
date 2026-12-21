@@ -10,9 +10,9 @@ module Axioma.Uncons
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Uncons
-import Control.Monad (when)
 import Data.These (These (..))
 
 -- | List observation boundaries: empty, singleton, and multi-token.
@@ -87,7 +87,7 @@ unconsAxioms =
     assert "Cons and Snoc construct the same list and Uncons observes it back" consSnocRoundTripOk
   ]
 
-unconsTopic :: Verbosity -> IO [Bool]
-unconsTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Uncons oracles: observation boundaries, streams, and construction"
-  mapM (checkAxiom verbosity) unconsAxioms
+unconsTopic :: IO [Bool]
+unconsTopic = do
+  putStrLn "Uncons oracles: observation boundaries, streams, and construction"
+  mapM runAxiomRow unconsAxioms

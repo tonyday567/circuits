@@ -9,9 +9,9 @@ module Axioma.Uniform
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, axiom)
 import Circuit.Uniform (Eval (At), Uniform)
-import Control.Monad (when)
 import Prelude
 
 -- * Eval is the interface value at a context
@@ -34,11 +34,11 @@ evalFunctorComposition n =
 
 interfaceAxioms :: [Axiom]
 interfaceAxioms =
-  [ Axiom "Eval functor" "fmap acts on the direction map and preserves the position" evalFunctor [-2, 0, 4],
-    Axiom "Eval functor composition" "fmap f . fmap g == fmap (f . g) and the position is preserved" evalFunctorComposition [-2, 0, 4]
+  [ axiom "Eval functor" "fmap acts on the direction map and preserves the position" evalFunctor [-2, 0, 4],
+    axiom "Eval functor composition" "fmap f . fmap g == fmap (f . g) and the position is preserved" evalFunctorComposition [-2, 0, 4]
   ]
 
-uniformTopic :: Verbosity -> IO [Bool]
-uniformTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Uniform oracles: Eval functor behaviour (Pos/Dir/Dirichlet are type-level definitions)"
-  mapM (checkAxiom verbosity) interfaceAxioms
+uniformTopic :: IO [Bool]
+uniformTopic = do
+  putStrLn "Uniform oracles: Eval functor behaviour (Pos/Dir/Dirichlet are type-level definitions)"
+  mapM runAxiomRow interfaceAxioms

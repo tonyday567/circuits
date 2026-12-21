@@ -10,6 +10,7 @@ import Axioma.Linear (linearTopic)
 import Axioma.Machine (machineTopic)
 import Axioma.Poles (polesTopic)
 import Axioma.Post (postTopic)
+import Axioma.Run (Topic, runAxioma)
 import Axioma.SemiTensor (semiTensorTopic)
 import Axioma.Shared (sharedTopic)
 import Axioma.Syntax (syntaxTopic)
@@ -17,9 +18,8 @@ import Axioma.These (theseTopic)
 import Axioma.Traced (tracedTopic)
 import Axioma.Uncons (unconsTopic)
 import Axioma.Uniform (uniformTopic)
-import Circuit.Axioma.Test (Topics, runAxioma)
 
-topics :: Topics
+topics :: [Topic]
 topics =
   [ ("bik", "BiK oracles: biaction category laws, the strength spend, and the Either bridge", biKTopic),
     ("bimonoidnet", "Bimonoid net oracles: fan-in shape cannot change a bimonoid net's result", bimonoidNetTopic),

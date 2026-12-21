@@ -3,12 +3,12 @@ module Axioma.Linear
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert, axiom)
 import Circuit.Category (K (..), id, (.))
 import Circuit.Linear
 import Circuit.Tensor (SemiTensor (..), Unital (..))
 import Circuit.Traced (Assoc (..))
-import Control.Monad (when)
 import Data.Functor.Identity (Identity (..))
 import Data.Void (Void)
 import Prelude hiding (id, (.))
@@ -115,23 +115,23 @@ whyNotAssociativity x =
 
 parAxioms :: [Axiom]
 parAxioms =
-  [ Axiom "functor identity" "parP id id == id at Either" parIdentity [Left (-2), Left 3, Right False, Right True],
-    Axiom "functor composition" "parP (f . h) (g . k) == parP f g . parP h k" parComposition [Left (-2), Left 3, Right False, Right True],
-    Axiom "K functor composition" "parP preserves composition at K Identity" parKComposition [Left (-2), Left 3, Right False, Right True],
-    Axiom "left unitor" "unitlP . unitlP' == id" leftUnitor [-2, 0, 3],
-    Axiom "left unitor inverse" "unitlP' . unitlP == id on Either Void Int" leftUnitorInverse [Right (-2), Right 0, Right 3],
-    Axiom "right unitor" "unitrP . unitrP' == id" rightUnitor [-2, 0, 3],
-    Axiom "right unitor inverse" "unitrP' . unitrP == id on Either Int Void" rightUnitorInverse [Left (-2), Left 0, Left 3]
+  [ axiom "functor identity" "parP id id == id at Either" parIdentity [Left (-2), Left 3, Right False, Right True],
+    axiom "functor composition" "parP (f . h) (g . k) == parP f g . parP h k" parComposition [Left (-2), Left 3, Right False, Right True],
+    axiom "K functor composition" "parP preserves composition at K Identity" parKComposition [Left (-2), Left 3, Right False, Right True],
+    axiom "left unitor" "unitlP . unitlP' == id" leftUnitor [-2, 0, 3],
+    axiom "left unitor inverse" "unitlP' . unitlP == id on Either Void Int" leftUnitorInverse [Right (-2), Right 0, Right 3],
+    axiom "right unitor" "unitrP . unitrP' == id" rightUnitor [-2, 0, 3],
+    axiom "right unitor inverse" "unitrP' . unitrP == id on Either Int Void" rightUnitorInverse [Left (-2), Left 0, Left 3]
   ]
 
 distributorAxioms :: [Axiom]
 distributorAxioms =
-  [ Axiom
+  [ axiom
       "affine left distribution"
       "affineDistL preserves the left pair and discards it on the right"
       leftDistributor
       [(0, Left False), (2, Left True), (3, Right 'x'), (-1, Right 'z')],
-    Axiom
+    axiom
       "affine right distribution"
       "affineDistR preserves the right pair and discards it on the left"
       rightDistributor
@@ -140,9 +140,9 @@ distributorAxioms =
 
 homAxioms :: [Axiom]
 homAxioms =
-  [ Axiom "curry/uncurry" "uncurryH . curryH == id" curryUncurry [(-2, False), (-2, True), (3, False), (3, True)],
-    Axiom "uncurry/curry" "curryH . uncurryH == id pointwise" uncurryCurry [(-2, False), (-2, True), (3, False), (3, True)],
-    Axiom "evaluation" "evalLinear (b, curryH f a) == f (a, b)" evalCurry [(-2, False), (-2, True), (3, False), (3, True)]
+  [ axiom "curry/uncurry" "uncurryH . curryH == id" curryUncurry [(-2, False), (-2, True), (3, False), (3, True)],
+    axiom "uncurry/curry" "curryH . uncurryH == id pointwise" uncurryCurry [(-2, False), (-2, True), (3, False), (3, True)],
+    axiom "evaluation" "evalLinear (b, curryH f a) == f (a, b)" evalCurry [(-2, False), (-2, True), (3, False), (3, True)]
   ]
 
 -- | The WhyNot monoid merge at the Either/Void model is the codiagonal: it
@@ -167,12 +167,12 @@ whyNotIntroduce = all (\a -> introduce @(,) @(->) @Int a == [a]) [-2, 0, 3]
 
 exponentialAxioms :: [Axiom]
 exponentialAxioms =
-  [ Axiom "bang left counit" "unitl . tensor weaken id . copyE == id" copyLeftCounit [-2, 0, 3],
-    Axiom "bang right counit" "unitr . tensor id weaken . copyE == id" copyRightCounit [-2, 0, 3],
-    Axiom "bang coassociativity" "assoc . tensor copyE id . copyE == tensor id copyE . copyE" copyCoassociativity [-2, 0, 3],
-    Axiom "whyNot left unit" "mergeE . parP zeroE id . unitlP' == id" whyNotLeftUnit [[], [0], [1, -2, 3]],
-    Axiom "whyNot right unit" "mergeE . parP id zeroE . unitrP' == id" whyNotRightUnit [[], [0], [1, -2, 3]],
-    Axiom
+  [ axiom "bang left counit" "unitl . tensor weaken id . copyE == id" copyLeftCounit [-2, 0, 3],
+    axiom "bang right counit" "unitr . tensor id weaken . copyE == id" copyRightCounit [-2, 0, 3],
+    axiom "bang coassociativity" "assoc . tensor copyE id . copyE == tensor id copyE . copyE" copyCoassociativity [-2, 0, 3],
+    axiom "whyNot left unit" "mergeE . parP zeroE id . unitlP' == id" whyNotLeftUnit [[], [0], [1, -2, 3]],
+    axiom "whyNot right unit" "mergeE . parP id zeroE . unitrP' == id" whyNotRightUnit [[], [0], [1, -2, 3]],
+    axiom
       "whyNot associativity"
       "mergeE regrouping is invariant on empty and nonempty lists"
       whyNotAssociativity
@@ -188,7 +188,7 @@ exponentialAxioms =
     assert "derelict is the identity on the cartesian model" derelictOk
   ]
 
-linearTopic :: Verbosity -> IO [Bool]
-linearTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Linear oracles: Par, distributors, internal hom, and exponentials"
-  mapM (checkAxiom verbosity) $ parAxioms <> distributorAxioms <> homAxioms <> exponentialAxioms
+linearTopic :: IO [Bool]
+linearTopic = do
+  putStrLn "Linear oracles: Par, distributors, internal hom, and exponentials"
+  mapM runAxiomRow $ parAxioms <> distributorAxioms <> homAxioms <> exponentialAxioms

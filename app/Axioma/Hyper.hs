@@ -3,13 +3,13 @@ module Axioma.Hyper
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, assertIO, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert, assertIO, axiom)
 import Circuit.Category (K (..), runK, (.))
 import Circuit.Hyper
 import Circuit.Syntax (SigCompose (..), Syntax (..), eval, (:+:) (..))
 import Circuit.Trace (FreeTrace, SigTrace (..))
 import Circuit.Traced (trace)
-import Control.Monad (when)
 import Data.Functor.Identity (Identity (..))
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Prelude hiding (id, (.))
@@ -150,18 +150,18 @@ hyperKHelpersOk =
 
 hyperAxioms :: [Axiom]
 hyperAxioms =
-  [ Axiom "encode composition triangle" "observe . encode == eval at SigCompose" encodeComposition [-2, 0, 3],
-    Axiom "encode trace triangle" "observe . encode == eval at SigTrace, with a productive lazy loop" encodeTrace [()],
-    Axiom "encodeK lift triangle" "observeK . encodeK == eval at Lift" encodeKLift [-2, 0, 3],
-    Axiom "encodeK composition triangle" "observeK . encodeK == eval at SigCompose" encodeKComposition [-2, 0, 3],
-    Axiom "encodeK trace triangle" "observeK . encodeK == eval at SigTrace through mfix" encodeKTrace [()],
+  [ axiom "encode composition triangle" "observe . encode == eval at SigCompose" encodeComposition [-2, 0, 3],
+    axiom "encode trace triangle" "observe . encode == eval at SigTrace, with a productive lazy loop" encodeTrace [()],
+    axiom "encodeK lift triangle" "observeK . encodeK == eval at Lift" encodeKLift [-2, 0, 3],
+    axiom "encodeK composition triangle" "observeK . encodeK == eval at SigCompose" encodeKComposition [-2, 0, 3],
+    axiom "encodeK trace triangle" "observeK . encodeK == eval at SigTrace through mfix" encodeKTrace [()],
     assertIO "K IO transcript: pre/body/post around trace gives 27 and [pre,body,post] through both paths" encodeKEffectTranscript,
     assertIO "K IO nested feedback transcript: trace around trace gives 13 and [outer-pre,inner-body,outer-post] through both paths" nestedEncodeKEffectTranscript,
     assert "function hyperfunction helpers: lift/observe/push/baseHyper/runHyper and pattern Hyper" hyperHelpersOk,
     assert "Kleisli hyperfunction helpers: liftK/observeK/pushK/baseK/runHyperK" hyperKHelpersOk
   ]
 
-hyperTopic :: Verbosity -> IO [Bool]
-hyperTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Hyper oracles: initial-syntax to final-encoding triangles"
-  mapM (checkAxiom verbosity) hyperAxioms
+hyperTopic :: IO [Bool]
+hyperTopic = do
+  putStrLn "Hyper oracles: initial-syntax to final-encoding triangles"
+  mapM runAxiomRow hyperAxioms

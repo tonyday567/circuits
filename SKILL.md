@@ -164,7 +164,9 @@ For any `Layer` (`Free`, `Knot`, `Net`, `SMC`, `FreeTrace`), `unit` includes a
 generator, `run` folds within the base category, and `bind` folds through an
 arrow mapping to a lawful target. For layers with structural rows, `bind unit`
 agrees by value (or up to structural unfolding), not syntactically.
-`Circuit.Axioma.Test` is the library's public oracle kit.
+`Circuit.Axioma.Test` is the library's small public oracle kit (`Axiom`
+name/claim/check, `axiom`/`assert`/`assertIO`, `runAxiom`, `printCircle`);
+the executables own topic dispatch, rendering and CLI parsing.
 
 Optional context: `Circuit.Uniform` carries the interface vocabulary
 (`Uniform`, `Pos`/`Dir`, `Dirichlet`, `Eval`); the Moore/Mealy universal

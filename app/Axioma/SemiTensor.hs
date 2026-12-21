@@ -22,14 +22,14 @@ module Axioma.SemiTensor
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (K (..), id, runK, (.))
 import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
 import Circuit.Syntax (eval)
 import Circuit.Tensor (Const (..), ConstInject (..), Distributive (..), SemiTensor (..))
 import Circuit.Trace (FreeTrace)
 import Circuit.Traced (Assoc (..))
-import Control.Monad (when)
 import Data.Functor.Identity (Identity (..), runIdentity)
 import Prelude hiding (id, read, (.))
 
@@ -140,7 +140,7 @@ semiTensorAxioms =
     assert "ConstInject injects at (->), K Identity, and FreeTrace" constInjectOk
   ]
 
-semiTensorTopic :: Verbosity -> IO [Bool]
-semiTensorTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "SemiTensor oracles"
-  mapM (checkAxiom verbosity) semiTensorAxioms
+semiTensorTopic :: IO [Bool]
+semiTensorTopic = do
+  putStrLn "SemiTensor oracles"
+  mapM runAxiomRow semiTensorAxioms

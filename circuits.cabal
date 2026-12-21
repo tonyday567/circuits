@@ -96,12 +96,14 @@ executable circuits-axioma
     Axioma.BimonoidNet
     Axioma.Category
     Axioma.Effect
+    Axioma.Enum
     Axioma.Hyper
     Axioma.Lens
     Axioma.Linear
     Axioma.Machine
     Axioma.Poles
     Axioma.Post
+    Axioma.Run
     Axioma.SemiTensor
     Axioma.Shared
     Axioma.Syntax

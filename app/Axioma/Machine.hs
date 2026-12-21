@@ -6,14 +6,15 @@ module Axioma.Machine
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), allBoolFns, assert, assertIO, checkAxiom)
+import Axioma.Enum (allBoolFns)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert, assertIO)
 import Circuit.Category (K (..), runK, (.>))
 import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Pro (..), Step (..), bodyAsStep, dropCh, foldAsStep, foldM, glue, lens, lensAsStep, opticAsStep, proAsStep, scanAsStep, scanM, scanM_, seed, stepAsKnot, swapLanes, tape)
 import Circuit.Syntax (run)
 import Circuit.Tensor (Const (..), payload)
 import Circuit.Traced (trace)
 import Control.Exception (NonTermination, SomeException, evaluate, fromException, try)
-import Control.Monad (when)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Int (Int8)
 import System.Timeout (timeout)
@@ -551,7 +552,7 @@ machineAxioms =
     assertIO "Step/Knot seam: effectful K IO Either feedback agrees with trace" seamEffectful
   ]
 
-machineTopic :: Verbosity -> IO [Bool]
-machineTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Machine oracles"
-  mapM (checkAxiom verbosity) machineAxioms
+machineTopic :: IO [Bool]
+machineTopic = do
+  putStrLn "Machine oracles"
+  mapM runAxiomRow machineAxioms

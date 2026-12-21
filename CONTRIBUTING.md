@@ -43,9 +43,11 @@ done
   and `Circuit.Hyper` rather than duplicating a tutorial.
 - Update `readme.md` or `SKILL.md` when the public account changes, and add a
   `ChangeLog.md` entry for user-visible changes.
-- Keep `Circuit.Axioma.Test` and the Axioma topics as the executable oracle
-  surface: add or adjust checks beside the behaviour they constrain, and avoid
-  tautological or non-discriminating witnesses.
+- Keep `Circuit.Axioma.Test` (the small oracle kit) and the Axioma topics as
+  the executable oracle surface: add or adjust checks beside the behaviour they
+  constrain, and avoid tautological or non-discriminating witnesses. Executables
+  own their CLI dispatch and rendering; finite-enumeration helpers live with the
+  clients that use them.
 - No generated artifacts or private absolute paths in committed docs.
 
 ## Canonical examples and oracles

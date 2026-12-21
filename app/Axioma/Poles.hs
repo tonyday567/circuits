@@ -4,11 +4,12 @@ module Axioma.Poles
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, assertIO, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert, assertIO)
 import Circuit.Category (K (..), runK)
 import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
 import Circuit.Tensor (Const (..))
-import Control.Monad (void, when)
+import Control.Monad (void)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 
 polesAxioms :: [Axiom]
@@ -31,7 +32,7 @@ polesAxioms =
       pure (r == Const 42 && residual == 5)
   ]
 
-polesTopic :: Verbosity -> IO [Bool]
-polesTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Poles oracles"
-  mapM (checkAxiom verbosity) polesAxioms
+polesTopic :: IO [Bool]
+polesTopic = do
+  putStrLn "Poles oracles"
+  mapM runAxiomRow polesAxioms

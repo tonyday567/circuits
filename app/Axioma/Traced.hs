@@ -38,7 +38,8 @@ module Axioma.Traced
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, assertIO, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert, assertIO, axiom)
 import Circuit.Bimonoid (SigMerge (..))
 import Circuit.Category (K (..), Op (..), id, runK, runOp, (.), (.>))
 import Circuit.Channel (Channel (..), Moore, foldM, scanM)
@@ -47,7 +48,6 @@ import Circuit.Syntax (Layer (..), Syntax (..), eval, (:+:) (..))
 import Circuit.Tensor (Const (..), SemiTensor (..), Symmetric (..), Tensor, Unital (..), innerSwap, superpose)
 import Circuit.Trace (FreeTrace, Knot (..))
 import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
-import Control.Monad (when)
 import Data.Bifunctor (first)
 import Data.Functor.Identity (Identity (..), runIdentity)
 import Data.IORef (modifyIORef', newIORef, readIORef)
@@ -113,7 +113,7 @@ eitherOuterSwapDecomposition a = (assoc' .> tensor braid id .> assoc) a == outer
 
 outerSwapAxioms :: [Axiom]
 outerSwapAxioms =
-  [ Axiom
+  [ axiom
       "presence"
       "These outerSwap preserves presence on all 7 cases"
       thesePresence
@@ -125,21 +125,21 @@ outerSwapAxioms =
         These 'a' (That 'c'),
         These 'a' (These 'b' 'c')
       ],
-    Axiom "involution" "outerSwap . outerSwap == id at (,)" pairOuterSwapInvolution [(1, (2, 3)) :: (Int, (Int, Int))],
-    Axiom
+    axiom "involution" "outerSwap . outerSwap == id at (,)" pairOuterSwapInvolution [(1, (2, 3)) :: (Int, (Int, Int))],
+    axiom
       "involution"
       "outerSwap . outerSwap == id at Either"
       eitherOuterSwapInvolution
       [Left (1 :: Int), Right (Left True), Right (Right 'c')],
-    Axiom "involution" "outerSwap . outerSwap == id at K Identity" kIdentityOuterSwapInvolution [(1, (2, 3)) :: (Int, (Int, Int))],
-    Axiom "involution" "outerSwap . outerSwap == id at Op" opOuterSwapInvolution [(1, (2, 3)) :: (Int, (Int, Int))],
-    Axiom "involution" "outerSwap . outerSwap == id at These" theseOuterSwapInvolution [These 'a' (These 'b' 'c' :: These Char Char)],
-    Axiom
+    axiom "involution" "outerSwap . outerSwap == id at K Identity" kIdentityOuterSwapInvolution [(1, (2, 3)) :: (Int, (Int, Int))],
+    axiom "involution" "outerSwap . outerSwap == id at Op" opOuterSwapInvolution [(1, (2, 3)) :: (Int, (Int, Int))],
+    axiom "involution" "outerSwap . outerSwap == id at These" theseOuterSwapInvolution [These 'a' (These 'b' 'c' :: These Char Char)],
+    axiom
       "decomposition"
       "outerSwap = assoc' . tensor braid id . assoc at (,)"
       pairOuterSwapDecomposition
       [(1, (2, 3)) :: (Int, (Int, Int)), (0, (5, 7))],
-    Axiom
+    axiom
       "decomposition"
       "outerSwap = assoc' . tensor braid id . assoc at Either"
       eitherOuterSwapDecomposition
@@ -168,10 +168,10 @@ kIdentityBraidInvolution a = runIdentity (runK (braid . braid) a) == a
 
 braidAxioms :: [Axiom]
 braidAxioms =
-  [ Axiom "involution" "braid . braid == id at (,)" pairBraidInvolution [(1, 2) :: (Int, Int), (3, 5)],
-    Axiom "involution" "braid . braid == id at Either" eitherBraidInvolution [Left (1 :: Int), Right 'c'],
-    Axiom "involution" "braid . braid == id at These" theseBraidInvolution [This 1, That 'a', These (1 :: Int) 'a'],
-    Axiom "involution" "braid . braid == id at K Identity" kIdentityBraidInvolution [(1, 2) :: (Int, Int)]
+  [ axiom "involution" "braid . braid == id at (,)" pairBraidInvolution [(1, 2) :: (Int, Int), (3, 5)],
+    axiom "involution" "braid . braid == id at Either" eitherBraidInvolution [Left (1 :: Int), Right 'c'],
+    axiom "involution" "braid . braid == id at These" theseBraidInvolution [This 1, That 'a', These (1 :: Int) 'a'],
+    axiom "involution" "braid . braid == id at K Identity" kIdentityBraidInvolution [(1, 2) :: (Int, Int)]
   ]
 
 -- * Derived innerSwap
@@ -202,13 +202,13 @@ theseInnerSwapDecomposition a = (assoc .> strength braid .> assoc') a == innerSw
 
 innerSwapAxioms :: [Axiom]
 innerSwapAxioms =
-  [ Axiom "involution" "innerSwap . innerSwap == id at (,)" pairInnerSwapInvolution [((1, 2), 3) :: ((Int, Int), Int)],
-    Axiom
+  [ axiom "involution" "innerSwap . innerSwap == id at (,)" pairInnerSwapInvolution [((1, 2), 3) :: ((Int, Int), Int)],
+    axiom
       "involution"
       "innerSwap . innerSwap == id at Either"
       eitherInnerSwapInvolution
       [Left (Left (1 :: Int)), Left (Right True), Right 'c'],
-    Axiom
+    axiom
       "involution"
       "innerSwap . innerSwap == id at These on all seven shapes"
       theseInnerSwapInvolution
@@ -220,17 +220,17 @@ innerSwapAxioms =
         These (That True) 1,
         These (These 'a' True) 1
       ],
-    Axiom
+    axiom
       "decomposition"
       "innerSwap = assoc . strength braid . assoc' at (,)"
       pairInnerSwapDecomposition
       [((1, 2), 3) :: ((Int, Int), Int), ((0, 5), 7)],
-    Axiom
+    axiom
       "decomposition"
       "innerSwap = assoc . strength braid . assoc' at Either"
       eitherInnerSwapDecomposition
       [Left (Left (1 :: Int)), Left (Right True), Right 'c'],
-    Axiom
+    axiom
       "decomposition"
       "innerSwap = assoc . strength braid . assoc' at These on all seven shapes"
       theseInnerSwapDecomposition
@@ -270,17 +270,17 @@ pairAssocRoundTrip a = (assoc . assoc') a == a
 
 assocAxioms :: [Axiom]
 assocAxioms =
-  [ Axiom
+  [ axiom
       "inverses"
       "assoc' . assoc == id at Either"
       eitherAssocRoundTrip
       [Left (Left (1 :: Int)), Left (Right True), Right 'c'],
-    Axiom
+    axiom
       "inverses"
       "assoc . assoc' == id at Either"
       eitherAssocRoundTrip'
       [Left (1 :: Int), Right (Left True), Right (Right 'c')],
-    Axiom
+    axiom
       "inverses"
       "assoc' . assoc == id at These on all seven shapes"
       theseAssocRoundTrip
@@ -292,7 +292,7 @@ assocAxioms =
         These (That True) 1,
         These (These 'a' True) 1
       ],
-    Axiom
+    axiom
       "inverses"
       "assoc . assoc' == id at These on all seven shapes"
       theseAssocRoundTrip'
@@ -304,7 +304,7 @@ assocAxioms =
         These 'a' (That 1),
         These 'a' (These True 1)
       ],
-    Axiom "inverses" "assoc . assoc' == id at (,)" pairAssocRoundTrip [(1, (2, 3)) :: (Int, (Int, Int))]
+    axiom "inverses" "assoc . assoc' == id at (,)" pairAssocRoundTrip [(1, (2, 3)) :: (Int, (Int, Int))]
   ]
 
 -- * Composite spends of the base ladder
@@ -460,17 +460,17 @@ strengthCoherence a = strength ((+ 1) :: Int -> Int) a == tensor id ((+ 1) :: In
 
 strengthAxioms :: [Axiom]
 strengthAxioms =
-  [ Axiom
+  [ axiom
       "coherence"
       "strength f = tensor id f at (,)"
       (strengthCoherence @(,))
       ([(s, x) | s <- [-2 .. 2], x <- [-2 .. 2]] :: [(Int, Int)]),
-    Axiom
+    axiom
       "coherence"
       "strength f = tensor id f at Either"
       (strengthCoherence @Either)
       [Left 'a', Right 0, Right 1, Left 'b'],
-    Axiom
+    axiom
       "coherence"
       "strength f = tensor id f at These"
       (strengthCoherence @These)
@@ -521,14 +521,14 @@ assocPentagon x =
 
 structuralNaturalityAxioms :: [Axiom]
 structuralNaturalityAxioms =
-  [ Axiom "braid naturality" "tensor f g .> braid = braid .> tensor g f at (,)" pairBraidNaturality [(0, False), (3, True)],
-    Axiom "braid naturality" "tensor f g .> braid = braid .> tensor g f at Either" eitherBraidNaturality [Left 0, Left 3, Right False, Right True],
-    Axiom "braid naturality" "tensor f g .> braid = braid .> tensor g f at These" theseBraidNaturality [This 0, That False, That True, These 3 False],
-    Axiom "assoc naturality" "tensor (tensor f g) h .> assoc = assoc .> tensor f (tensor g h) at (,)" pairAssocNaturality [((0, False), 'a'), ((3, True), 'z')],
-    Axiom "assoc naturality" "tensor (tensor f g) h .> assoc = assoc .> tensor f (tensor g h) at Either" eitherAssocNaturality [Left (Left 0), Left (Right False), Right 'z'],
-    Axiom "braid hexagon" "assoc .> braid .> assoc = tensor braid id .> assoc .> tensor id braid at (,)" braidHexagon [((0, False), 'a'), ((3, True), 'z')],
-    Axiom "braid hexagon'" "assoc' .> braid .> assoc' = tensor id braid .> assoc' .> tensor braid id at (,)" braidHexagon' [(0, (False, 'a')), (3, (True, 'z'))],
-    Axiom "assoc pentagon" "assoc .> assoc = tensor assoc id .> assoc .> tensor id assoc at (,)" assocPentagon [(((0, False), 'a'), 1.5), (((3, True), 'z'), 2.5)]
+  [ axiom "braid naturality" "tensor f g .> braid = braid .> tensor g f at (,)" pairBraidNaturality [(0, False), (3, True)],
+    axiom "braid naturality" "tensor f g .> braid = braid .> tensor g f at Either" eitherBraidNaturality [Left 0, Left 3, Right False, Right True],
+    axiom "braid naturality" "tensor f g .> braid = braid .> tensor g f at These" theseBraidNaturality [This 0, That False, That True, These 3 False],
+    axiom "assoc naturality" "tensor (tensor f g) h .> assoc = assoc .> tensor f (tensor g h) at (,)" pairAssocNaturality [((0, False), 'a'), ((3, True), 'z')],
+    axiom "assoc naturality" "tensor (tensor f g) h .> assoc = assoc .> tensor f (tensor g h) at Either" eitherAssocNaturality [Left (Left 0), Left (Right False), Right 'z'],
+    axiom "braid hexagon" "assoc .> braid .> assoc = tensor braid id .> assoc .> tensor id braid at (,)" braidHexagon [((0, False), 'a'), ((3, True), 'z')],
+    axiom "braid hexagon'" "assoc' .> braid .> assoc' = tensor id braid .> assoc' .> tensor braid id at (,)" braidHexagon' [(0, (False, 'a')), (3, (True, 'z'))],
+    axiom "assoc pentagon" "assoc .> assoc = tensor assoc id .> assoc .> tensor id assoc at (,)" assocPentagon [(((0, False), 'a'), 1.5), (((3, True), 'z'), 2.5)]
   ]
 
 -- * Trace laws and the K/Op instances
@@ -828,10 +828,10 @@ runnerAxioms =
     assert "Tape scans and finite folds agree on initial and post-commit output" tapeLoopAgreementOk
   ]
 
-tracedTopic :: Verbosity -> IO [Bool]
-tracedTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Traced oracles: base structural laws and their composite spends"
-  mapM (checkAxiom verbosity) $
+tracedTopic :: IO [Bool]
+tracedTopic = do
+  putStrLn "Traced oracles: base structural laws and their composite spends"
+  mapM runAxiomRow $
     outerSwapAxioms
       <> braidAxioms
       <> innerSwapAxioms

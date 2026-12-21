@@ -3,10 +3,10 @@ module Axioma.BiK
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (BiK (..), Dist (..), K (..), id, (.))
 import Circuit.Traced (Strength (..))
-import Control.Monad (when)
 import Prelude hiding (id, (.))
 
 grid :: [(Int, Int)]
@@ -96,7 +96,7 @@ biKAxioms =
     assert "spend: dist == strength (K id) at lists, over the empty list and two nonempties" spendListOk
   ]
 
-biKTopic :: Verbosity -> IO [Bool]
-biKTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "BiK oracles"
-  mapM (checkAxiom verbosity) biKAxioms
+biKTopic :: IO [Bool]
+biKTopic = do
+  putStrLn "BiK oracles"
+  mapM runAxiomRow biKAxioms

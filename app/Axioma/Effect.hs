@@ -8,7 +8,8 @@ module Axioma.Effect
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assertIO, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assertIO)
 import Circuit.Category (K (..), id, runK, (.))
 import Circuit.Channel qualified as Step
 import Circuit.Syntax (Layer (run), Syntax (Lift))
@@ -16,7 +17,6 @@ import Circuit.Syntax qualified as Syn
 import Circuit.Tensor (tensor)
 import Circuit.Trace (FreeTrace, Knot (..))
 import Circuit.Traced (trace)
-import Control.Monad (when)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Prelude hiding (curry, id, uncurry, (.))
 
@@ -140,7 +140,7 @@ effectAxioms =
             && referenceLog == fusedLog
   ]
 
-effectTopic :: Verbosity -> IO [Bool]
-effectTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Effectful K IO and FreeTrace (,) (K IO) oracles"
-  mapM (checkAxiom verbosity) effectAxioms
+effectTopic :: IO [Bool]
+effectTopic = do
+  putStrLn "Effectful K IO and FreeTrace (,) (K IO) oracles"
+  mapM runAxiomRow effectAxioms

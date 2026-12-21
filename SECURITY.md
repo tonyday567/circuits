@@ -19,8 +19,10 @@ suggested fix. We will acknowledge the report and coordinate disclosure; please
 allow reasonable time for a fix before public disclosure.
 
 `circuits` is a pure Haskell library: it does not make network requests or
-launch child processes. `Circuit.Axioma.Test` provides the shared oracle
-runner and command-line parser for the optional `circuits-axioma` executable.
+launch child processes. `Circuit.Axioma.Test` is a small oracle kit
+(`Axiom` checks, helpers, `runAxiom`, `printCircle`) for the optional
+`circuits-axioma` executable; the executable owns its command-line parser and
+topic dispatch.
 Concerns about type or semantic safety, resource use, or a misleading example
 are still welcome through the private route if you believe they have security
 impact.

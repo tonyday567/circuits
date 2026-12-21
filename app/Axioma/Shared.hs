@@ -8,7 +8,8 @@ module Axioma.Shared
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (id, (.), (.>))
 import Circuit.Shared (Pick (..), Schedule (..), SharedTrace, SigShared (..), sharedBy, transcriptSharedBy)
 import Circuit.Shared qualified as Shared
@@ -17,7 +18,6 @@ import Circuit.Syntax qualified as Syn
 import Circuit.Tensor (Bias (..), SemiTensor (..), Tensor, superpose)
 import Circuit.Trace (FreeTrace, SigTrace (..))
 import Circuit.Traced (assoc, assoc', outerSwap, trace)
-import Control.Monad (when)
 import Data.List (sort)
 import Data.These (These (..), these)
 import Prelude hiding (curry, id, uncurry, (.))
@@ -344,7 +344,7 @@ sharedAxioms =
             && ts0 /= ts1
   ]
 
-sharedTopic :: Verbosity -> IO [Bool]
-sharedTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Shared-medium scheduling, centrality, and stamp oracles"
-  mapM (checkAxiom verbosity) sharedAxioms
+sharedTopic :: IO [Bool]
+sharedTopic = do
+  putStrLn "Shared-medium scheduling, centrality, and stamp oracles"
+  mapM runAxiomRow sharedAxioms

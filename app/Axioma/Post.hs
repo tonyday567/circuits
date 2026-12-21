@@ -4,9 +4,10 @@ module Axioma.Post
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom, enumFunctions, pairBoolFns, pairDoubleFns)
+import Axioma.Enum (enumFunctions, pairBoolFns, pairDoubleFns)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Post
-import Control.Monad (when)
 import Data.Tuple (Solo)
 import Numeric.Natural (Natural)
 
@@ -197,7 +198,7 @@ postAxioms =
     assert "PostGraph stores and projects an Int stamp through the generic parameter" genericStampOk
   ]
 
-postTopic :: Verbosity -> IO [Bool]
-postTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Postal oracles: posts, ancestry, delivery, replies, and graphs"
-  mapM (checkAxiom verbosity) postAxioms
+postTopic :: IO [Bool]
+postTopic = do
+  putStrLn "Postal oracles: posts, ancestry, delivery, replies, and graphs"
+  mapM runAxiomRow postAxioms

@@ -86,10 +86,17 @@ tensor structure, and channel-based machines.
 - `Post` no longer carries a separate `channel` field or `mkChannelPost`
   constructor. Seat and channel subscriptions are audience names in `to`;
   `deliversTo` (audience intersection) lives in free-agent.
-- `Axiom`'s two strings are now record fields (`axiomName`, `axiomClaim`,
-  positions unchanged) and both render at `Axioms` verbosity as
-  `PASS name: claim`; an empty witness list fails the check instead of passing
-  vacuously. The dead `runAxiom` export is removed.
+- `Circuit.Axioma.Test` is now a small oracle kit: `Axiom` is one record
+  (`axiomName`, `axiomClaim`, `axiomCheck :: IO Bool`), with `axiom` for
+  extensional equations, `assert` and `assertIO` helpers, one `runAxiom`
+  runner, and `printCircle`. An empty witness list fails the check instead of
+  passing vacuously. `Verdict`/`renderVerdict`, the `Assert` constructor split,
+  `Group` and its helpers, `Verbosity`/`checkV`/`checkAxiom`, `Topics`/
+  `runAxioma`/CLI parsing, the layered pure/IO runner and `stdout`/`silent`
+  plumbing are removed. Topic dispatch, rendering and CLI parsing live in the
+  executables; `enumFunctions`, `enumCartesian`, `allBoolFns`, `pairBoolFns`,
+  `pairDoubleFns` and `approx` moved to the client packages that use them
+  (names and the corrected empty-domain contract preserved).
 - Removed exposed modules: `Circuit.Algebra`, `Circuit.Dagger`,
   `Circuit.Discrete`, `Circuit.Ends`, `Circuit.Free`, `Circuit.Layer`,
   `Circuit.Loop`, `Circuit.Span`, and `Circuit.Sym`. The old standalone free/layer
@@ -124,12 +131,12 @@ tensor structure, and channel-based machines.
 
 *Verification and dependencies*
 
-- The `Circuit.Axioma.Test` assertion/group/finite-enumeration kit is a shared
-  public oracle surface used by the `circuits-axioma` executable and downstream
-  oracle executables, and the new `circuits-axioma` dispatcher provides `all`,
-  16 topics, and package/topic/axioms verbosity (the Pullback topic moved to
-  circuits-diff). The CLI parser uses only
-  `base` (no `optparse-applicative`).
+- The `Circuit.Axioma.Test` oracle kit is a small public surface used by the
+  `circuits-axioma` executable and downstream oracle executables; each
+  executable owns its CLI dispatcher and printing. `circuits-axioma` provides
+  `all` and 17 topics (the Pullback topic moved to circuits-diff), with no
+  verbosity modes. The CLI parser uses only `base` (no
+  `optparse-applicative`).
 - The library requires `base >=4.20`, `containers`, and `these`; the 0.2
   dependencies on `profunctors` and `stm` are gone.
 

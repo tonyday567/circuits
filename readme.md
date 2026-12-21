@@ -172,9 +172,12 @@ The law behind this example is `observe . encode = eval`.
 
 ## Keep exploring
 
-`Circuit.Axioma.Test` is the public oracle/test kit for the `circuits-axioma`
-executable and downstream oracle executables (assertions, topics, finite
-enumeration). Every `Layer` instance (`Free`, `Knot`, `Net`, `SMC`,
+`Circuit.Axioma.Test` is the small public oracle kit for the `circuits-axioma`
+executable and downstream oracle executables: `Axiom` carries `axiomName`,
+`axiomClaim`, and an `IO Bool` check, with `axiom` / `assert` / `assertIO`
+helpers, one `runAxiom` runner, and `printCircle`. Each executable owns its
+topic dispatch, rendering and CLI parsing; finite enumeration helpers live with
+their clients. Every `Layer` instance (`Free`, `Knot`, `Net`, `SMC`,
 `FreeTrace`) exposes `unit` / `run` / `bind`; `bind unit` holds up to
 structural unfolding for layers with structural rows.
 

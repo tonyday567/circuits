@@ -4,7 +4,8 @@ module Axioma.Syntax
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), assert, assertIO, checkAxiom, runAxiomWith, silent)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert, assertIO, axiom, runAxiom)
 import Circuit.Bimonoid (Dagger (..), dagger)
 import Circuit.Category (K (..), id, runK, (.))
 import Circuit.Net (Net, SMC, daggerSMC, widen)
@@ -12,7 +13,6 @@ import Circuit.Syntax
 import Circuit.Tensor (SemiTensor (..), Symmetric (..))
 import Circuit.Trace (FreeTrace)
 import Circuit.Traced (Trace (..))
-import Control.Monad (when)
 import Data.Functor.Identity (Identity (..))
 import Prelude hiding (id, (.))
 
@@ -56,11 +56,11 @@ freeTraceLayerOk =
     && run (trace (Lift (\(ns, ()) -> (0 : ns, take 3 ns))) :: FreeTrace (,) (->) () [Int]) () == [0, 0, 0]
 
 -- | An Axiom with no witness inputs must fail loudly rather than pass
--- vacuously. The oracle runs the guard through the silent channel.
+-- vacuously. The oracle runs the guard directly.
 emptyWitnessFails :: IO Bool
 emptyWitnessFails = do
-  empty <- runAxiomWith silent (Axiom "empty-witness" "all over [] is not a check" (const True) ([] :: [Int]))
-  nonEmpty <- runAxiomWith silent (Axiom "nonempty-witness" "all over one input" (\n -> n == (1 :: Int)) [1])
+  empty <- runAxiom (axiom "empty-witness" "all over [] is not a check" (const True) ([] :: [Int]))
+  nonEmpty <- runAxiom (axiom "nonempty-witness" "all over one input" (\n -> n == (1 :: Int)) [1])
   pure (not empty && nonEmpty)
 
 -- | The kept daggerSMC mirror reverses composition and daggers each Lift;
@@ -93,9 +93,9 @@ evalIntoEmbeddingOk =
 
 syntaxAxioms :: [Axiom]
 syntaxAxioms =
-  [ Axiom "beta" "bind h . unit == h with a nontrivial K Identity embedding" beta [-2, 0, 3],
-    Axiom "eta" "bind unit == id on nested Free composition" eta [-2, 0, 3],
-    Axiom "run/bind reference" "run and bind agree with the direct composition reference" runReference [-2, 3],
+  [ axiom "beta" "bind h . unit == h with a nontrivial K Identity embedding" beta [-2, 0, 3],
+    axiom "eta" "bind unit == id on nested Free composition" eta [-2, 0, 3],
+    axiom "run/bind reference" "run and bind agree with the direct composition reference" runReference [-2, 3],
     assert "evalInto folds into K Identity through a non-identity embedding" evalIntoEmbeddingOk,
     assert "SMC Layer instance runs and bind unit agrees by value on a structural row" smcLayerOk,
     assert "FreeTrace Layer instance runs Lift and trace rows" freeTraceLayerOk,
@@ -103,7 +103,7 @@ syntaxAxioms =
     assert "daggerSMC mirrors a lifted Dagger arrow by swapping directions" daggerSMCOk
   ]
 
-syntaxTopic :: Verbosity -> IO [Bool]
-syntaxTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Syntax oracles: free-layer beta, eta, and run/bind coherence"
-  mapM (checkAxiom verbosity) syntaxAxioms
+syntaxTopic :: IO [Bool]
+syntaxTopic = do
+  putStrLn "Syntax oracles: free-layer beta, eta, and run/bind coherence"
+  mapM runAxiomRow syntaxAxioms

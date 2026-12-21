@@ -6,9 +6,9 @@ module Axioma.Lens
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, axiom)
 import Circuit.Channel (Channel (..), Lens, Step (..), applyLens, composeLens, lens, lensAsStep, uniformLens)
-import Control.Monad (when)
 import Prelude
 
 -- * Lens laws
@@ -113,20 +113,20 @@ witnessLensAsStep p@(s, i) =
 
 lensAxioms :: [Axiom]
 lensAxioms =
-  [ Axiom "lens right identity" "composeLens f id == f through view and update" lensRightIdentity [-2, 0, 3],
-    Axiom "lens left identity" "composeLens id f == f through view and update" lensLeftIdentity [-2, 0, 3],
-    Axiom "lens associativity" "function-corner lens composition associates" lensAssociativity [-2, 0, 3],
-    Axiom "lens get-put" "put (get s) == s for the first-component lens" lensGetPut [(a, b) | a <- [-1, 0, 4], b <- [2, 5]],
-    Axiom "lens view-after-put" "viewing after a put observes the replacement" lensViewAfterPut [(a, b, c) | a <- [-1, 0], b <- [2, 5], c <- [-3, 7]],
-    Axiom "lens last-replacement-wins" "put (put s b1) b2 == put s b2" lensLastReplacementWins [(a, b, c, d) | a <- [-1, 0], b <- [2], c <- [-3, 7], d <- [1, 9]],
-    Axiom "uniform lens" "uniformLens update ignores the source channel" uniformLensLaw [-2, 0, 5],
-    Axiom "four-type lens construction" "lens view update equals the explicit Channel update/view" witnessConstruction [(0, 'a'), (3, 'x'), (5, 'z'), (2, 'q')],
-    Axiom "four-type applyLens" "applyLens returns the view and the update section" witnessApply [-2, 0, 3],
-    Axiom "four-type composeLens" "composed lens matches manual two-stage view and update" witnessCompose [(0, 1.5), (3, 2.5), (5, 0.0), (2, 10.0)],
-    Axiom "four-type lensAsStep" "lensAsStep observes the old channel" witnessLensAsStep [(0, 'a'), (3, 'x'), (5, 'z'), (2, 'q')]
+  [ axiom "lens right identity" "composeLens f id == f through view and update" lensRightIdentity [-2, 0, 3],
+    axiom "lens left identity" "composeLens id f == f through view and update" lensLeftIdentity [-2, 0, 3],
+    axiom "lens associativity" "function-corner lens composition associates" lensAssociativity [-2, 0, 3],
+    axiom "lens get-put" "put (get s) == s for the first-component lens" lensGetPut [(a, b) | a <- [-1, 0, 4], b <- [2, 5]],
+    axiom "lens view-after-put" "viewing after a put observes the replacement" lensViewAfterPut [(a, b, c) | a <- [-1, 0], b <- [2, 5], c <- [-3, 7]],
+    axiom "lens last-replacement-wins" "put (put s b1) b2 == put s b2" lensLastReplacementWins [(a, b, c, d) | a <- [-1, 0], b <- [2], c <- [-3, 7], d <- [1, 9]],
+    axiom "uniform lens" "uniformLens update ignores the source channel" uniformLensLaw [-2, 0, 5],
+    axiom "four-type lens construction" "lens view update equals the explicit Channel update/view" witnessConstruction [(0, 'a'), (3, 'x'), (5, 'z'), (2, 'q')],
+    axiom "four-type applyLens" "applyLens returns the view and the update section" witnessApply [-2, 0, 3],
+    axiom "four-type composeLens" "composed lens matches manual two-stage view and update" witnessCompose [(0, 1.5), (3, 2.5), (5, 0.0), (2, 10.0)],
+    axiom "four-type lensAsStep" "lensAsStep observes the old channel" witnessLensAsStep [(0, 'a'), (3, 'x'), (5, 'z'), (2, 'q')]
   ]
 
-lensTopic :: Verbosity -> IO [Bool]
-lensTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Lens oracles: function-corner lens helpers, laws, and orientation witness"
-  mapM (checkAxiom verbosity) lensAxioms
+lensTopic :: IO [Bool]
+lensTopic = do
+  putStrLn "Lens oracles: function-corner lens helpers, laws, and orientation witness"
+  mapM runAxiomRow lensAxioms

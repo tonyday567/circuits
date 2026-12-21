@@ -19,11 +19,11 @@ module Axioma.These
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (id, (.))
 import Circuit.Tensor (SemiTensor (..), Symmetric (..), Unital (..))
 import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..))
-import Control.Monad (when)
 import Data.These (These (..))
 import Data.Void (Void, absurd)
 import Prelude hiding (id, (.))
@@ -278,7 +278,7 @@ theseAxioms =
     assert "derived These outerSwap agrees with hand-written" derivedTheseOuterSwapOk
   ]
 
-theseTopic :: Verbosity -> IO [Bool]
-theseTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "These oracles: hand-written instances vs the derived (,) + Either reference"
-  mapM (checkAxiom verbosity) theseAxioms
+theseTopic :: IO [Bool]
+theseTopic = do
+  putStrLn "These oracles: hand-written instances vs the derived (,) + Either reference"
+  mapM runAxiomRow theseAxioms

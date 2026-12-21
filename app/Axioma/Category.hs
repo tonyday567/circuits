@@ -3,9 +3,9 @@ module Axioma.Category
   )
 where
 
-import Circuit.Axioma.Test (Axiom (..), Verbosity (..), checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, axiom)
 import Circuit.Category
-import Control.Monad (when)
 import Data.Functor.Identity (Identity (..))
 import Prelude hiding (id, (.))
 
@@ -127,33 +127,33 @@ functionLikeComposition a =
 
 categoryAxioms :: [Axiom]
 categoryAxioms =
-  [ Axiom "function right identity" "f . id == f" functionRightIdentity [-2, 0, 3],
-    Axiom "function left identity" "id . f == f" functionLeftIdentity [-2, 0, 3],
-    Axiom "function associativity" "(h . g) . f == h . (g . f)" functionAssociativity [-2, 0, 3],
-    Axiom "operator aliases" "|>, .>, and <. agree with application and composition" functionAliases [-2, 0, 3],
-    Axiom "K right identity" "f . id == f over branching lists" kRightIdentity [-2, 0, 3],
-    Axiom "K left identity" "id . f == f over branching lists" kLeftIdentity [-2, 0, 3],
-    Axiom "K associativity" "K [] composition associates with branching at every stage" kAssociativity [-2, 0, 3],
-    Axiom "Op right identity" "f . id == f in the opposite category" opRightIdentity [-2, 0, 3],
-    Axiom "Op left identity" "id . f == f in the opposite category" opLeftIdentity [-2, 0, 3],
-    Axiom "Op associativity" "opposite composition associates" opAssociativity [-2, 0, 3],
-    Axiom "CoK Identity category" "CoK Identity satisfies identity and associativity" coKIdentityCategory [-2, 0, 3],
-    Axiom "CoK pair category" "state-reading CoK composition satisfies identity and associativity" coKPairCategory [(s, a) | s <- [1, 2, 3], a <- [0, 7]]
+  [ axiom "function right identity" "f . id == f" functionRightIdentity [-2, 0, 3],
+    axiom "function left identity" "id . f == f" functionLeftIdentity [-2, 0, 3],
+    axiom "function associativity" "(h . g) . f == h . (g . f)" functionAssociativity [-2, 0, 3],
+    axiom "operator aliases" "|>, .>, and <. agree with application and composition" functionAliases [-2, 0, 3],
+    axiom "K right identity" "f . id == f over branching lists" kRightIdentity [-2, 0, 3],
+    axiom "K left identity" "id . f == f over branching lists" kLeftIdentity [-2, 0, 3],
+    axiom "K associativity" "K [] composition associates with branching at every stage" kAssociativity [-2, 0, 3],
+    axiom "Op right identity" "f . id == f in the opposite category" opRightIdentity [-2, 0, 3],
+    axiom "Op left identity" "id . f == f in the opposite category" opLeftIdentity [-2, 0, 3],
+    axiom "Op associativity" "opposite composition associates" opAssociativity [-2, 0, 3],
+    axiom "CoK Identity category" "CoK Identity satisfies identity and associativity" coKIdentityCategory [-2, 0, 3],
+    axiom "CoK pair category" "state-reading CoK composition satisfies identity and associativity" coKPairCategory [(s, a) | s <- [1, 2, 3], a <- [0, 7]]
   ]
 
 comonadAxioms :: [Axiom]
 comonadAxioms =
-  [ Axiom "Identity comonad" "extract, duplicate, and extend satisfy the comonad laws" identityComonadLaws [-2, 0, 3],
-    Axiom "pair comonad" "all three comonad laws and all three extend consequences" pairComonadLaws [(s, a) | s <- [1, 2, 3], a <- [0, 7]]
+  [ axiom "Identity comonad" "extract, duplicate, and extend satisfy the comonad laws" identityComonadLaws [-2, 0, 3],
+    axiom "pair comonad" "all three comonad laws and all three extend consequences" pairComonadLaws [(s, a) | s <- [1, 2, 3], a <- [0, 7]]
   ]
 
 functionLikeAxioms :: [Axiom]
 functionLikeAxioms =
-  [ Axiom "function identity" "function id == id at functions and K []" functionLikeIdentity [-2, 0, 3],
-    Axiom "function composition" "function (f . g) == function f . function g" functionLikeComposition [-2, 0, 3]
+  [ axiom "function identity" "function id == id at functions and K []" functionLikeIdentity [-2, 0, 3],
+    axiom "function composition" "function (f . g) == function f . function g" functionLikeComposition [-2, 0, 3]
   ]
 
-categoryTopic :: Verbosity -> IO [Bool]
-categoryTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Category oracles: base arrows, comonads, and FunctionLike"
-  mapM (checkAxiom verbosity) $ categoryAxioms <> comonadAxioms <> functionLikeAxioms
+categoryTopic :: IO [Bool]
+categoryTopic = do
+  putStrLn "Category oracles: base arrows, comonads, and FunctionLike"
+  mapM runAxiomRow $ categoryAxioms <> comonadAxioms <> functionLikeAxioms

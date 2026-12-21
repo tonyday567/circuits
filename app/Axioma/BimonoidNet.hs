@@ -21,14 +21,14 @@ module Axioma.BimonoidNet
   )
 where
 
-import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, checkAxiom)
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Bimonoid (Bimonoid, Copy (..), CopyDiscard, Dagger (..), Discard (..), Merge (..), MergeZero, Zero (..), dagger)
 import Circuit.Category (Category (..), (.>))
 import Circuit.Net (Net, copyNet, discardNet, mergeNet, parNet, zeroNet)
 import Circuit.Syntax (Layer (..), Syntax (..), bind, run)
 import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor)
 import Circuit.Traced (Assoc (..))
-import Control.Monad (when)
 import Data.List (foldl')
 import Prelude hiding (id, (.))
 
@@ -268,7 +268,7 @@ bimonoidNetAxioms =
     assert "CopyDiscard, MergeZero, and Bimonoid bundles are satisfiable and usable" bimonoidBundleOk
   ]
 
-bimonoidNetTopic :: Verbosity -> IO [Bool]
-bimonoidNetTopic verbosity = do
-  when (verbosity == Axioms) $ putStrLn "Bimonoid net oracles"
-  mapM (checkAxiom verbosity) bimonoidNetAxioms
+bimonoidNetTopic :: IO [Bool]
+bimonoidNetTopic = do
+  putStrLn "Bimonoid net oracles"
+  mapM runAxiomRow bimonoidNetAxioms
