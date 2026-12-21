@@ -8,7 +8,7 @@ where
 
 import Circuit.Axioma.Test (Axiom, Verbosity (..), assert, assertIO, checkAxiom)
 import Circuit.Category (K (..), runK, (.>))
-import Circuit.Channel (Body, Channel (..), Lens, Moore, Step (..), bodyAsStep, dropCh, foldAsStep, foldM, lens, lensAsStep, scanAsStep, scanM, scanM_, seed, stepAsKnot, tape)
+import Circuit.Channel (Body, Channel (..), Lens, Moore, Step (..), bodyAsStep, dropCh, foldAsStep, foldM, lens, lensAsStep, scanAsStep, scanM, scanM_, seed, stepAsKnot, swapLanes, tape)
 import Circuit.Syntax (run)
 import Circuit.Tensor (Const (..))
 import Circuit.Traced (trace)
@@ -211,6 +211,24 @@ scanMPostOnly =
     && scanM_ 0 sumMachine [1, 2, 3] == [1, 3, 6]
     && scanM_ 0 sumMachine [1, 2, 3, 4] == [1, 3, 6, 10]
 
+-- * Lane symmetry witnesses
+
+-- | swapLanes is an involution, and the lane choice is real: the same arrow
+-- Body-factorises in one orientation and transposes in the other.
+laneSwap :: Bool
+laneSwap =
+  f (2, 3) == (5, 0)
+    && swapped (3, 2) == (0, 5)
+    && roundTrip (2, 3) == (5, 0)
+    && bodyF (2, 3) == (5, 0)
+  where
+    step0 = Step (\(s, i) -> (s + i, 0))
+    Step f = step0 :: Step (,) (,) Int Int (->) Int Int
+    Step swapped = swapLanes step0 :: Step (,) (,) Int Int (->) Int Int
+    Step roundTrip = swapLanes (swapLanes step0) :: Step (,) (,) Int Int (->) Int Int
+    body = Channel (uncurry (+)) (\m -> (m :: Int, 0 :: Int)) :: Body (,) (,) Int Int (->) Int Int
+    Step bodyF = bodyAsStep body
+
 -- * Runner primitive witnesses
 
 runClosed :: Step (,) (,) () () (->) a b -> a -> b
@@ -379,6 +397,7 @@ machineAxioms =
     assert "tape, seed, and dropCh act on the channel and eliminate it at the unit" runnerPrimitives,
     assert "scanAsStep and foldAsStep agree with scanM and foldM (including empty input)" closedRunnerAgreement,
     assert "tape threads the shared channel: composition gives [1,2,3], reseeding gives [3,3,3]" tapeSharedPaired,
+    assert "swapLanes is an involution and only one lane choice Body-factorises f" laneSwap,
     assert "a link slides between commit and emit without changing fusion" linkSliding,
     assertIO "emit repeats without running commit" repeatedEmission,
     assert "a general channel permits emit before commit where its interfaces align" emitBeforeCommit,

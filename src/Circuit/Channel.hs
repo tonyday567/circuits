@@ -1,56 +1,91 @@
 {-# LANGUAGE ExistentialQuantification #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
--- | Channels: open two-lane morphisms, separated and fused.
+-- | Channels: open two-lane morphisms, unfused and fused.
 --
--- Different computational stories — parsing, effects, machines, delimited
--- continuations, state — are usually treated as different things. Here they
--- are all the same: a circuit is a bit like a cylon; it has a channel and a
--- plan.
---
--- A /channel/ is the open two-lane body
+-- A @Step@ is a two-lane arrow
 --
 -- > arr (t ch i) (t' ch' o)
 --
--- where one lane carries the pre/post channel @ch@\/@ch'@ and the other
--- carries the input/output interface @i@\/@o@ — the channel and the plan. The
--- body is open: seeding, observation, elimination, feedback, and tape iteration
--- belong to packagings and runners, not to the body itself.
+-- where one lane carries @ch@\/@ch'@ and the other carries @i@\/@o@. At the
+-- pair/function corner one transition is @(ch, i) -> (ch', o)@. A @Step@ has
+-- two lanes, and does not yet say which one is the channel.
 --
--- A 'Mealy' machine is a state arrow: one transition from channel and input
--- to channel and output. A 'Moore' machine is an unfused @Step@: its commit
--- and emit legs stay separate, with observation reading the current channel
--- alone. Mealy and Moore are the same two-lane body under different
--- factorisations; tensors and @Channel@ are our guess at a pleasant API for
--- letting them meet. Pretty much everything — parsing, effects, machines,
--- delimited continuations and state — can be expressed as this lazy-knot
--- tying: the body supplies the open transition, and the runner ties the
--- knot, supplies the seed or tape, and decides what is observed.
+-- For a symmetric tensor the lanes are related by 'braid' on both sides:
+-- swapping them is an involution on the raw arrow ('swapLanes'), and
+-- Step-only operations transpose along it. At @(,)@ the symmetry is literal:
+-- @Step (,) (,) ch ch' (->) i o@ is @(ch, i) -> (ch', o)@, and swapping gives
+-- @(i, ch) -> (o, ch')@.
 --
--- The representations name what they preserve:
+-- Unfusing breaks that symmetry. A factorisation into legs names one lane as
+-- the channel, and whether a step factors at all depends on which lane is
+-- named. With @f = Step (\(s, i) -> (s + i, 0))@, the first lane is a
+-- channel: @f@ factors through 'Body' as
+-- @Channel (\(s, i) -> s + i) (\m -> (m, 0))@. The transposed arrow has no
+-- 'Body' factorisation with the other lane as channel: 'Body' forces the
+-- output channel to equal the commit output (@0@ here), and an @emit@ from
+-- @0@ cannot produce @s + i@. 'Lens' likewise cannot observe @s + i@ from the
+-- old first lane alone.
 --
--- * @Channel@ is the separated form: independent 'commit' and 'emit' legs
---   with their own channel positions.
--- * @Step@ is the fused form of the same two-lane body, one arrow
---   @arr (t ch i) (t' ch' o)@. 'stepAsKnot' hides its diagonal channel as a
---   @Knot@ without changing the underlying arrow.
--- * 'Mealy' is the fused @Step@ machine alias. 'Moore' is the recurrent
---   separated alias @Channel t (,) ch ch ch () arr i o@; 'Poles' is the
---   memoryless @(Const, Const)@ @Channel@ alias.
--- * 'Body' is the diagonal open-transition alias; 'Lens' is the off-diagonal
---   alias and hosts the function-corner helpers 'lens', 'uniformLens',
---   'applyLens', and 'composeLens'. @Optic@ and @Pro@ expose residual and
---   serial leg factorisations.
--- * @Knot@ hides the feedback channel existentially; "Circuit.Net" and
---   "Circuit.Trace" keep static wiring inspectable (@Net@, @FreeTrace@);
---   "Circuit.Hyper" is the final continuation encoding.
+-- Hiding a lane existentially in a @Knot@ ('stepAsKnot') and cutting it to
+-- @Const@ ('proAsStep') are the same choice made by elimination: a one-way
+-- door that forgets the lane and its capability. The hidden channel type is
+-- not recoverable, and an external runner can no longer seed or observe that
+-- channel directly. What remains differs: @Knot@ keeps one feedback knot over
+-- the hidden channel, while @Const@ makes the channel position phantom and
+-- keeps only the payload.
 --
--- Fused and separated channels share the two-lane body and its structural
--- wiring; the separated form additionally exposes its legs for independent
--- use. Hiding changes capabilities: once @Knot@ has hidden a channel, an
--- external runner cannot seed or observe that channel directly. 'stepAsKnot'
--- is total and lossless at the body level; there is no general inverse
--- because the hidden channel type is not recoverable.
+-- So the channel is not a property of the arrow; it is the lane you chose when
+-- you unfused it. The channel and the plan are one open body: seeding,
+-- observation, elimination, feedback, and tape iteration belong to packagings
+-- and runners, not to the body itself.
+--
+-- The factorisations name a lane and trade capability:
+--
+-- * 'Body' names the diagonal lane, @Channel t t' old new new new arr i o@:
+--   commit produces the fresh channel that emit reads. Gain: one open
+--   transition with a reusable state. Loss: commit and emit share the
+--   channel boundary, so the legs cannot be observed independently.
+-- * 'Lens' names the off-diagonal lane, @Channel (,) (,) ch ch' ch () arr i o@:
+--   update produces @ch'@ from @(ch, i)@ while the view observes the old @ch@
+--   and eliminates the emitted channel at @()@. Gain: a get/put pair on the
+--   old state, with the function-corner helpers 'lens', 'uniformLens',
+--   'applyLens', and 'composeLens'. Loss: the view cannot see the fresh
+--   channel or the next input.
+-- * 'Moore' names the recurrent diagonal lane,
+--   @Channel t (,) ch ch ch () arr i o@: output depends on the current
+--   channel alone, and commit and emit legs stay separate. 'Mealy' is the
+--   fused @Step@ machine alias; 'Poles' is the memoryless @(Const, Const)@
+--   @Channel@ alias. Gain: separated legs and a recurrent channel; loss: the
+--   output cannot depend on the input as it can in a 'Mealy' step.
+-- * @Optic@ names an existential residual lane: focus produces the output and
+--   a residual @r@, and rebuild consumes that residual with the input. Gain:
+--   factorisations related by sliding an arrow across the residual have the
+--   same fused arrow. Loss: the residual is hidden rather than a named
+--   channel.
+-- * @Pro@ names a serial lane: @pre@ reads @(ch, i)@ to @ch@, @pmap@
+--   navigates @ch -> ch'@, and @post@ emits @o@ after the navigation,
+--   eliminating the output channel at @Const@. Gain: explicit composable
+--   navigation. Loss: the channel is cut at @Const@, so a @Pro@-built step
+--   is not iterable as an open channel.
+--
+-- "Circuit.Net" and "Circuit.Trace" keep static wiring inspectable (@Net@,
+-- @FreeTrace@); "Circuit.Hyper" is the final continuation encoding, kept as
+-- a compact boundary statement rather than a workhorse.
+--
+-- Parsing lives in the companion package
+-- <https://github.com/tonyday567/circuits-parser> (circuits-parser), where a
+-- parser is another two-lane step:
+--
+-- > newtype Parser m f s a = Parser { unParser :: Step (,) (,) f f (K m) () (These a f) }
+--
+-- and running one is ordinary:
+--
+-- > runParserIdentity (char 'a') "abc"
+-- > These 'a' "bc"
+--
+-- The channel lane @f@ carries the remaining input and the interface lane
+-- carries the result.
 --
 -- Runners supply different semantics for the same body. The runner primitives
 -- are channel maps and eliminators: 'tape' maps a step over a traversable tape
@@ -98,6 +133,7 @@ module Circuit.Channel
     Mealy,
     Moore,
     Step (..),
+    swapLanes,
     stepAsKnot,
     bodyAsStep,
     glue,
@@ -584,6 +620,20 @@ instance (Category arr) => Category (Step t t ch ch arr) where
   (.) :: forall a b c. Step t t ch ch arr b c -> Step t t ch ch arr a b -> Step t t ch ch arr a c
   Step g . Step f = Step (g . f)
   {-# INLINE (.) #-}
+
+-- | Swap the two lanes of a @Step@ using 'braid' on both sides.
+--
+-- This is the lane symmetry that unfusing breaks: the swapped step is the
+-- same raw arrow with the channel and interface exchanged. The swap is an
+-- involution.
+--
+-- >>> let f = Step (\(s, i) -> (s + i, 0)) :: Step (,) (,) Int Int (->) Int Int
+-- >>> case swapLanes f of Step g -> g (3, 2)
+-- (0,5)
+-- >>> case swapLanes (swapLanes f) of Step g -> g (2, 3)
+-- (5,0)
+swapLanes :: (Symmetric t arr) => Step t t ch ch' arr i o -> Step t t i o arr ch ch'
+swapLanes (Step f) = Step (braid . f . braid)
 
 -- | The separated channel representation: a commit leg and an emit leg with
 -- independent channel positions. Composition is available only when an
