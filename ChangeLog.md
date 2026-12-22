@@ -89,10 +89,12 @@ tensor structure, and channel-based machines.
   `composeLens` move into `Circuit.Channel` and keep Channel's `ch ch' i o`
   order: `Lens s t (->) i o` is an update `(s, i) -> t` and a view
   `s -> ((), o)`.
-- `Circuit.Linear` adds `Par` / `Bot`, affine distributors and `mix`, the
-  internal-hom `Hom` / `HomT` with `curryH` / `uncurryH` and explicit
-  `evalLinear`, and the exponential/bang families. `Circuit.Shared` adds
-  scheduled shared-channel fusion, transcripts, and `SharedTrace` syntax.
+- The linear-logic fragment is demoted: `Circuit.Linear` (with its axioms and
+  the `linear` topic) is removed, and the `Bot` type family moves to
+  `Circuit.Tensor` where `circuits-chu` instantiates it. The module is
+  archived at `storage/coffee-cards/circuits-linear-ambition.md`.
+  `Circuit.Shared` adds scheduled shared-channel fusion, transcripts, and
+  `SharedTrace` syntax.
 - `Circuit.Uncons` provides coinductive `Stream` and the `Uncons`, `Cons`, and
   `Snoc` classes. `Circuit.Post` provides generic posts, open-post replies,
   ancestry, and stamp-polymorphic post graphs (`PostGraph stamp name p`,
