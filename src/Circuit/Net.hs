@@ -31,39 +31,11 @@
 --   rows become opaque lifted arrows, and 'eval' folds it there. For a
 --   concrete @n@, @'run' n == 'eval' ('asFreeTrace' n)@.
 --
--- The module hosts the whole widen chain.  The symmetric-monoidal layer
--- (@SigPar@, @SigSwap@, the 'SMC' syntax and its 'daggerSMC') is
--- the layer on top of the generic free-construction substrate in
--- "Circuit.Syntax"; 'Net' extends it with structural rows for the bimonoid
--- operations: copy, discard, addition, and zero. 'FreeTrace' retains 'Lift'
--- arrows, sequential composition, and nested 'trace' syntax; it is not
--- normalised to one loop. 'Net' keeps the wiring inspectable — wiring you can
--- read backwards — whereas @Knot@ is the one-loop normal form over a
--- base-arrow body.
---
--- The bimonoid rows are the dagger's fixed structure: they live in
--- "Circuit.Bimonoid" alongside the @Dagger@ type. The dagger of a diamond
--- is the mirror image of the wiring, but 'Net' itself carries no dagger
--- mirror; 'Dagger' in "Circuit.Bimonoid" supplies the pair-swap along with
--- its bimonoid interlock instances.
---
--- @
--- Free = Lift + Compose
--- SMC  = Free + Par + Swap
--- Net  = SMC + Copy + Discard + Plus + Zero
--- @
---
--- 'Net' is a usable free syntax: the structural classes ('Unital', 'Assoc',
--- 'SemiTensor', 'Tensor', 'Symmetric', and the bimonoid 'Copy' / 'Discard' /
--- 'Merge' / 'Zero') have instances on @Net w arr@ lifted from the base
--- arrow @arr@, and the row constructors ('copyNet', 'discardNet',
--- 'mergeNet', 'zeroNet', 'parNet', 'swapNet') write one row each.
--- 'SMC' and 'FreeTrace' also carry 'Layer' instances; see 'Circuit.Syntax'
--- for the @bind unit@ caveat.
---
--- 'run' on a concrete @Net w arr@ term interprets it to a plain @arr@
--- arrow; 'asFreeTrace' reinterprets the structural rows into the free traced
--- syntax ('FreeTrace'; bimonoid rows become opaque lifted arrows).
+-- The structural classes have instances on @Net w arr@ lifted from @arr@, so a
+-- term can be built with 'tensor', 'braid', 'copy', 'discard', 'merge' and
+-- 'zero' directly, or with the row constructors below. How the rows are
+-- represented is described under "Representation"; reading the module does
+-- not depend on it.
 module Circuit.Net
   ( -- * Net
     Net,
@@ -128,6 +100,30 @@ import Prelude hiding (id, (.))
 -- >>> import Circuit.Syntax (Syntax (Lift), bind, eval, evalInto, run)
 -- >>> import Circuit.Category ((.), (.>))
 -- >>> import Prelude hiding (id, (.))
+
+-- * Representation
+
+-- 'Net' is the free syntax over a seven-way signature sum:
+--
+-- @
+-- Free = Lift + Compose
+-- SMC  = Free + Par + Swap
+-- Net  = SMC + Copy + Discard + Merge + Zero
+-- @
+--
+-- 'Net' keeps the wiring inspectable — wiring you can read backwards —
+-- whereas @Knot@ is the one-loop normal form over a base-arrow body.
+-- 'FreeTrace' retains 'Lift', sequential composition and nested 'trace'
+-- syntax; it is not normalised to one loop.
+--
+-- The bimonoid rows are the dagger's fixed structure: they live in
+-- "Circuit.Bimonoid" alongside the @Dagger@ type. The dagger of a diamond is
+-- the mirror image of the wiring, but 'Net' carries no dagger mirror;
+-- 'Dagger' in "Circuit.Bimonoid" supplies the pair-swap along with its
+-- bimonoid interlock instances.
+--
+-- 'SMC', 'Net' and 'FreeTrace' carry 'Layer' instances; see "Circuit.Syntax"
+-- for the @bind unit@ caveat.
 
 -- * Symmetric-monoidal layer
 

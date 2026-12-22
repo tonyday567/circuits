@@ -19,14 +19,16 @@
 -- read them. This file is the plain one: one GADT constructor per wiring row,
 -- one interpreter per target arrow, and a 'widen' that walks the term.
 --
--- The tax, counted on this file:
+-- The tax, counted on this file (175 lines, against 466 for Circuit.Net):
 --
--- * 175 lines in total: 8 row constructors, 10 instances (all one-line
---   bodies), 4 extra SMC constructors for 'widenP' to walk;
+-- * lines per row: one line for the constructor, two for its class instance,
+--   one for its 'runP' clause — four lines a row, 32 lines for the eight rows;
+--   the four SMC constructors for 'widenP' add another 4;
 -- * 'runP' is 8 equations and needs @Tensor w arr@ + @Symmetric w arr@, with
---   9 @\@w@/@\@arr@-style applications because the tensor is not injective
---   from @Unit w@; the bimonoid dictionaries themselves come from the
---   constructors, so they cost nothing at run time;
+--   nine @\@w@/@\@arr@ applications because the tensor is not injective from
+--   @Unit w@ — this is where the plain form pays its inference tax, not in
+--   GADT refinement, which does see @Unit@; the bimonoid dictionaries come
+--   from the constructors, so they cost nothing at run time;
 -- * a second target (here 'FreeTrace', see 'asFreeTraceP') is a second
 --   interpreter, and 'toKnot' would be a third — where the signature-sum form
 --   reads all three as one 'evalInto' at different targets;
@@ -40,19 +42,19 @@ module Main (main) where
 
 import Circuit.Bimonoid (Copy (..), Discard (..), Merge (..), Zero (..))
 import Circuit.Category (Category (..))
-import Data.Kind (Type)
 import Circuit.Knot (FreeTrace)
-import Circuit.Net qualified as Real
+import qualified Circuit.Net as Real
 import Circuit.Syntax (Layer (..), Syntax (..), eval)
-import Circuit.Trace (Assoc (..))
 import Circuit.Tensor
   ( SemiTensor (..),
     Symmetric (..),
     Tensor,
+    Unit,
     Unital (..),
     tensor,
-    Unit,
   )
+import Circuit.Trace (Assoc (..))
+import Data.Kind (Type)
 import Prelude hiding (id, (.))
 
 -- * The plain rows
@@ -167,6 +169,7 @@ main = do
       | otherwise = error (name <> ": plain " <> show a <> " /= syntax-sum " <> show b)
 
 -- * The acceptance test for flipping the decision
+
 --
 -- Switch to the plain form only when an operation must *inspect* term
 -- structure for something the target's instances cannot produce — a copy
