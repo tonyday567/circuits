@@ -6,7 +6,7 @@ module Main (main) where
 
 import Circuit.Bimonoid (Copy (..), Dagger (..), Discard (..), Merge (..), Zero (..), dagger)
 import Circuit.Category (id, (.), (.>))
-import Circuit.Channel (Channel (..), Moore, Step (..), fold, foldM, scan, scanM)
+import Circuit.Channel (Channel (..), Moore, Step (..), fold, scan)
 import Circuit.Hyper (Hyper, HyperA (..), encode, observe, runHyper)
 import Circuit.Knot (FreeTrace, Knot (..))
 import Circuit.Net (Net, asFreeTrace, copyNet, mergeNet, parNet)
@@ -52,15 +52,15 @@ main = do
       rightFirst = Schedule (\s -> (s, Both RightFirst))
       netCopy = copyNet :: Net (,) (->) Int (Int, Int)
 
-  assertEqual "readme counter scanM" (scanM 0 counter [1, 2, 3]) [0, 1, 3, 6]
-  assertEqual "readme counter foldM" (foldM 0 counter [1, 2, 3]) 6
-  assertEqual "readme counter empty scanM" (scanM 0 counter []) [0]
-  assertEqual "readme counter empty foldM" (foldM 0 counter []) 0
+  assertEqual "readme counter scan" (scan 0 counter [1, 2, 3]) [0, 1, 3, 6]
+  assertEqual "readme counter fold" (fold 0 counter [1, 2, 3]) 6
+  assertEqual "readme counter empty scan" (scan 0 counter []) [0]
+  assertEqual "readme counter empty fold" (fold 0 counter []) 0
   assertEqual "Haddock counter scan" (scan 0 counter [1, 1, 1]) [0, 1, 2, 3]
   assertEqual "Haddock counter fold" (fold 0 counter [1, 1, 1]) 3
   assertEqual
-    "readme window scanM"
-    (scanM [] window [1, 2, 3, 4])
+    "readme window scan"
+    (scan [] window [1, 2, 3, 4])
     [[], [1], [2, 1], [3, 2, 1], [4, 3, 2]]
   assertEqual "readme window trace" (trace win 7) [7, 7, 7]
   assertEqual "readme window knot" (run (Knot win) 7) [7, 7, 7]
@@ -75,10 +75,11 @@ main = do
     ((braid .> outerSwap .> assoc') ((1, 2), 3 :: Int) :: ((Int, Int), Int))
     ((1, 3), 2)
   assertEqual "readme encode/observe" (observe encoded 41) 42
-  assertEqual "SKILL counter scanM" (scanM 0 counter [1, 1, 1]) [0, 1, 2, 3]
-  assertEqual "SKILL counter foldM" (foldM 0 counter [1, 1, 1]) 3
-  assertEqual "SKILL counter empty scanM" (scanM 0 counter []) [0]
-  assertEqual "SKILL window scanM" (scanM [] window [1, 2, 3, 4]) [[], [1], [2, 1], [3, 2, 1], [4, 3, 2]]
+  assertEqual "SKILL counter scan" (scan 0 counter [1, 1, 1]) [0, 1, 2, 3]
+  assertEqual "SKILL counter fold" (fold 0 counter [1, 1, 1]) 3
+  assertEqual "SKILL counter empty scan" (scan 0 counter []) [0]
+  assertEqual "SKILL counter post-only scan" (drop 1 (scan 0 counter [1, 1, 1])) [1, 2, 3]
+  assertEqual "SKILL window scan" (scan [] window [1, 2, 3, 4]) [[], [1], [2, 1], [3, 2, 1], [4, 3, 2]]
   assertEqual "SKILL window trace" (trace win 7) [7, 7, 7]
   assertEqual "SKILL knot run" (run knot ()) [0, 0, 0]
   assertEqual "SKILL tensor" (tensor ((+ 1) :: Int -> Int) ((* 2) :: Int -> Int) (3, 4)) (4, 8)
