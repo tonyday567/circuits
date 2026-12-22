@@ -6,12 +6,11 @@
 -- with an empty tail, a stream never reports @This@ or @That@, and
 -- Cons/Snoc round trips agree with the list order.
 --
--- The tape witnesses carry the runner's Lens-shaped reading: the machine loop
--- over an observable container is the standard traversal, so @tape@ (which is
--- @mapAccumL@), @mapAccumL@ itself, @traverse@ in @State@ and a recursion over
--- @uncons@ all agree on empty, singleton and multi-element lists. The
--- @This@/@That@/@These@ boundary contract is pinned by its own witness, on a
--- representation that exposes the final token.
+-- The @This@/@That@/@These@ boundary contract is pinned here on a
+-- representation that exposes the final token. The tape loop — @tape@,
+-- @mapAccumL@, @traverse@ in @State@ and an @uncons@ recursion agreeing — is
+-- not an axiom: it lives in @circuits-examples@ as @example-turtles@, and the
+-- @tape@ haddock carries the rule.
 module Axioma.Uncons
   ( unconsTopic,
   )
@@ -19,11 +18,8 @@ where
 
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert)
-import Circuit.Channel (Step (..), tape)
 import Circuit.Uncons
-import Control.Monad.Trans.State.Strict (runState, state)
 import Data.These (These (..))
-import Data.Traversable (mapAccumL)
 
 -- | List observation boundaries: empty, singleton, and multi-token.
 listUnconsOk :: Bool
@@ -88,10 +84,10 @@ consSnocRoundTripOk =
           These c rest -> c : go rest
           This c -> [c]
 
--- * The tape witnesses: the loop, its normal form, and the boundary
+-- * The These boundary contract, read by a small uncons-driven tape
 
--- | A step whose channel and output differ, so a lost channel or an
--- out-of-order output changes the comparison.
+-- | A step whose channel and output differ, so a dropped or repeated
+-- observation changes the comparison.
 stepPair :: (Int, Int) -> (Int, Int)
 stepPair (c, i) = (c + i, c * 10 + i)
 
@@ -102,6 +98,8 @@ stepF = curry stepPair
 -- step once per observed token, keeping the outputs in order. There is no
 -- 'Traversable' constraint — the container only has to be observable, and the
 -- outputs are collected as a list rather than rebuilt in the input's shape.
+-- Its agreement with 'tape' and 'mapAccumL' is the @circuits-examples@
+-- @example-turtles@ witness, not an axiom row here.
 tapeU :: (Uncons f i) => (ch -> i -> (ch, o)) -> ch -> f -> (ch, [o])
 tapeU f ch0 s0 = go ch0 s0 []
   where
@@ -114,36 +112,6 @@ tapeU f ch0 s0 = go ch0 s0 []
     emit ch i acc =
       let (ch', o) = f ch i
        in (ch', reverse (o : acc))
-
--- | The three list presentations of one loop: 'tape' (which is 'mapAccumL' on a
--- traversable tape), 'mapAccumL' itself, and 'traverse' in 'State'.
-tapeOf :: [Int] -> (Int, [Int])
-tapeOf xs = case tape (Step stepPair) of Step g -> g (0, xs)
-
-accumulated :: [Int] -> (Int, [Int])
-accumulated xs = mapAccumL stepF 0 xs
-
-inState :: [Int] -> (Int, [Int])
-inState xs = swap (runState (traverse stepAction xs) 0)
-  where
-    -- 'state' takes the output first and the fresh channel second, and
-    -- 'runState' returns them in the same order — the one place this traversal's
-    -- pair order differs from 'mapAccumL'.
-    stepAction i = state (\c -> let (c', o) = stepF c i in (o, c'))
-    swap (os, c) = (c, os)
-
--- | Empty, singleton and two multi-element tapes: the uncons recursion, the
--- 'mapAccumL' loop and the 'State' traversal agree on the final channel and on
--- every output, and the concrete numbers pin state threading and output order.
-tapeAgreesOk :: Bool
-tapeAgreesOk =
-  all
-    (\xs -> tapeOf xs == accumulated xs && tapeOf xs == inState xs && tapeOf xs == tapeU stepF 0 xs)
-    [[], [7], [1, 2, 3], [4, 5, 6, 7]]
-    && tapeOf [] == (0, [])
-    && tapeOf [7] == (7, [7])
-    && tapeOf [1, 2, 3] == (6, [1, 12, 33])
-    && tapeOf [4, 5, 6, 7] == (22, [4, 45, 96, 157])
 
 -- | A tape that exposes its final observation, so both ends of the boundary are
 -- reachable; a list never reports @This@, leaving exhaustion to the next
@@ -183,7 +151,6 @@ unconsAxioms =
     assert "Cons prepends from a right fold and consNil is its identity" consOk,
     assert "Snoc appends from a left fold and snocNil is its identity" snocOk,
     assert "Cons and Snoc construct the same list and Uncons observes it back" consSnocRoundTripOk,
-    assert "tapeU (uncons recursion) equals tape and mapAccumL on empty, singleton and multi-element lists, and all three are traverse in State" tapeAgreesOk,
     assert "uncons boundary: That stops, This emits the final token and stops, These emits then continues" boundaryOk
   ]
 

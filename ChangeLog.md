@@ -68,7 +68,7 @@ tensor structure, and channel-based machines.
   input, fused-only, not a `Traversable` instance of `Channel`) without
   exporting either. `tape`'s docs carry the normal form: a step is a `State`
   action, so `mapAccumL` or `traverse` in `State` is the industry spelling,
-  witnessed against the `Uncons` recursion in `Axioma.Uncons`.
+  witnessed in `circuits-examples` as `example-turtles`.
 - `Circuit.Channel` exports one conversion, `fuse` (`Body` to `Step`,
   `emit . commit`), and documents it as forgetful: a step need not factor as a
   body and a body that does may factor many ways. `glue`'s square,
