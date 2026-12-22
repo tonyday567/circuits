@@ -19,9 +19,10 @@
 -- @(i, ch) -> (o, ch')@.
 --
 -- Unfusing breaks that symmetry. A factorisation into legs names one lane as
--- the channel, and whether a step factors at all depends on which lane is
--- named. With @f = Step (\(s, i) -> (s + i, 0))@, the first lane is a
--- channel: @f@ factors through 'Body' as
+-- the fresh channel, and whether a step factors that way depends on which lane
+-- is named; the padded body, whose fresh channel is the whole input package,
+-- exists for every step. With @f = Step (\(s, i) -> (s + i, 0))@, the first
+-- lane is a channel: @f@ factors through 'Body' as
 -- @Channel (\(s, i) -> s + i) (\m -> (m, 0))@. The transposed arrow has no
 -- 'Body' factorisation with the other lane as channel: 'Body' forces the
 -- output channel to equal the commit output (@0@ here), and an @emit@ from
@@ -578,11 +579,12 @@ import Prelude hiding (id, init, (.))
 --
 -- * Every step can be paired with a seed; that asks nothing of the
 --   underlying morphism.
--- * A step fuses from a 'Circuit.Channel.Body' iff it is
---   Moore-disciplined: the output reads the fresh channel only, so the
---   step factors as @f x = (k x, e (k x))@. The shift register
---   @\\(s, i) -> (i, s)@ fails here — its output reads the stale
---   channel.
+-- * A step fuses from a channel-preserving 'Circuit.Channel.Body' iff it is
+--   Moore-disciplined: the fresh channel is the one it read, and the output
+--   reads that channel only, so the step factors as
+--   @f x = (k x, e (k x))@. The shift register @\\(s, i) -> (i, s)@ fails
+--   here — its output reads the stale channel. Every step still fuses from the
+--   padded body, whose fresh channel is the whole input package (@unfuse@).
 -- * At @(,)@ 'Circuit.Trace.trace' always defines the lazy recursive value
 --   @let ~(acc, out) = f (acc, x) in out@. Productivity is demanded only on
 --   the output's demand path: demanding the output must not require the
@@ -727,13 +729,25 @@ type Moore t ch arr i o = Channel t (,) ch ch ch ch arr i o
 -- their inputs, constraints, and result tensors differ; none of them is a
 -- factorisation law, and only this one has external callers.
 --
--- 'fuse' is forgetful. Every body has a fused step, but a step need not have
--- a body factorisation: @fuse@ composes the legs, so it only reaches steps
--- that are Moore-disciplined — the output reads the fresh channel alone, as
--- @f x = (k x, e (k x))@. A shift register @\(s, i) -> (i, s)@ reads the
--- stale channel and does not factor. Nor is a factorisation unique: bodies
--- that slide an arrow across the emit/commit boundary, or cut a wider body,
--- fuse to the same step.
+-- 'fuse' is surjective but not injective. Every step has a body: @unfuse@
+-- pads it — commit the identity on the two-lane input, emit the step — and
+-- @fuse (unfuse s) = s@. What a step may lack is a *channel-preserving*
+-- factorisation, a body whose fresh channel is the channel it read: @fuse@
+-- composes the legs, so such a body yields a step that reads the fresh channel
+-- alone, @f x = (k x, e (k x))@. A shift register @\(s, i) -> (i, s)@ reads
+-- the stale channel and has no factorisation of that shape; its body is the
+-- one @unfuse@ gives, whose fresh channel is the whole input package
+-- @t ch i@, so a shift register's fibre is empty only after 'Body' is narrowed
+-- to channel-preserving bodies. Nor is a factorisation unique: bodies that
+-- slide an arrow across the emit/commit boundary, or cut a wider body, fuse to
+-- the same step.
+--
+-- >>> let shift = Step (\(s, i) -> (i, s)) :: Step (,) (,) Int Int (->) Int Int
+-- >>> let padded = Channel id (\(s, i) -> (i, s)) :: Channel (,) (,) Int (Int, Int) (Int, Int) Int (->) Int Int
+-- >>> case padded of Channel k p -> (k (3, 4), p (3, 4))
+-- ((3,4),(4,3))
+-- >>> case fuse padded of Step f -> f (3, 4)
+-- (4,3)
 --
 -- Two bodies meet at a middle channel through their shared @emit .> commit@
 -- boundary (@glue@), and fusion turns that assembly into 'Category'
@@ -753,8 +767,12 @@ fuse (Channel k p) = Step (p . k)
 -- | Present a step as a channel by padding: commit is the identity on the
 -- two-lane input and emit is the step itself, so the body's fresh channel is
 -- the whole input package @t ch i@. 'fuse' recovers the step,
--- @fuse (unfuse s) = s@; the padding is not a factorisation of interest, but
--- it names the channel slots a step leaves implicit and lets the runner
+-- @fuse (unfuse s) = s@. This is the body every step has, so 'fuse' is
+-- surjective; it is not a channel-preserving factorisation, because the fresh
+-- channel is the input package rather than @ch@. Padding is stable under
+-- repetition — @prei@ is left alone and @posti@/@preo@ become @t prei i@ — so
+-- a second pad has the same type and the same legs. Its job in the API is to
+-- name the channel slots a step leaves implicit, which lets the runner
 -- primitives be stated on 'Channel' and specialised to 'Step' as corollaries.
 unfuse :: (Category arr) => Step t t' ch ch' arr i o -> Channel t t' ch (t ch i) (t ch i) ch' arr i o
 unfuse (Step f) = Channel id f

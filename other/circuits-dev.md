@@ -9,7 +9,7 @@ step ⟜ begin with the open two-lane, two-ended body `arr (t ch i) (t' ch' o)`
 channel ⟜ `Channel t t' prei posti preo posto arr i o` exposes separated `commit` and `emit` legs with independent positions
   ⟜ commit maps a pre-channel and input to a post-channel; emit maps a pre-output channel to a post-output channel and output; no order is imposed between them
   ⟜ seeding, observation, elimination, feedback and tape iteration belong to packagings and runners rather than the body
-  ⟜ `Body t t' ch ch' arr i o` is the diagonal fresh-channel corner `Channel t t' ch ch' ch' ch' arr i o`; `fuse` composes commit then emit so output observes the fresh channel. Fusion is forgetful: a step need not factor as a body, and one that does may factor many ways. The other corners (a lens by fanout, an optic through a residual, a pro at `Const`) route the same fused `Step` differently and live as axioma witnesses, not exports
+  ⟜ `Body t t' ch ch' arr i o` is the diagonal fresh-channel corner `Channel t t' ch ch' ch' ch' arr i o`; `fuse` composes commit then emit so output observes the fresh channel. Fusion is a retraction onto steps: `unfuse` pads every step into a body whose fresh channel is the whole input `t ch i`, so `fuse` is surjective but not injective, and what a step may lack is a channel-preserving factorisation rather than a body. The other corners (a lens by fanout, an optic through a residual, a pro at `Const`) route the same fused `Step` differently and live as axioma witnesses, not exports
   ⟜ bodies assemble through the shared emit/commit boundary (`glue`); it is assembly, not `Category` composition, and the square `fuse (glue b1 b2) = fuse b1 .> fuse b2` is theory checked in the axioma app
 
 names ⟜ use the representation names precisely

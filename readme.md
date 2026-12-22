@@ -240,8 +240,10 @@ Core representations:
   diagonal `Category` composes on one shared channel.
 - `Body` (`Circuit.Channel`) — the diagonal `Channel` alias where commit
   produces the fresh channel that emit consumes and returns; `fuse = emit .
-  commit` is the one exported body-to-step conversion, forgetful in both
-  directions (not every step factors; a step that does may factor many ways).
+  commit` is the one exported body-to-step conversion. It is a retraction:
+  `unfuse` pads any step into a body whose fresh channel is the step's whole
+  input, so `fuse` is surjective but not injective, and what a step may lack is
+  a channel-preserving factorisation rather than a body.
   Bodies assemble through their shared emit/commit boundary (`glue`), and the
   square `fuse (glue b1 b2) = fuse b1 .> fuse b2` is theory kept with its
   witnesses in the axioma app.

@@ -70,8 +70,10 @@ tensor structure, and channel-based machines.
   action, so `mapAccumL` or `traverse` in `State` is the industry spelling,
   witnessed in `circuits-examples` as `example-turtles`.
 - `Circuit.Channel` exports one conversion, `fuse` (`Body` to `Step`,
-  `emit . commit`), and documents it as forgetful: a step need not factor as a
-  body and a body that does may factor many ways. `glue`'s square,
+  `emit . commit`), and documents the retraction: `unfuse` pads every step into
+  a body whose fresh channel is the whole input, so `fuse` is surjective but not
+  injective, and what a step may lack is a channel-preserving factorisation, not
+  a body. `glue`'s square,
   `fuse (glue b1 b2) = fuse b1 .> fuse b2`, is Haddock theory. The other
   corners (`lensAsStep`, `opticAsStep`, `proAsStep`, `stepAsKnot`), the lane
   swap, and the closed `scanM`/`foldM` steps moved into the axioma app as
