@@ -69,10 +69,10 @@ It does not impose an order between them. The important packagings are:
 
 - `Body` identifies the channel produced by `commit` with the channel consumed
   and returned by `emit`; `fuse` composes the legs, so output observes the
-  fresh channel. Fusion is a retraction onto steps: `unfuse` pads any step into
-  a body whose fresh channel is the whole input, so `fuse` is surjective and
-  not injective, and what a step may lack is a channel-preserving factorisation
-  rather than a body.
+  fresh channel. Fusion is a retraction onto steps: `padIn` tensors a step's
+  input lane into the body's channel, `padOut` its output lane, so `fuse` is
+  surjective and not injective — what a step may lack is a channel-preserving
+  factorisation, not a body.
 - `Lens` is the off-diagonal channel alias: `update :: (ch, i) -> ch'` and
   echo `emit :: ch -> (ch, o)` (`view = snd . emit`); the fanout that reads the
   old channel is an axioma witness, `idLens`/`composeLens` form a category on
