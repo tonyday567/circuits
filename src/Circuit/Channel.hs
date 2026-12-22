@@ -279,6 +279,36 @@ import Prelude hiding (id, init, (.))
 -- This shape also connects to the traced monoidal category provided in this
 -- library (@loop@ for arrows, @unfirst@ for profunctors, where @unfirst f a = b where (b, d) = f (a, d)@, and @unleft@ is the 'Either' version), to a Mealy transition in the state machine literature with a typed change in internal state, to @Knot@, and to effects.
 --
+-- == Relation to profunctors
+--
+-- A @Profunctor@ in the usual sense has one operation, @dimap@: it moves the
+-- input contravariantly and the output covariantly, and says nothing about
+-- what sits between them. That is the interface lane here, @i@\/@o@, at fixed
+-- @t@, @t'@, @ch@, @ch'@ and arrow: a @Step@ is profunctor-shaped in
+-- @(i, o)@, and the shape has nothing to say about the channel lane.
+--
+-- What @dimap@ cannot see is the middle: the channel slot and the tensor that
+-- entangles it with the interface. This library keeps that tensor in the type —
+-- @t@ and @t'@ are parameters, not a fixed @(,)@ — so one arrow can be read at
+-- the pair, the sum, @Const@ or @K m@, and which slot counts as the channel
+-- stays a packaging decision rather than a fact of the arrow. A @dimap@-only
+-- presentation fixes the tensor in the instance: it commits once to the split
+-- between @(,)@ and @Either@ and then has nowhere to put the residual that
+-- carries the change of state.
+--
+-- The residual is the middle bit, and it is what this library names three ways:
+-- as an internal hom at the cut (@Optic@ — curry places a hom in an output slot
+-- and eval consumes it from an input slot), as an explicit middle morphism
+-- (@Pro@ — @pre@, @pmap@, @post@), and as the channel payload a runner seeds
+-- and observes. None is derivable from @dimap@; each is a commitment about what
+-- crosses the cut.
+--
+-- So: the profunctor shape with the tensor kept in the type and the middle
+-- named. It is not a @Profunctor@ instance over the channel lane, and no
+-- interface-lane @dimap@ is exported — the only alignment offered is the
+-- retraction pair @φ@\/@ψ@ on the channel (@channelMap@, documented above and
+-- unexported for want of a client).
+--
 -- A state is privilege; a channel is a commonality.
 --
 -- In the channel account, a state value is just the payload carried on the
