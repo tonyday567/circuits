@@ -58,8 +58,10 @@ tensor structure, and channel-based machines.
 *Machines and public interfaces*
 
 - `Circuit.Channel` consolidates `Channel`, `Step`, `Body`, `Lens`, `Optic`,
-  `Pro`, `Moore`, and memoryless `Poles`, with `scan` / `fold` / `scanM` /
-  `foldM`. Initial channels belong to runners or upstream channels; empty
+  `Pro`, `Moore`, and memoryless `Poles`, with `scan` and `fold` as the whole
+  runner surface: the list specialisations `scanM` / `foldM` and the post-only
+  `scanM_` were removed as aliases, and `drop 1 . scan` is the post-only
+  reading. Initial channels belong to runners or upstream channels; empty
   scans emit the initial observation. `Body`, `Lens` and `Moore` name channel
   specialisations in `ch`/`ch'` order (no temporal `old`/`new`), with
   `Moore (,) ch = Lens ch ch` by definition; the docs lead with `Channel` and
@@ -76,7 +78,7 @@ tensor structure, and channel-based machines.
   square,
   `fuse (glue b1 b2) = fuse b1 .> fuse b2`, is Haddock theory. The other
   corners (`lensAsStep`, `opticAsStep`, `proAsStep`, `stepAsKnot`), the lane
-  swap, and the closed `scanM`/`foldM` steps moved into the axioma app as
+  swap, and the closed `scan`/`fold` steps moved into the axioma app as
   local witnesses; `Mealy` is gone as an alias (a fused `Step` at `(,)` is a
   Mealy machine) and the doc says so. `seedChannel` / `sealChannel` state the
   runner primitives on `Channel` at the `prei` and `posto` slots, with `seed` /

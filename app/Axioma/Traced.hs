@@ -40,7 +40,7 @@ where
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert, assertIO, axiom)
 import Circuit.Category (K (..), Op (..), id, runK, runOp, (.), (.>))
-import Circuit.Channel (Channel (..), Moore, foldM, scanM)
+import Circuit.Channel (Channel (..), Moore, fold, scan)
 import Circuit.Tensor (Const (..), SemiTensor (..), Symmetric (..), Tensor, Unital (..), innerSwap)
 import Circuit.Trace (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Data.Bifunctor (first)
@@ -647,23 +647,23 @@ tapeLoopAgreementOk =
             let s' = c (s, a)
              in snd (e s') : go s' as
       emptyAndFinite =
-        scanM 0 sumMachine [] == [0]
+        scan 0 sumMachine [] == [0]
           && direct 0 sumMachine [] == [0]
-          && scanM 0 sumMachine [1, 2, 3, 4] == [0, 1, 3, 6, 10]
+          && scan 0 sumMachine [1, 2, 3, 4] == [0, 1, 3, 6, 10]
           && direct 0 sumMachine [1, 2, 3, 4] == [0, 1, 3, 6, 10]
       initialAndPostCommit =
-        scanM 0 sumMachine [7] == [0, 7]
-          && scanM 0 sumMachine [1, 2, 3] == [0, 1, 3, 6]
+        scan 0 sumMachine [7] == [0, 7]
+          && scan 0 sumMachine [1, 2, 3] == [0, 1, 3, 6]
       demand =
-        take 1 (scanM 0 sumMachine (error "tape over-demand")) == [0]
+        take 1 (scan 0 sumMachine (error "tape over-demand" :: [Int])) == [0]
           && take 1 (direct 0 sumMachine (error "tape over-demand")) == [0]
-          && take 4 (scanM 0 sumMachine (1 : 2 : 3 : error "tape over-demand")) == [0, 1, 3, 6]
+          && take 4 (scan 0 sumMachine (1 : 2 : 3 : error "tape over-demand" :: [Int])) == [0, 1, 3, 6]
           && take 4 (direct 0 sumMachine (1 : 2 : 3 : error "tape over-demand")) == [0, 1, 3, 6]
       finiteFolds =
-        foldM 0 sumMachine [] == 0
-          && foldM 0 sumMachine [1, 2, 3, 4] == 10
+        fold 0 sumMachine [] == 0
+          && fold 0 sumMachine [1, 2, 3, 4] == 10
           && all
-            (\as -> foldM 0 sumMachine as == last (scanM 0 sumMachine as))
+            (\as -> fold 0 sumMachine as == last (scan 0 sumMachine as))
             [[], [7], [1, 2, 3, 4]]
    in emptyAndFinite && initialAndPostCommit && demand && finiteFolds
 

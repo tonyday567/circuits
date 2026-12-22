@@ -118,15 +118,14 @@
 -- @Unit (,) = ()@ and @Unit Either = Void@: the channel has left the type.
 --
 -- The named runners sit above these primitives: 'scan' and 'fold' iterate an
--- exposed 'Moore' channel over a 'Foldable' tape ('scanM' and 'foldM' are
--- list specialisations; 'scanM_' drops the seed observation). The closed
--- @Step (,) (,) () ()@ variants of 'scanM' and 'foldM' are not library API:
--- they are assemblies of 'seed', 'seal' and 'tape' built and witnessed in the
--- axioma app. The named runners are deliberately specialised to the
--- function/pair corner: 'scan', 'fold', 'scanM', 'foldM' and 'scanM_' all
--- speak @Moore (,) ch (->)@; 'tape' is traversable over the interface but
+-- exposed 'Moore' channel over a 'Foldable' tape, and @drop 1 . scan@ keeps
+-- only the post-commit observations. The closed @Step (,) (,) () ()@ variants
+-- of 'scan' and 'fold' are not library API: they are assemblies of 'seed',
+-- 'seal' and 'tape' built and witnessed in the axioma app. The named runners
+-- are deliberately specialised to the function/pair corner: 'scan' and 'fold'
+-- both speak @Moore (,) ch (->)@; 'tape' is traversable over the interface but
 -- still fixes the diagonal @Step (,) (,) ch ch (->)@. A worked example below
--- gives one body different answers under 'scanM' and 'Circuit.Trace.trace'.
+-- gives one body different answers under 'scan' and 'Circuit.Trace.trace'.
 --
 -- Reindexing a channel is not a functorial action. A 'Functor' maps one
 -- direction of a type parameter, but a channel slot is consumed by 'commit'
@@ -184,9 +183,6 @@ module Circuit.Channel
     -- * Canonical Moore runners
     scan,
     fold,
-    scanM,
-    scanM_,
-    foldM,
 
     -- * Runner primitives
     tape,
@@ -588,8 +584,8 @@ import Prelude hiding (id, init, (.))
 --   its one run is 'Circuit.Trace.trace'.
 --
 -- 'Circuit.Trace.trace' ties the channel as a fixpoint — lazily at @(,)@,
--- by feedback iteration at 'Either' — while 'Circuit.Channel.scanM' and
--- 'Circuit.Channel.foldM' iterate over a tape from a supplied channel.
+-- by feedback iteration at 'Either' — while 'Circuit.Channel.scan' and
+-- 'Circuit.Channel.fold' iterate over a tape from a supplied channel.
 -- The runner is the semantics. Which steps fit which runs:
 --
 -- * Every step can be paired with a seed; that asks nothing of the
@@ -616,9 +612,9 @@ import Prelude hiding (id, init, (.))
 -- reads it, and the seed belongs to the runner:
 --
 -- >>> let counter = Channel (\(n, i) -> n + i) (\n -> (n, n)) :: Moore (,) Int (->) Int Int
--- >>> scanM 0 counter [1,1,1]
+-- >>> scan 0 counter [1,1,1]
 -- [0,1,2,3]
--- >>> foldM 0 counter [1,1,1]
+-- >>> fold 0 counter [1,1,1]
 -- 3
 -- >>> case counter of Channel c e -> snd (e (c (0, 1)))
 -- 1
@@ -633,10 +629,10 @@ import Prelude hiding (id, init, (.))
 --     win (ns, i) = (i : ns, take 3 (i : ns))
 -- :}
 --
--- As a visible-channel Moore machine over a tape, run by 'scanM':
+-- As a visible-channel Moore machine over a tape, run by 'scan':
 --
 -- >>> let m = Channel (\(ns, i) -> i : ns) (\ns -> (ns, take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
--- >>> scanM [] m [1,2,3,4]
+-- >>> scan [] m [1,2,3,4]
 -- [[],[1],[2,1],[3,2,1],[4,3,2]]
 --
 -- As a knot, run by 'Circuit.Trace.trace' (the 'Knot' packaging in
@@ -1009,6 +1005,8 @@ type Poles ch arr i o = Channel Const Const ch ch ch ch arr i o
 -- [0]
 -- >>> take 4 (scan 0 sumM [1..])
 -- [0,1,3,6]
+-- >>> drop 1 (scan 0 sumM [1,2,3,4])
+-- [1,3,6,10]
 scan :: (Foldable f) => ch -> Moore (,) ch (->) i o -> f i -> [o]
 scan ch0 (Channel c e) input =
   snd (e ch0) : foldr step (const []) input ch0
@@ -1033,37 +1031,6 @@ scan ch0 (Channel c e) input =
 fold :: (Foldable f) => ch -> Moore (,) ch (->) i o -> f i -> o
 fold ch0 (Channel c e) =
   (snd . e) . foldl' (curry c) ch0
-
--- | List-specialised 'scan'.
---
--- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
--- >>> scanM 0 sumM [1,2,3,4]
--- [0,1,3,6,10]
--- >>> scanM 0 sumM []
--- [0]
-scanM :: ch -> Moore (,) ch (->) i o -> [i] -> [o]
-scanM = scan
-
--- | Run a list through a Moore machine, observing only post-commit channels.
--- Empty input produces no observations.
---
--- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
--- >>> scanM_ 0 sumM [1,2,3,4]
--- [1,3,6,10]
--- >>> scanM_ 0 sumM []
--- []
-scanM_ :: ch -> Moore (,) ch (->) i o -> [i] -> [o]
-scanM_ ch0 machine = drop 1 . scanM ch0 machine
-
--- | List-specialised 'fold'.
---
--- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
--- >>> foldM 0 sumM [1,2,3,4]
--- 10
--- >>> foldM 0 sumM []
--- 0
-foldM :: ch -> Moore (,) ch (->) i o -> [i] -> o
-foldM = fold
 
 -- * Runner primitives
 

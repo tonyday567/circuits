@@ -47,7 +47,7 @@ From a checkout, start `cabal repl`, then:
 import Prelude hiding (id, (.))
 import Circuit.Bimonoid (Copy (..), Dagger (..), Discard (..), Merge (..), Zero (..), dagger)
 import Circuit.Category (id, (.), (.>))
-import Circuit.Channel (Channel (..), Moore, Step (..), foldM, scanM)
+import Circuit.Channel (Channel (..), Moore, Step (..), fold, scan)
 import Circuit.Hyper (Hyper, HyperA (..), encode, observe, runHyper)
 import Circuit.Net (Net, copyNet, asFreeTrace, mergeNet, parNet)
 import Circuit.Shared (Pick (..), Schedule (..), Shared (..))
@@ -73,16 +73,16 @@ form, a Mealy machine at `(,)`) without changing the underlying function:
 
 ```haskell
 let counter = Channel (\(n, i) -> n + i) (\n -> (n, n)) :: Moore (,) Int (->) Int Int
-scanM 0 counter [1,2,3]
+scan 0 counter [1,2,3]
 -- [0,1,3,6]
-foldM 0 counter [1,2,3]
+fold 0 counter [1,2,3]
 -- 6
 ```
 
-The `0` belongs to the runner, not the machine. `scanM` returns the initial
-observation followed by every post-commit observation, while `foldM` returns
-only the final one; on an empty tape they return `[0]` and `0`. `scan` and
-`fold` are the `Foldable` versions.
+The `0` belongs to the runner, not the machine. `scan` returns the initial
+observation followed by every post-commit observation, while `fold` returns
+only the final one; on an empty tape they return `[0]` and `0`. Both run over
+any `Foldable` tape, and dropping the seed observation is `drop 1 . scan`.
 
 ### 2. The same body as a `Knot`: feedback without a seed
 
@@ -91,7 +91,7 @@ The recent-window body shows what changes when feedback replaces the tape:
 ```haskell
 let win (ns, i) = (i : ns, take 3 (i : ns))
 let window = Channel (\(ns, i) -> i : ns) (\ns -> (ns, take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
-scanM [] window [1,2,3,4]
+scan [] window [1,2,3,4]
 -- [[],[1],[2,1],[3,2,1],[4,3,2]]
 trace win 7
 -- [7,7,7]
@@ -321,10 +321,9 @@ types where GHC cannot infer them:
 - Pin the tensor and base arrow when constructing free terms, for example
   `trace (Lift win) :: FreeTrace (,) (->) Int [Int]`, `copyNet :: Net (,) (->)
   Int (Int, Int)`, or `Knot ... :: Knot Either (->) Int Int`.
-- `scan`, `fold`, `scanM`, `foldM`, and `scanM_` are deliberately specialised
-  to the function/pair corner (`Moore (,) ch (->)`); the closed
-  `Step (,) (,) () () (->)` forms of `scanM` and `foldM` are axioma assemblies,
-  not API. `tape` is `Traversable`-generic but still fixes
+- `scan` and `fold` are deliberately specialised to the function/pair corner
+  (`Moore (,) ch (->)`); the closed `Step (,) (,) () () (->)` forms of `scan`
+  and `fold` are axioma assemblies, not API. `tape` is `Traversable`-generic but still fixes
   `Step (,) (,) ch ch (->)`; `seed` and `seal` close the channel at the unit
   `()`, with `seedChannel` and `sealChannel` as the body-level primitives on
   the pre-channel and emitted-channel slots. For Kleisli or `Either` starts,

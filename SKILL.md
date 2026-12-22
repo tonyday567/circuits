@@ -11,7 +11,7 @@ Import the owning modules explicitly. They bring the library's own `id` and
 ```haskell
 import Prelude hiding (id, (.))
 import Circuit.Category (id, (.), (.>))
-import Circuit.Channel (Channel (..), Moore, Step (..), foldM, scanM)
+import Circuit.Channel (Channel (..), Moore, Step (..), fold, scan)
 import Circuit.Hyper (encode, observe)
 import Circuit.Syntax (Layer (..), Syntax (Lift))
 import Circuit.Tensor (SemiTensor (tensor), Symmetric (braid), innerSwap)
@@ -88,20 +88,22 @@ It does not impose an order between them. The important packagings are:
   assembly, not `Category` composition, and `fuse (glue b1 b2) = fuse b1 .>
   fuse b2` is the square the axioma app checks.
 
-`scan` and `fold` run a Moore machine over any `Foldable`; `scanM` and `foldM`
-are the list specialisations. `scan` observes the supplied channel first and
-then every post-commit channel, including a singleton observation for empty
-input. `fold` observes only the final channel, or the supplied channel for
-empty input, and requires finite input.
+`scan` and `fold` run a Moore machine over any `Foldable`. `scan` observes the
+supplied channel first and then every post-commit channel, including a singleton
+observation for empty input; `drop 1 . scan` drops that first observation.
+`fold` observes only the final channel, or the supplied channel for empty
+input, and requires finite input.
 
 ```haskell
 let counter = Channel (\(n, i) -> n + i) (\n -> (n, n)) :: Moore (,) Int (->) Int Int
-scanM 0 counter [1,1,1]
+scan 0 counter [1,1,1]
 -- [0,1,2,3]
-foldM 0 counter [1,1,1]
+fold 0 counter [1,1,1]
 -- 3
-scanM 0 counter []
+scan 0 counter []
 -- [0]
+drop 1 (scan 0 counter [1,1,1])
+-- [1,2,3]
 ```
 
 ## Feedback is not tape running
@@ -121,7 +123,7 @@ interchangeable:
 ```haskell
 let win (ns, i) = (i : ns, take 3 (i : ns))
 let window = Channel (\(ns, i) -> i : ns) (\ns -> (ns, take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
-scanM [] window [1,2,3,4]
+scan [] window [1,2,3,4]
 -- [[],[1],[2,1],[3,2,1],[4,3,2]]
 trace win 7
 -- [7,7,7]
