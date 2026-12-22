@@ -198,6 +198,7 @@ import Prelude hiding (id, init, (.))
 -- $setup
 -- >>> import Circuit.Category ((.>))
 -- >>> import Circuit.Channel
+-- >>> import Data.Traversable (mapAccumL)
 -- >>> import Circuit.Syntax (run)
 -- >>> import Circuit.Tensor (Const (..), payload)
 -- >>> import Circuit.Trace (trace)
@@ -961,6 +962,18 @@ foldM = fold
 -- than passing @f@'s final channel; see the module header for the
 -- shared-versus-paired caveat.
 --
+-- The 'Traversable' constraint is on the input tape; the outputs come back in a
+-- container of the same shape, not in a second stream. And the loop itself is
+-- the standard traversal: a step @f c x = (c', o)@ is the transition of the
+-- action @State (\c -> f c x)@, so @mapAccumL f c0 xs@ and
+-- @runState (traverse (\x -> State (\c -> f c x)) xs) c0@ are the same
+-- expression. So the native presentation is the industry one -- call
+-- @mapAccumL@, or @traverse@ in @State@, when the container is 'Traversable',
+-- and the client keeps the behaviour without the library owning a class for it.
+-- Only a representation that offers 'Circuit.Uncons.uncons' and no
+-- 'Traversable' needs the recursion, and @Axioma.Uncons@ witnesses that the
+-- recursion agrees.
+--
 -- This primitive is fused-only: a tape of runs leaves one channel behind, so a
 -- separated body cannot express it (one commit would have to emit an
 -- observation per input). 'seed' and 'seal' each touch one channel slot and do
@@ -969,6 +982,8 @@ foldM = fold
 -- >>> let inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
 -- >>> case tape inc of Step f -> f (0, [1,2,3 :: Int])
 -- (6,[1,3,6])
+-- >>> case tape inc of Step f -> (f (0, [1,2,3 :: Int]), mapAccumL (\c i -> (c + i, c + i)) 0 [1,2,3 :: Int])
+-- ((6,[1,3,6]),(6,[1,3,6]))
 tape :: (Traversable f) => Step (,) (,) ch ch (->) i o -> Step (,) (,) ch ch (->) (f i) (f o)
 tape (Step f) = Step (uncurry (mapAccumL (curry f)))
 

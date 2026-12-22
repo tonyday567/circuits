@@ -66,7 +66,9 @@ tensor structure, and channel-based machines.
   document channel reindexing (`channelMap`, a `φ`/`ψ` retraction pair, not a
   `Functor` instance) and `tape` (a `Traversable f` function on the taped
   input, fused-only, not a `Traversable` instance of `Channel`) without
-  exporting either.
+  exporting either. `tape`'s docs carry the normal form: a step is a `State`
+  action, so `mapAccumL` or `traverse` in `State` is the industry spelling,
+  witnessed against the `Uncons` recursion in `Axioma.Uncons`.
 - `Circuit.Channel` exports one conversion, `fuse` (`Body` to `Step`,
   `emit . commit`), and documents it as forgetful: a step need not factor as a
   body and a body that does may factor many ways. `glue`'s square,
