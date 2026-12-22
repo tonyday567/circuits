@@ -12,8 +12,8 @@ where
 
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert)
-import Circuit.Category (Category (..))
 import Circuit.Bimonoid (SigMerge (..))
+import Circuit.Category (Category (..))
 import Circuit.Knot (FreeTrace, Knot (..), superpose)
 import Circuit.Net (Net)
 import Circuit.Syntax (Layer (..), Syntax (..), eval, (:+:) (..))

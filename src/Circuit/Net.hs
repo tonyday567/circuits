@@ -312,6 +312,7 @@ instance (Category arr) => Category (Net w arr) where
   f . g = Oper (L (SigCompose f g))
 
 -- * Row constructors
+
 --
 -- Each constructor writes exactly one tag of the seven-way signature sum;
 -- the @R@-chain is the tag and nothing is validated, so these are spelled
