@@ -189,8 +189,9 @@ transcriptSharedBy sched f g s0 = go s0
 
 -- | Shared-medium fusion: the shared-carrier side of the @⊗@\/@⅋@ contrast,
 -- parameterised by a schedule.  Contrast 'Circuit.Knot.superpose' (the @⊗@
--- side, independent channels) and the multiplicative disjunction
--- 'Circuit.Linear.Par'.
+-- side, independent channels) with the multiplicative disjunction reading
+-- (demoted with the linear-logic fragment; see
+-- storage/coffee-cards/circuits-linear-ambition.md).
 --
 -- The constructor takes two bodies that already share a feedback type @s@ and
 -- produces the untraced shared body.  The surrounding @SigTrace@ eliminates

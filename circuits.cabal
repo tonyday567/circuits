@@ -16,7 +16,7 @@ description:
   interface lane, separated into commit/emit legs or fused as Step, and run
   by explicit runner choices such as scan/fold or trace. It provides generic
   free syntax (Syntax, Trace, Net, Hyper), structural traced and tensor
-  classes, channel machines and runners (Channel, Shared, Linear), uniform
+  classes, channel machines and runners (Channel, Shared), uniform
   interface objects (Uniform, Pos, Dir, Dirichlet),
   stream/post interfaces.
 
@@ -72,7 +72,6 @@ library
     Circuit.Channel
     Circuit.Hyper
     Circuit.Knot
-    Circuit.Linear
     Circuit.Net
     Circuit.Post
     Circuit.Shared
@@ -100,7 +99,6 @@ executable circuits-axioma
     Axioma.Hyper
     Axioma.Knot
     Axioma.Lens
-    Axioma.Linear
     Axioma.Machine
     Axioma.Poles
     Axioma.Post

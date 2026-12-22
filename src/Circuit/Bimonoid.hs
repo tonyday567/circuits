@@ -342,8 +342,8 @@ instance (OuterSwap t arr) => OuterSwap t (Dagger arr) where
 -- Two limits are worth stating plainly. First, the base arrow @(->)@ is
 -- unrestricted: @Lift (\x -> (x, x))@ copies any value without a 'Copy'
 -- instance, so nothing stops silent copying at the base category. Second,
--- this is unrelated to @Circuit.Linear@'s @!A@ / 'Circuit.Linear.Bang',
--- which is a separate exponential subsystem in another module.
+-- this is unrelated to the demoted linear-logic exponentials (see
+-- storage/coffee-cards/circuits-linear-ambition.md).
 --
 -- The instances below are a deliberately finite list of copyable carriers
 -- used in the repo and tests. Adding a new carrier requires an explicit

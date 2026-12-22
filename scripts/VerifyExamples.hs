@@ -9,7 +9,7 @@ import Circuit.Category (id, (.), (.>))
 import Circuit.Channel (Channel (..), Moore, Step (..), fold, foldM, scan, scanM)
 import Circuit.Hyper (Hyper, HyperA (..), encode, observe, runHyper)
 import Circuit.Knot (FreeTrace, Knot (..))
-import Circuit.Net (Net, copyNet, melt, mergeNet, parNet)
+import Circuit.Net (Net, copyNet, asFreeTrace, mergeNet, parNet)
 import Circuit.Shared (Pick (..), Schedule (..), Shared (..))
 import Circuit.Syntax (Layer (..), Syntax (Lift), eval)
 import Circuit.Tensor (Bias (..), SemiTensor (tensor), Symmetric (braid), innerSwap)
@@ -91,7 +91,7 @@ main = do
   assertEqual "SKILL encode/observe" (observe encoded 41) 42
   assertEqual "readme ladder FreeTrace window" (eval winTrace 7) [7, 7, 7]
   assertEqual "readme ladder Net fan-in" (run netFanIn 5) 16
-  assertEqual "readme ladder melt fan-in" (eval (melt netFanIn) 5) 16
+  assertEqual "readme ladder asFreeTrace fan-in" (eval (asFreeTrace netFanIn) 5) 16
   assertEqual "readme ladder bimonoid copy/merge" doubled 10
   assertEqual "readme ladder Dagger forward" (front d 5) 6
   assertEqual "readme ladder Dagger backward" (back d 6) 5

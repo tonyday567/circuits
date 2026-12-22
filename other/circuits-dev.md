@@ -30,7 +30,7 @@ lens ⟜ function-corner lens helpers live in `Circuit.Channel` in `ch ch' i o` 
   ⟜ reading a lens as `Store`/`State` or a `Channel` as an internal hom is a presentation choice; neither turns the channel into a profunctor definition or adds an obligatory universal runner
 
 static ⟜ running names the semantics of one run; the static representation is its dual
-  ⟜ `Net` keeps symmetric-monoidal and bimonoid wiring inspectable without feedback; `FreeTrace` keeps `Lift`, sequential composition and trace syntax as a tree; `melt` sends `Net` to `FreeTrace` by making structural rows opaque base arrows; for a concrete `Net w arr` term `n`, `run n == eval (melt n)`
+  ⟜ `Net` keeps symmetric-monoidal and bimonoid wiring inspectable without feedback; `FreeTrace` keeps `Lift`, sequential composition and trace syntax as a tree; `asFreeTrace` sends `Net` to `FreeTrace` by making structural rows opaque base arrows; for a concrete `Net w arr` term `n`, `run n == eval (asFreeTrace n)`
   ⟜ `Knot` forgets the syntax tree and hides the channel, while `Hyper` is the final continuation encoding: `encode` maps function-based `FreeTrace` into it, `observe` extracts a function, and `observe . encode = eval`; `runHyper` eliminates a `Hyper a a` rather than acting as the generic `Layer` fold
   ⟜ equal attention to wiring and running is the point: composition, tensor, braid and feedback moves share construction, but hiding the channel changes which external operations remain available
   ⟜ hiding is a capability change, not just a type wrapper: an external runner can no longer seed or observe the channel directly

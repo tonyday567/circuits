@@ -39,6 +39,9 @@ module Circuit.Tensor
     -- * Distributivity of two tensors (multiplicative over additive)
     Distributive (..),
 
+    -- * Linear-logic unit
+    Bot,
+
     -- * Forgetful semigroupoidal tensor
     Const (..),
 
@@ -83,6 +86,14 @@ data Bias = LeftFirst | RightFirst
 -- @t@ is an object-level bifunctor (@Either@, @(,)@, type-level @(+)@, …)
 -- with kind @k -> k -> k@, not a morphism tensor.
 type family Unit (t :: k -> k -> k) :: k
+
+-- | Unit of the multiplicative disjunction (@⊥@).
+--
+-- Kept as an open family so a *-autonomous construction downstream can
+-- instantiate it; "Circuit.Chu.Set"'s @type instance Bot (ChuPar r)@ is the
+-- live user. The linear-logic fragment that introduced the name was demoted
+-- on 22 Dec 2026 (storage/coffee-cards/circuits-linear-ambition.md).
+type family Bot (p :: k -> k -> k) :: k
 
 -- | The unit object structure of a tensor @t@ on a category @arr@.
 --

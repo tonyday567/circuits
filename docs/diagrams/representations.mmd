@@ -15,7 +15,7 @@ graph LR
     Net["Net<br/>SM + bimonoid"]:::static
     FreeTrace["FreeTrace<br/>trace tree"]:::static
     Hyper["Hyper<br/>final encoding"]:::final
-    Net -->|"melt"| FreeTrace
+    Net -->|"asFreeTrace"| FreeTrace
     FreeTrace -->|"encode"| Hyper
   end
 

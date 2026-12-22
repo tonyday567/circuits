@@ -49,7 +49,7 @@ import Circuit.Bimonoid (Copy (..), Dagger (..), Discard (..), Merge (..), Zero 
 import Circuit.Category (id, (.), (.>))
 import Circuit.Channel (Channel (..), Moore, Step (..), foldM, scanM)
 import Circuit.Hyper (Hyper, HyperA (..), encode, observe, runHyper)
-import Circuit.Net (Net, copyNet, melt, mergeNet, parNet)
+import Circuit.Net (Net, copyNet, asFreeTrace, mergeNet, parNet)
 import Circuit.Shared (Pick (..), Schedule (..), Shared (..))
 import Circuit.Syntax (Layer (..), Syntax (Lift), eval)
 import Circuit.Tensor (Bias (..), SemiTensor (tensor), Symmetric (braid), innerSwap)
@@ -122,7 +122,7 @@ eval winTrace 7
 let netFanIn = copyNet .> parNet (Lift (+1)) (Lift (*2)) .> mergeNet :: Net (,) (->) Int Int
 run netFanIn 5
 -- 16
-eval (melt netFanIn) 5
+eval (asFreeTrace netFanIn) 5
 -- 16
 ```
 
@@ -130,12 +130,12 @@ eval (melt netFanIn) 5
 folds it to its base arrow and `evalInto` to another target. `Net` is the free
 symmetric-monoidal category with bimonoid rows (`copy`, `discard`, `merge`,
 `zero`, plus parallel composition and swap); it has no feedback constructor,
-and its structural class instances and smart constructors (`copyNet`,
+and its structural class instances and row constructors (`copyNet`,
 `discardNet`, `mergeNet`, `zeroNet`, `parNet`, `swapNet`) lift the base
-arrow. `widen` injects an `SMC` circuit into `Net`, while `melt` projects
+arrow. `widen` injects an `SMC` circuit into `Net`, while `asFreeTrace` projects
 `Net` into `FreeTrace`, turning structural rows into opaque `Lift` arrows; for
-a concrete `Net` term `n`, `run n == eval (melt n)`. The `Trace` constraint on
-`melt` comes from the `FreeTrace` evaluation context even when the term has no
+a concrete `Net` term `n`, `run n == eval (asFreeTrace n)`. The `Trace` constraint on
+`asFreeTrace` comes from the `FreeTrace` evaluation context even when the term has no
 feedback; a cross-tensor `Net w -> FreeTrace t` spelling is deliberately not
 restored.
 
@@ -282,9 +282,9 @@ Syntax, wiring and feedback:
 - `Net` (`Circuit.Net`) — the free symmetric monoidal category with bimonoid
   rows (parallel composition, swap, copy, discard, merge, zero); no feedback
   constructor. Structural classes are lifted from the base arrow and smart
-  constructors spell the rows. `melt` projects structural rows into
+  constructors spell the rows. `asFreeTrace` projects structural rows into
   `FreeTrace` as opaque `Lift` arrows; it is a change of syntax layer, not an
-  evaluation, and `run n == eval (melt n)`.
+  evaluation, and `run n == eval (asFreeTrace n)`.
 - `Trace` (`Circuit.Trace`) — the traced ladder `Assoc → OuterSwap →
   Strength → Trace` and its instances: `trace :: arr (t a b) (t a c) -> arr b
   c` over a `Strength t arr` base, a lazy knot at `(,)`, iteration at
@@ -297,11 +297,6 @@ Syntax, wiring and feedback:
   `sharedBy :: Schedule s -> arr (t s a) (t s b) -> arr (t s c) (t s d) -> arr
   (t s (t a c)) (t s (These b d))`, with `PickL`/`PickR`/`Both bias`; the
   operational one-carrier counterpart to independent `superpose`.
-- `WhyNot` (`Circuit.Linear`) — the `Exponential` associated family; at
-  `(,)`/`(->)` `?A = [a]` with `introduce` giving singletons, `mergeE =
-  either id id` (the codiagonal selecting a branch, not list concatenation),
-  and `zeroE = absurd` at `Void`. List concatenation with `[]` as unit is not
-  implemented, and the `zeroE` unit oracles are vacuous at `Void`.
 - `Hyper` (`Circuit.Hyper`) — the final continuation encoding `HyperA arr a b
   = HyperA { invoke :: arr (HyperA arr b a) b }`; `Hyper = HyperA (->)`.
   `encode` bridges function-based `FreeTrace`, `observe` extracts a function,

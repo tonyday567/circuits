@@ -17,7 +17,7 @@ tensor structure, and channel-based machines.
   named for its normal form, so `Trace` no longer names a module that does not
   define the `Trace` class.
 - `Circuit.Net` is abstract `SMC` syntax extended with bimonoid rows, with
-  `widen`, `melt`, `daggerSMC`, smart constructors (`copyNet`, `discardNet`,
+  `widen`, `asFreeTrace`, `daggerSMC`, row constructors (`copyNet`, `discardNet`,
   `mergeNet`, `zeroNet`, `parNet`, `swapNet`), exported `SigPar` / `SigSwap`,
   and structural instances (`Unital`, `Assoc`, `SemiTensor`, `Tensor`,
   `Symmetric`, `Copy`, `Discard`, `Merge`, `Zero`). `daggerNet` is removed

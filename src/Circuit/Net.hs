@@ -14,9 +14,24 @@
 {-# LANGUAGE UndecidableInstances #-}
 {-# OPTIONS_GHC -Wno-orphans -Wno-partial-fields #-}
 
--- | The free symmetric monoidal category with a bimonoid over a primitive set.
+-- | A free wiring language: typed wires with a bimonoid, over a primitive
+-- tensor @w@, and no feedback.
 --
--- This module hosts the whole widen chain.  The symmetric-monoidal layer
+-- A 'Net' term is a tree of wires: sequential composition, parallel
+-- placement, swapping, and the four bimonoid rows (copy, discard, merge,
+-- zero). There is no loop constructor, so every term is a finite wiring
+-- diagram and every interpretation is structural.
+--
+-- Two ways to run one:
+--
+-- * 'run' interprets a concrete @Net w arr@ term straight into the base
+--   arrow @arr@, using @arr@'s structural instances ('Symmetric', 'Copy',
+--   'Discard', 'Merge', 'Zero').
+-- * 'asFreeTrace' re-expresses the term in 'FreeTrace', where the structural
+--   rows become opaque lifted arrows, and 'eval' folds it there. For a
+--   concrete @n@, @'run' n == 'eval' ('asFreeTrace' n)@.
+--
+-- The module hosts the whole widen chain.  The symmetric-monoidal layer
 -- (@SigPar@, @SigSwap@, the 'SMC' syntax and its 'daggerSMC') is
 -- the layer on top of the generic free-construction substrate in
 -- "Circuit.Syntax"; 'Net' extends it with structural rows for the bimonoid
@@ -41,20 +56,19 @@
 -- 'Net' is a usable free syntax: the structural classes ('Unital', 'Assoc',
 -- 'SemiTensor', 'Tensor', 'Symmetric', and the bimonoid 'Copy' / 'Discard' /
 -- 'Merge' / 'Zero') have instances on @Net w arr@ lifted from the base
--- arrow @arr@, and the smart constructors ('copyNet', 'discardNet',
--- 'mergeNet', 'zeroNet', 'parNet', 'swapNet') spell the raw rows.
+-- arrow @arr@, and the row constructors ('copyNet', 'discardNet',
+-- 'mergeNet', 'zeroNet', 'parNet', 'swapNet') write one row each.
 -- 'SMC' and 'FreeTrace' also carry 'Layer' instances; see 'Circuit.Syntax'
 -- for the @bind unit@ caveat.
 --
 -- 'run' on a concrete @Net w arr@ term interprets it to a plain @arr@
--- arrow; @'evalInto' 'Lift'@ (or 'melt') reinterprets the structural rows
--- into the free traced syntax ('FreeTrace'; bimonoid rows become opaque
--- lifted arrows).
+-- arrow; 'asFreeTrace' reinterprets the structural rows into the free traced
+-- syntax ('FreeTrace'; bimonoid rows become opaque lifted arrows).
 module Circuit.Net
   ( -- * Net
     Net,
 
-    -- * Smart constructors
+    -- * Row constructors
     copyNet,
     discardNet,
     mergeNet,
@@ -64,7 +78,7 @@ module Circuit.Net
 
     -- * Conversion
     widen,
-    melt,
+    asFreeTrace,
 
     -- * Symmetric-monoidal layer
     SMC,
@@ -260,7 +274,7 @@ instance (Strength t arr, Symmetric w arr) => Strength t (SMC w arr) where
 --
 -- The codiagonal joins an iteration's entry and feedback wires.
 -- The @SigMerge@ node 'Net' already supplies the join, and the
--- 'Circuit.Knot.SigTrace' node supplies the loop. The body melts Net to a
+-- 'Circuit.Knot.SigTrace' node supplies the loop. The body projects Net to a
 -- function through the 'Circuit.Bimonoid.Merge' Either dictionary, lifts
 -- into 'FreeTrace', and folds through 'Trace' Either:
 --
@@ -297,32 +311,41 @@ instance (Category arr) => Category (Net w arr) where
   id = Lift id
   f . g = Oper (L (SigCompose f g))
 
--- | Copy row: the contraction half of the comonoid.
+-- * Row constructors
+--
+-- Each constructor writes exactly one tag of the seven-way signature sum;
+-- the @R@-chain is the tag and nothing is validated, so these are spelled
+-- rows, not smart constructors. Costs, in the order below: 'copyNet' three
+-- @R@s and an @L@, 'discardNet' four, 'mergeNet' five, 'zeroNet' six,
+-- 'parNet' one @R@ and an @L@, 'swapNet' two.
+
+-- | Copy row: @a -> w a a@ — duplicate a wire. Requires 'Copy' on the base
+-- arrow.
 copyNet :: (Copy w arr a) => Net w arr a (w a a)
 copyNet = Oper (R (R (R (L SigCopy))))
 {-# INLINE copyNet #-}
 
--- | Discard row: the weakening half of the comonoid.
+-- | Discard row: @a -> Unit w@ — drop a wire. Requires 'Discard'.
 discardNet :: (Discard w arr a) => Net w arr a (Unit w)
 discardNet = Oper (R (R (R (R (L SigDiscard)))))
 {-# INLINE discardNet #-}
 
--- | Merge row: the multiplication half of the monoid.
+-- | Merge row: @w a a -> a@ — combine two wires into one. Requires 'Merge'.
 mergeNet :: (Merge w arr a) => Net w arr (w a a) a
 mergeNet = Oper (R (R (R (R (R (L SigMerge))))))
 {-# INLINE mergeNet #-}
 
--- | Zero row: the unit half of the monoid.
+-- | Zero row: @Unit w -> a@ — introduce a value from the unit. Requires 'Zero'.
 zeroNet :: (Zero w arr a) => Net w arr (Unit w) a
 zeroNet = Oper (R (R (R (R (R (R SigZero))))))
 {-# INLINE zeroNet #-}
 
--- | Parallel composition row.
+-- | Parallel row: place two nets side by side, @w a c -> w b d@. No class at construction; the base arrow needs 'Tensor' to run it.
 parNet :: Net w arr a b -> Net w arr c d -> Net w arr (w a c) (w b d)
 parNet f g = Oper (R (L (SigPar f g)))
 {-# INLINE parNet #-}
 
--- | Symmetry row.
+-- | Symmetry row: @w a b -> w b a@ — cross two wires. No class at construction; 'Symmetric' is needed to run it.
 swapNet :: Net w arr (w a b) (w b a)
 swapNet = Oper (R (R (L SigSwap)))
 {-# INLINE swapNet #-}
@@ -396,50 +419,46 @@ instance Layer (Syntax (SigCompose :+: SigPar w :+: SigSwap w)) where
 
 -- * Interpretation
 
--- | Melt the structural rows of a 'Net' into the free traced syntax.
+-- | Re-express a net over the free symmetric-monoidal signature in
+-- 'FreeTrace': a change of syntax layer, not an evaluation.
 --
--- Naming caveat: @melt@ is the structural-row projection from 'Net' to
--- 'FreeTrace'; the evocative name hides that it is a change of syntax layer
--- rather than an evaluation. The name is kept for 0.3.0.0.
+-- Structural rows (@SigPar@, @SigCopy@, @SigMerge@, …) become opaque
+-- base-arrow operations wrapped in 'Lift'; @SigCompose@ stays the free
+-- composition. After 'asFreeTrace' no 'Net' row survives as a 'Net' node.
+-- Totality is free: 'Net' has no feedback constructor, so the domain is a
+-- finite wiring tree and 'evalInto' is structural.
 --
--- The interpretation from the free symmetric monoidal category with a
--- bimonoid to the free traced monoidal category, at one tensor: structural
--- rows (@SigPar@, @SigCopy@, @SigMerge@, etc.) become opaque base-arrow
--- operations wrapped in 'Lift'; @SigCompose@ uses the 'Category' instance
--- of 'FreeTrace'. Totality is free — 'Net' has no feedback constructor, so
--- the domain is a finite wiring tree and 'evalInto' is structural.
---
--- The 'Trace' constraint on @melt@ comes from the 'FreeTrace' evaluation
--- context (its 'Algebra' for @SigTrace@ requires 'Trace' even when the
--- term contains no feedback); the projection itself is feedback-free.
+-- The 'Trace' constraint comes from the 'FreeTrace' evaluation context (its
+-- 'Algebra' for @SigTrace@ requires 'Trace' even when the term has no
+-- feedback); the projection itself is feedback-free.
 --
 -- The agreement: for a concrete @n :: Net w arr a b@,
--- @'run' n == 'eval' ('melt' n)@ — folding a net straight to the base
--- arrow agrees with melting to 'FreeTrace' and evaluating there.
+-- @'run' n == 'eval' ('asFreeTrace' n)@.
 --
 -- >>> import Circuit.Bimonoid (SigCopy (..))
 -- >>> import Circuit.Syntax (Syntax (..), (:+:) (..))
 -- >>> let copyNet = Lift (+1) .> Oper (R (R (R (L SigCopy)))) :: Net (,) (->) Int (Int, Int)
--- >>> eval (melt copyNet :: FreeTrace (,) (->) Int (Int, Int)) 5
+-- >>> eval (asFreeTrace copyNet :: FreeTrace (,) (->) Int (Int, Int)) 5
 -- (6,6)
 --
--- On the Either iteration example above, melting commutes with the fold:
+-- On the Either iteration example above, the projection commutes with the
+-- fold:
 --
 -- >>> import Circuit.Bimonoid (SigMerge (..))
 -- >>> let down n = if n <= (0 :: Int) then Right n else Left (n - 1)
 -- >>> let body = Lift down . Oper (R (R (R (R (R (L SigMerge)))))) :: Net Either (->) (Either Int Int) (Either Int Int)
 -- >>> run body (Right 5)
 -- Left 4
--- >>> eval (melt body) (Right 5)
+-- >>> eval (asFreeTrace body) (Right 5)
 -- Left 4
 --
 -- The cross-tensor spelling @Net w arr -> FreeTrace t arr@ is deliberately
 -- not restored: the through-'Trace' 'Assoc' instance forces @w ~ t@.
-melt ::
+asFreeTrace ::
   (Symmetric w arr, Trace w arr) =>
   Net w arr a b ->
   FreeTrace w arr a b
-melt = evalInto Lift
+asFreeTrace = evalInto Lift
 
 -- | Free symmetric monoidal category with a bimonoid.
 --
