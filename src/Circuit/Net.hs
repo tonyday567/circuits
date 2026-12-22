@@ -91,6 +91,7 @@ import Circuit.Bimonoid
     dagger,
   )
 import Circuit.Category (Category (..))
+import Circuit.Knot (FreeTrace)
 import Circuit.Syntax
   ( Algebra (..),
     Layer (..),
@@ -102,15 +103,14 @@ import Circuit.Syntax
   )
 import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor, Unit, Unital (..))
 import Circuit.Tensor qualified as T
-import Circuit.Trace (FreeTrace)
-import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
+import Circuit.Trace (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Data.Kind (Type)
 import Prelude hiding (id, (.))
 
 -- $setup
 -- >>> import Circuit.Bimonoid (Dagger (..), dagger)
 -- >>> import Circuit.Net
--- >>> import Circuit.Trace (FreeTrace)
+-- >>> import Circuit.Knot (FreeTrace)
 -- >>> import Circuit.Syntax (Syntax (Lift), bind, eval, evalInto, run)
 -- >>> import Circuit.Category ((.), (.>))
 -- >>> import Prelude hiding (id, (.))
@@ -260,13 +260,13 @@ instance (Strength t arr, Symmetric w arr) => Strength t (SMC w arr) where
 --
 -- The codiagonal joins an iteration's entry and feedback wires.
 -- The @SigMerge@ node 'Net' already supplies the join, and the
--- 'Circuit.Trace.SigTrace' node supplies the loop. The body melts Net to a
+-- 'Circuit.Knot.SigTrace' node supplies the loop. The body melts Net to a
 -- function through the 'Circuit.Bimonoid.Merge' Either dictionary, lifts
 -- into 'FreeTrace', and folds through 'Trace' Either:
 --
 -- >>> import Circuit.Bimonoid (SigMerge (..))
 -- >>> import Circuit.Syntax (Syntax (..), (:+:) (..))
--- >>> import Circuit.Traced (trace)
+-- >>> import Circuit.Trace (trace)
 -- >>> let down n = if n <= (0 :: Int) then Right n else Left (n - 1)
 -- >>> let body = Lift down . Oper (R (R (R (R (R (L SigMerge)))))) :: Net Either (->) (Either Int Int) (Either Int Int)
 -- >>> eval (trace (Lift (run body)) :: FreeTrace Either (->) Int Int) 5

@@ -71,6 +71,7 @@ library
     Circuit.Category
     Circuit.Channel
     Circuit.Hyper
+    Circuit.Knot
     Circuit.Linear
     Circuit.Net
     Circuit.Post
@@ -78,7 +79,6 @@ library
     Circuit.Syntax
     Circuit.Tensor
     Circuit.Trace
-    Circuit.Traced
     Circuit.Uncons
 
   build-depends:
@@ -98,6 +98,7 @@ executable circuits-axioma
     Axioma.Effect
     Axioma.Enum
     Axioma.Hyper
+    Axioma.Knot
     Axioma.Lens
     Axioma.Linear
     Axioma.Machine

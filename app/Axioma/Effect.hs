@@ -12,11 +12,11 @@ import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assertIO)
 import Circuit.Category (K (..), id, runK, (.))
 import Circuit.Channel qualified as Step
+import Circuit.Knot (FreeTrace, Knot (..))
 import Circuit.Syntax (Layer (run), Syntax (Lift))
 import Circuit.Syntax qualified as Syn
 import Circuit.Tensor (tensor)
-import Circuit.Trace (FreeTrace, Knot (..))
-import Circuit.Traced (trace)
+import Circuit.Trace (trace)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Prelude hiding (curry, id, uncurry, (.))
 

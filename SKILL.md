@@ -15,8 +15,8 @@ import Circuit.Channel (Channel (..), Moore, Step (..), foldM, scanM)
 import Circuit.Hyper (encode, observe)
 import Circuit.Syntax (Layer (..), Syntax (Lift))
 import Circuit.Tensor (SemiTensor (tensor), Symmetric (braid), innerSwap)
-import Circuit.Trace (FreeTrace, Knot (..))
-import Circuit.Traced (assoc', outerSwap, trace)
+import Circuit.Knot (FreeTrace, Knot (..))
+import Circuit.Trace (assoc', outerSwap, trace)
 ```
 
 A **channel** is the open two-lane body `arr (t ch i) (t' ch' o)`: one lane is

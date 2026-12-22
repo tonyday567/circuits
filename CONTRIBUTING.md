@@ -39,7 +39,7 @@ done
   first (the version follows the PVP; `0.3.0.0` is the current unreleased
   version).
 - Put executable teaching examples in the owning module Haddock; keep the
-  canonical anchors in `Circuit.Channel`, `Circuit.Traced`, `Circuit.Net`,
+  canonical anchors in `Circuit.Channel`, `Circuit.Trace`, `Circuit.Knot`, `Circuit.Net`,
   and `Circuit.Hyper` rather than duplicating a tutorial.
 - Update `readme.md` or `SKILL.md` when the public account changes, and add a
   `ChangeLog.md` entry for user-visible changes.

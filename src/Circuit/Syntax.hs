@@ -17,7 +17,7 @@
 --
 -- This module holds the à-la-carte machinery: signatures, the free
 -- construction over a signature, algebras, and the universal folds. Each
--- concrete language layer ('Circuit.Trace.FreeTrace', 'Circuit.Net.SMC',
+-- concrete language layer ('Circuit.Knot.FreeTrace', 'Circuit.Net.SMC',
 -- 'Circuit.Net.Net', ...) is obtained by choosing a signature sum and adding
 -- smart constructors and structural instances on top of this substrate.
 --
@@ -39,12 +39,12 @@
 -- Concrete 'Layer' instances:
 --
 -- * @Free@ — free category (this module)
--- * @Knot t@ — one-knot normal form (in "Circuit.Trace")
+-- * @Knot t@ — one-knot normal form (in "Circuit.Knot")
 -- * @Net w@ — free symmetric monoidal category with bimonoid (in "Circuit.Net")
 -- * @SMC w@ — free symmetric monoidal category (in "Circuit.Net",
 --   'Law' = 'Circuit.Tensor.Symmetric')
--- * @FreeTrace t@ — free traced category (in "Circuit.Trace",
---   'Law' = 'Circuit.Traced.Trace')
+-- * @FreeTrace t@ — free traced category (in "Circuit.Knot",
+--   'Law' = 'Circuit.Trace.Trace')
 --
 -- The @SMC@, @FreeTrace@ and @Net@ instances all use @bind = evalInto@.
 -- Their @bind unit = id@ law holds only up to structural unfolding: the
@@ -53,7 +53,7 @@
 --
 -- 'Layer' and 'Free' live here rather than in "Circuit.Category" because
 -- 'Free' carries lifted 'Assoc'/'OuterSwap'/'Strength'/'Trace' instances and
--- so depends on "Circuit.Traced", which itself imports "Circuit.Category";
+-- so depends on "Circuit.Trace", which itself imports "Circuit.Category";
 -- moving them down would create an import cycle.
 --
 -- 'Law' says what the /target/ category must satisfy to receive a 'bind'
@@ -98,7 +98,7 @@ module Circuit.Syntax
 where
 
 import Circuit.Category (Category (..))
-import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
+import Circuit.Trace (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Data.Kind (Constraint, Type)
 import Prelude hiding (id, (.))
 

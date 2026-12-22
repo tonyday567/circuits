@@ -2,7 +2,7 @@
 -- references.
 --
 -- The hand-written 'These' instances for 'Circuit.Tensor' ('SemiTensor',
--- 'Unital', 'Symmetric', 'Strength') and 'Circuit.Traced' ('Assoc',
+-- 'Unital', 'Symmetric', 'Strength') and 'Circuit.Trace' ('Assoc',
 -- 'OuterSwap') are pinned pointwise against independent reference functions
 -- built from living @(,)@ + 'Either' vocabulary via the distributive iso
 -- @These a b ≅ a + b + a×b@. The iso and references use only base
@@ -13,7 +13,7 @@
 -- a /consistent-but-wrong/ 'These' instance that round-trip checks miss.
 -- The 'These' spaces include 'Char', 'Bool', 'Int', and nested 'These'
 -- values, so wire swaps are observable, not silently re-routed. ('Trace
--- These' also has doctests in "Circuit.Traced".)
+-- These' also has doctests in "Circuit.Trace".)
 module Axioma.These
   ( theseTopic,
   )
@@ -23,7 +23,7 @@ import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (id, (.))
 import Circuit.Tensor (SemiTensor (..), Symmetric (..), Unital (..))
-import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..))
+import Circuit.Trace (Assoc (..), OuterSwap (..), Strength (..))
 import Data.These (These (..))
 import Data.Void (Void, absurd)
 import Prelude hiding (id, (.))

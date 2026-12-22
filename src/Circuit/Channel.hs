@@ -75,7 +75,7 @@
 --   navigation. Loss: the channel is cut at @Const@, so a @Pro@-built step
 --   is not iterable as an open channel.
 --
--- "Circuit.Net" and "Circuit.Trace" keep static wiring inspectable (@Net@,
+-- "Circuit.Net" and "Circuit.Knot" keep static wiring inspectable (@Net@,
 -- @FreeTrace@); "Circuit.Hyper" is the final continuation encoding, kept as
 -- a compact boundary statement rather than a workhorse.
 --
@@ -96,7 +96,7 @@
 -- Runners supply different semantics for the same body. The runner primitives
 -- are channel maps and eliminators: 'tape' maps a step over a traversable tape
 -- threading the channel, 'seed' supplies a point as the channel, 'seal' drops
--- the final channel, and 'Circuit.Traced.trace' eliminates a hidden
+-- the final channel, and 'Circuit.Trace.trace' eliminates a hidden
 -- channel as feedback. A closed runner is the application
 -- @seed c0 (seal (tape step))@, not 'Category' composition of @Step@ (whose
 -- instance composes only diagonal steps with one shared channel). Every
@@ -112,10 +112,23 @@
 -- function/pair corner: 'scan', 'fold', 'scanM', 'foldM' and 'scanM_' all
 -- speak @Moore (,) ch (->)@; 'tape' is traversable over the interface but
 -- still fixes the diagonal @Step (,) (,) ch ch (->)@. A worked example below
--- gives one body different answers under 'scanM' and 'Circuit.Traced.trace'.
+-- gives one body different answers under 'scanM' and 'Circuit.Trace.trace'.
+--
+-- Reindexing a channel is not a functorial action. A 'Functor' maps one
+-- direction of a type parameter, but a channel slot is consumed by 'commit'
+-- and produced by 'emit', so moving between channel representations needs the
+-- pair @φ :: ch' -> ch@ (read the new channel in the old basis) and
+-- @ψ :: ch -> ch'@ (re-express it), with @φ . ψ = id@ a retraction: @lmap@ on
+-- commit's input and @rmap@ on emit's output. That operator (a future
+-- @channelMap@) has no client today and is not exported; when one appears the
+-- shape is the Moore corner, with laws identity, composition and scan
+-- naturality, and the seeded runners stay oblivious. 'tape' is likewise not a
+-- 'Traversable' instance of 'Channel': it is a function constrained by
+-- @Traversable f@ on the taped input container (a @mapAccumL@), and it
+-- remains fused-only.
 --
 -- A runner respects one composition, not both. 'tape' threads one shared
--- channel sequentially (Step's diagonal 'Category'); 'Circuit.Traced.trace'
+-- channel sequentially (Step's diagonal 'Category'); 'Circuit.Trace.trace'
 -- follows the paired-channel superpose law. With @f (s, i) = (i, i)@ and
 -- @g (s, i) = (s, s)@, seed @0@, and tape @[1, 2, 3]@, the shared composition
 -- @g . f@ gives @[1, 2, 3]@, while tapping @f@ then @g@ (seeded with @3@)
@@ -175,9 +188,9 @@ where
 
 import Circuit.Bimonoid (Copy (..), Discard (..))
 import Circuit.Category (Category (..), (.>))
+import Circuit.Knot (Knot (..))
 import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), Unital (..), innerSwap, unitl)
-import Circuit.Trace (Knot (..))
-import Circuit.Traced (OuterSwap (..))
+import Circuit.Trace (OuterSwap (..))
 import Data.Foldable (foldl', foldr)
 import Data.Traversable (mapAccumL)
 import Prelude hiding (id, init, (.))
@@ -187,7 +200,7 @@ import Prelude hiding (id, init, (.))
 -- >>> import Circuit.Channel
 -- >>> import Circuit.Syntax (run)
 -- >>> import Circuit.Tensor (Const (..), payload)
--- >>> import Circuit.Traced (trace)
+-- >>> import Circuit.Trace (trace)
 -- >>> import Data.List.NonEmpty (NonEmpty (..))
 
 -- $secondaryViews
@@ -333,7 +346,8 @@ import Prelude hiding (id, init, (.))
 -- >   ≅ i  -> State ch o   ch'
 --
 -- These equations mean that swapping the channel and interface lanes, or
--- swapping old/new with input/output, is just re-currying; the bare arrow does
+-- swapping a pre/post channel pair with an input/output pair, is just
+-- re-currying; the bare arrow does
 -- not privilege either lane.
 --
 -- Lenses
@@ -381,11 +395,11 @@ import Prelude hiding (id, init, (.))
 -- A 'Body' instead identifies the channel produced by commit with the channel
 -- consumed and returned by emit:
 --
--- > Body (,) (,) ch new (->) i o
--- >   = Channel (,) (,) ch new new new (->) i o
+-- > Body (,) (,) ch ch' (->) i o
+-- >   = Channel (,) (,) ch ch' ch' ch' (->) i o
 --
--- > commit :: (ch, i) -> new
--- > emit   :: new -> (new, o)
+-- > commit :: (ch, i) -> ch'
+-- > emit   :: ch' -> (ch', o)
 --
 -- Its runner composes the legs, so emit observes the fresh channel:
 --
@@ -403,25 +417,25 @@ import Prelude hiding (id, init, (.))
 -- projections of the composite, not the legs separately.
 --
 -- Lens and body channels need not even share the same channel parameters. If
--- the body's fresh channel is @new@ and the lens's result channel is @ch'@, a
--- @toLens :: new -> ch'@ adapter generalises the first equation to:
+-- the body's fresh channel is @ch'@ and the lens's result channel is @ch''@, a
+-- @toLens :: ch' -> ch''@ adapter generalises the first equation to:
 --
 -- > toLens (fst (emit (commit (ch, i)))) = update (ch, i)
 --
 -- The observation legs need opposing adapters. Turning a lens view into a
--- body emit requires observing the old lens channel from the fresh body
+-- body emit requires observing the lens channel from the fresh body
 -- channel:
 --
--- > back :: new -> ch
--- > emit new = (new, view (back new))
+-- > back :: ch' -> ch
+-- > emit ch' = (ch', view (back ch'))
 --
--- Turning a body emit into a lens view instead requires presenting an old lens
+-- Turning a body emit into a lens view instead requires presenting a lens
 -- channel to emit:
 --
--- > forward :: ch -> new
+-- > forward :: ch -> ch'
 -- > view ch = snd (emit (forward ch))
 --
--- Transition legs may likewise need adapters between @ch'@ and @new@. These
+-- Transition legs may likewise need adapters between @ch''@ and @ch'@. These
 -- maps need not be global inverses. For an emit constructed using @back@, the
 -- observation equation becomes:
 --
@@ -553,10 +567,10 @@ import Prelude hiding (id, init, (.))
 -- * "Circuit.Channel" — 'Circuit.Channel.Channel' keeps commit and emit independent;
 --   'Circuit.Channel.Body' identifies their boundary so
 --   'Circuit.Channel.fuse' can land one open transition back here.
--- * "Circuit.Trace" — 'Circuit.Trace.Knot' hides the channel
---   existentially, and its one run is 'Circuit.Traced.trace'.
+-- * "Circuit.Knot" — 'Knot' hides the channel existentially, and
+--   its one run is 'Circuit.Trace.trace'.
 --
--- 'Circuit.Traced.trace' ties the channel as a fixpoint — lazily at @(,)@,
+-- 'Circuit.Trace.trace' ties the channel as a fixpoint — lazily at @(,)@,
 -- by feedback iteration at 'Either' — while 'Circuit.Channel.scanM' and
 -- 'Circuit.Channel.foldM' iterate over a tape from a supplied channel.
 -- The runner is the semantics. Which steps fit which runs:
@@ -568,7 +582,7 @@ import Prelude hiding (id, init, (.))
 --   step factors as @f x = (k x, e (k x))@. The shift register
 --   @\\(s, i) -> (i, s)@ fails here — its output reads the stale
 --   channel.
--- * At @(,)@ 'Circuit.Traced.trace' always defines the lazy recursive value
+-- * At @(,)@ 'Circuit.Trace.trace' always defines the lazy recursive value
 --   @let ~(acc, out) = f (acc, x) in out@. Productivity is demanded only on
 --   the output's demand path: demanding the output must not require the
 --   recursive channel in a way that never bottoms out in a constructor. An
@@ -607,8 +621,8 @@ import Prelude hiding (id, init, (.))
 -- >>> scanM [] m [1,2,3,4]
 -- [[],[1],[2,1],[3,2,1],[4,3,2]]
 --
--- As a knot, run by 'Circuit.Traced.trace' (the 'Circuit.Trace.Knot'
--- packaging folds to exactly this): the channel ties to a constant
+-- As a knot, run by 'Circuit.Trace.trace' (the 'Knot' packaging in
+-- "Circuit.Knot" folds to exactly this): the channel ties to a constant
 -- stream and the window is constant — no tape exists in a knot:
 --
 -- >>> trace win 7
@@ -648,9 +662,10 @@ data Channel t t' prei posti preo posto arr i o = Channel
     emit :: arr preo (t' posto o)
   }
 
--- | The diagonal open-transition @Channel@ alias. Commit produces the fresh
--- channel consumed and returned by emit.
-type Body t t' old new arr i o = Channel t t' old new new new arr i o
+-- | The diagonal open-transition @Channel@ alias: @ch@ is the incoming
+-- channel, @ch'@ the fresh one. Commit produces the channel that emit
+-- consumes and echoes.
+type Body t t' ch ch' arr i o = Channel t t' ch ch' ch' ch' arr i o
 
 -- | The off-diagonal @Channel@ alias whose update produces @ch'@ while its
 -- emit echoes the old @ch@ beside the view:
@@ -686,6 +701,13 @@ type Lens ch ch' arr i o = Channel (,) (,) ch ch' ch ch arr i o
 -- than on channel and input together as in a Mealy machine. The initial channel
 -- belongs to the runner or an upstream channel; no finiteness restriction is
 -- imposed.
+--
+-- Type identity: @Moore (,) ch arr i o = Lens ch ch arr i o@ holds by
+-- definition, not by an adapter. The Moore discipline — commit produces the
+-- fresh channel and emit reads it alone, neither leg consulting the input —
+-- belongs to the 'Body' factorisation; @Lens ch ch'@ with @ch \/= ch'@ is the
+-- only thing the Lens name adds. These are three names for specialisations of
+-- 'Channel', which the documentation leads with.
 type Moore t ch arr i o = Channel t (,) ch ch ch ch arr i o
 
 -- | Fuse a body into a 'Step' by substituting composition for pairing:

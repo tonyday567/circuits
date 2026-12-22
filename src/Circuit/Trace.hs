@@ -1,384 +1,611 @@
 {-# LANGUAGE AllowAmbiguousTypes #-}
 {-# LANGUAGE ConstraintKinds #-}
-{-# LANGUAGE DataKinds #-}
 {-# LANGUAGE FlexibleContexts #-}
 {-# LANGUAGE FlexibleInstances #-}
-{-# LANGUAGE GADTs #-}
-{-# LANGUAGE InstanceSigs #-}
+{-# LANGUAGE MagicHash #-}
+{-# LANGUAGE PolyKinds #-}
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE ScopedTypeVariables #-}
-{-# LANGUAGE TypeAbstractions #-}
-{-# LANGUAGE TypeFamilies #-}
-{-# LANGUAGE TypeOperators #-}
+{-# LANGUAGE UnboxedTuples #-}
 {-# LANGUAGE UndecidableInstances #-}
+{-# LANGUAGE UndecidableSuperClasses #-}
 
--- | Free traced monoidal category syntax.
+-- | The traced structure: the class ladder and its instances.
 --
--- This module packages the traced-monoidal layer on top of the generic
--- free-construction substrate in "Circuit.Syntax". The signature sum is
+-- This module collects the structural superclass chain
+-- @Assoc → OuterSwap → Strength → Trace@ and the base instances supplied
+-- here for @(->)@ and @K m@. For @(->)@ it supplies 'Trace' instances for
+-- @(,)@, @Either@, and @These@. For @K m@ it supplies @Trace Either (K m)@
+-- for any @Monad m@ (with a constant-stack @K IO@ @Either@ instance) and
+-- @Trace (,) (K m)@ when @MonadFix m@ holds, and @Trace These (K m)@ for any
+-- @Monad m@. These classes describe the monoidal
+-- associator, the outer swap (braiding-with-payload), tensorial strength,
+-- and feedback-fixing trace that underlie the syntax in "Circuit.Knot".
 --
--- @
--- @SigCompose@ ':+:' @SigTrace@ t
--- @
+-- The @K m@ associator, outer-swap, and sum-strength instances inherit
+-- @Monad m@ from @Category (K m)@ through the class ladder; their bodies
+-- spend only @pure@ or '<$>'. Cartesian strength and trace use the monad
+-- proper and document that locally.
 --
--- where @SigCompose@ provides sequential composition and @SigTrace@ provides
--- feedback / trace over the channel tensor @t@.
+-- 'outerSwap' here is the outer
+-- swap @t a (t b c) -> t b (t a c)@; the symmetric braiding @t a b -> t b a@
+-- and the derived 'Circuit.Tensor.innerSwap' live in Circuit.Tensor, which
+-- imports this module (so they cannot be defined here without a cycle).
+-- Where both structures exist, @outerSwap = assoc' .> tensor braid id .> assoc@.
 --
--- Higher-level signatures (parallel composition, braid, copy\/discard,
--- shared-medium fusion, mediators) live in "Circuit.Net", "Circuit.Bimonoid",
--- and "Circuit.Shared".
+-- @t@ and @arr@ are monomorphic at 'Type' so that downstream type-family
+-- carriers (for example in @circuits-chu@) can write explicit signatures.
 module Circuit.Trace
-  ( -- * Free traced category
-    FreeTrace,
-
-    -- * Trace signature
-    SigTrace (..),
-
-    -- * One-knot normal form
-    Knot (..),
-
-    -- * Fused superposition
-    superpose,
-
-    -- * Examples
-    -- $examples
+  ( Assoc (..),
+    OuterSwap (..),
+    Strength (..),
+    Trace (..),
   )
 where
 
-import Circuit.Category (Category (..), (.>))
-import Circuit.Syntax (Algebra (..), Layer (..), SigCompose (..), Syntax (..), eval, evalInto, (:+:) (..))
-import Circuit.Tensor (ConstInject (..), SemiTensor (..), Symmetric (..), Tensor, Unital (..))
-import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
-import Circuit.Traced qualified as Ch
-import Data.Bifunctor (Bifunctor (..))
+import Circuit.Category (Category (..), K (..), Op (..))
+import Control.Monad.Fix (MonadFix, mfix)
 import Data.Kind (Type)
+import Data.These (These (..))
+import GHC.Exts (PromptTag#, control0#, newPromptTag#, prompt#)
+import GHC.IO (IO (..))
 import Prelude hiding (id, (.))
 
 -- $setup
 -- >>> :set -XLambdaCase
--- >>> import Circuit.Syntax (Syntax (Lift, Oper), eval, (:+:)(..))
--- >>> import Circuit.Category ((.>), K (..), runK)
--- >>> import Circuit.Syntax (run)
--- >>> import Circuit.Traced (Strength (..), Trace (..), trace)
--- >>> import Data.Functor.Identity (Identity)
+-- >>> import Circuit.Category ((.>))
+-- >>> import Circuit.Trace (Trace (..))
+-- >>> import Circuit.Tensor (unitl, unitl')
+-- >>> import Circuit.Category (K (..), runK)
+-- >>> import Circuit.Category (Op (..))
+-- >>> import Data.Void (Void)
+-- >>> import Data.These (These (..))
 
--- Trace signature
+-- * Associator
 
--- | Feedback loop / trace over tensor @t@.
+-- | The associator for a tensor @t@ internal to the category @arr@.
 --
--- The type and its constructor are both @SigTrace@, matching every other
--- @Sig*@ family; the constructor wraps the loop body.
-data SigTrace (t :: Type -> Type -> Type) arr rec a b where
-  SigTrace ::
-    rec (t s a) (t s b) ->
-    SigTrace t arr rec a b
-
-instance (Trace t arr') => Algebra (SigTrace t) arr arr' where
-  type Ctx (SigTrace t) arr arr' = Trace t arr'
-  alg ::
-    forall (rec :: Type -> Type -> Type) (b :: Type) (c :: Type).
-    (forall x y. arr x y -> arr' x y) ->
-    (forall x y. rec x y -> arr' x y) ->
-    SigTrace t arr rec b c ->
-    arr' b c
-  alg _ rec (SigTrace @_ @_ @_ @_ @_ @_ f) = trace (rec f)
-
--- Free traced monoidal category over tensor @t@
-
--- | Free traced monoidal category over tensor @t@.
-type FreeTrace t arr = Syntax (SigCompose :+: SigTrace t) arr
-
--- | 'FreeTrace' is a 'Layer': the target must carry 'Trace' in @t@, no
--- extra source constraints are needed, and 'bind' is 'evalInto'.
+-- Provides the two directions of reassociation required by a monoidal
+-- structure. This is the first layer that traced categories inherit as a
+-- superclass.
 --
--- The @bind unit = id@ law holds only up to structural unfolding: the fold
--- interprets a @SigTrace@ node with the target's 'trace' rather than
--- preserving the syntax node.
-instance Layer (Syntax (SigCompose :+: SigTrace t)) where
-  type Law (Syntax (SigCompose :+: SigTrace t)) arr' = Trace t arr'
-  type Bind (Syntax (SigCompose :+: SigTrace t)) arr = ()
-  unit = Lift
-  bind = evalInto
+-- Direction note: 'assoc' nests right (@t (t a b) c -> t a (t b c)@) and
+-- 'assoc'' nests left; the prime follows the usual inverse convention.
+-- "Circuit.Tensor" no longer exports separate pair/either reassociation helpers:
+-- these class methods are the single spelling, at every tensor.
+--
+-- The previous quantified superclass that stated closure of an object
+-- constraint under the tensor has been removed along with the @Ob@
+-- apparatus; composite-object legitimacy is an audit concern.
+class
+  (Category arr) =>
+  Assoc (t :: Type -> Type -> Type) (arr :: Type -> Type -> Type)
+  where
+  -- | Reassociate to the right: @t (t a b) c -> t a (t b c)@.
+  assoc ::
+    arr (t (t a b) c) (t a (t b c))
 
--- Instances for the free traced category
+  -- | Inverse reassociation: @t a (t b c) -> t (t a b) c@.
+  assoc' ::
+    arr (t a (t b c)) (t (t a b) c)
 
-instance (Category arr) => Category (FreeTrace t arr) where
-  id = Lift id
-  f . g = Oper (L (SigCompose f g))
+-- | Cartesian associator for @(,)@.
+--
+-- >>> assoc ((1, 2), 3) :: (Int, (Int, Int))
+-- (1,(2,3))
+--
+-- >>> assoc' (1, (2, 3)) :: ((Int, Int), Int)
+-- ((1,2),3)
+--
+-- >>> (assoc .> assoc') ((1, 2), 3) :: ((Int, Int), Int)
+-- ((1,2),3)
+instance Assoc (,) (->) where
+  assoc ~(~(a, b), c) = (a, (b, c))
+  assoc' ~(a, ~(b, c)) = ((a, b), c)
 
-instance (Category arr, Assoc t arr) => Assoc t (FreeTrace t arr) where
-  assoc = Lift assoc
-  assoc' = Lift assoc'
+-- | Cocartesian associator for @Either@.
+--
+-- >>> assoc (Left (Left 1) :: Either (Either Int Bool) Char) :: Either Int (Either Bool Char)
+-- Left 1
+--
+-- >>> assoc' (Left 1 :: Either Int (Either Bool Char)) :: Either (Either Int Bool) Char
+-- Left (Left 1)
+instance Assoc Either (->) where
+  assoc (Left (Left a)) = Left a
+  assoc (Left (Right b)) = Right (Left b)
+  assoc (Right c) = Right (Right c)
+  assoc' (Left a) = Left (Left a)
+  assoc' (Right (Left b)) = Left (Right b)
+  assoc' (Right (Right c)) = Right c
 
-instance (Category arr, OuterSwap t arr) => OuterSwap t (FreeTrace t arr) where
-  outerSwap = Lift outerSwap
+-- | Inclusive associator for @These@.
+--
+-- @These@ sits above both @(,)@ and 'Either': 'This' is the residual-only
+-- branch, 'That' is the payload-only branch, and @These@ carries both.
+instance Assoc These (->) where
+  assoc (This (This a)) = This a
+  assoc (This (That b)) = That (This b)
+  assoc (This (These a b)) = These a (This b)
+  assoc (That c) = That (That c)
+  assoc (These (This a) c) = These a (That c)
+  assoc (These (That b) c) = That (These b c)
+  assoc (These (These a b) c) = These a (These b c)
+  assoc' (This a) = This (This a)
+  assoc' (That (This b)) = This (That b)
+  assoc' (That (That c)) = That c
+  assoc' (That (These b c)) = These (That b) c
+  assoc' (These a (This b)) = This (These a b)
+  assoc' (These a (That c)) = These (This a) c
+  assoc' (These a (These b c)) = These (These a b) c
 
--- | Tensorial strength for the free traced category, structurally.
+-- | Opposite category: structural morphisms are reversed.
 --
--- The operation is pushed inside the syntax rather than evaluated:
---
--- * a lifted base arrow is strengthened at the base;
--- * a composition strengthens both halves;
--- * a traced body is slid so the scaffolding sits outside the loop,
---   strengthened, and traced — the free form of the traced-category strength
---   axiom (an independent payload wire is invisible to the trace).
---
--- Nothing here evaluates, so the base category is never asked to be traced:
--- the free traced category really is free over an untraced base.
---
--- The structural fold agrees with evaluating first and strengthening at the
--- base (a mutation of the outerSwap placement would swap loop wire and payload,
--- changing the answer):
---
--- >>> let f = (\(s, x) -> (x, s + x)) :: (Int, Int) -> (Int, Int)
--- >>> let t = trace (Lift f) :: FreeTrace (,) (->) Int Int
--- >>> eval (strength t) (7, 3)
--- (7,6)
--- >>> strength (eval t) (7, 3)
--- (7,6)
-instance (Category arr, OuterSwap t arr, Strength t arr) => Strength t (FreeTrace t arr) where
-  strength (Lift f) = Lift (strength f)
-  strength (Oper (L (SigCompose g f))) = strength g . strength f
-  strength (Oper (R (SigTrace body))) = trace (Lift outerSwap .> strength body .> Lift outerSwap)
+-- @Op arr@ reverses every arrow, so the associator uses the inverse direction
+-- and the outerSwap (an involution for the standard tensors) stays the same.
+instance (Assoc t arr) => Assoc t (Op arr) where
+  assoc = Op assoc'
+  assoc' = Op assoc
 
--- | Trace for the free traced category: a constructor, not an evaluation.
---
--- The constraints are exactly what the superclass ('Strength') needs
--- structurally; the base category is not required to be traced.
-instance (Category arr, OuterSwap t arr, Strength t arr) => Trace t (Syntax (SigCompose :+: SigTrace t) arr) where
-  trace body = Oper (R (SigTrace body))
+-- * OuterSwap
 
--- * One-knot normal form
+-- | The outer swap for a tensor @t@ internal to the category @arr@.
+--
+-- 'outerSwap' swaps the two outer positions, leaving the inner payload in
+-- place: @t a (t b c) -> t b (t a c)@. It is the structural half-braid used
+-- by the sliding axiom of a traced category.
+--
+-- Law note: @outerSwap@ must be an involution, @outerSwap .> outerSwap = id@,
+-- and this is an instance obligation rather than something the type
+-- guarantees. Two places spend it: the @Op@ instance below sets
+-- @outerSwap = Op outerSwap@, which is correct only because the base
+-- outer swap is its own inverse, and the free 'Trace' instance in
+-- "Circuit.Knot" slides the loop wire out of a traced body and back,
+-- assuming the round trip cancels. The @circuits-axioma@ traced topic carries the
+-- pointwise outerSwap-involution witnesses at @(,)@, 'Either', @K m@,
+-- @Op arr@, and @These@; the these topic pins the hand-written @These@
+-- instances against a reference derived from @(,)@ and 'Either'.
+class
+  (Category arr) =>
+  OuterSwap (t :: Type -> Type -> Type) (arr :: Type -> Type -> Type)
+  where
+  -- | Swap the two outer positions, leaving the inner payload in place:
+  -- @t a (t b c) -> t b (t a c)@.
+  outerSwap ::
+    arr (t a (t b c)) (t b (t a c))
 
--- | The free traced monoidal category over tensor @t@, in existential
--- normal form.
+-- | Cartesian outer swap for @(,)@.
 --
--- Two constructors:
---
---   * 'Arr' — a plain base arrow.
---   * @Knot@ — a feedback loop with hidden channel @s@.
---
--- The 'Category' instance performs the traced-monoidal laws at
--- composition time: composing a @Knot@ with a @Knot@ reassociates the
--- pair of channels, swaps one channel past the other body and back, and
--- rejoins — vanishing (b) as a term rewrite.  Every value is therefore
--- already in normal form: at most one @Knot@ at the top, over a
--- base-arrow body.  The rewrite spends the base's 'Assoc', 'OuterSwap',
--- and 'Strength' structure once per fusion.
---
--- Over a premonoidal base the rewrite is sound only when the structural
--- maps are central — the Benton–Hyland Central Sliding side condition
--- (see the 'Trace' law note in "Circuit.Traced").
---
--- Interpreting a @Knot@ folds it into any base arrow with 'Trace', via
--- the 'Layer' instance: for the cartesian tensor this is the lazy knot,
--- and for the cocartesian tensor it is iteration (see the 'Trace'
--- instances in "Circuit.Traced").
-data Knot (t :: Type -> Type -> Type) arr a b where
-  -- | A plain base arrow.
-  Arr :: arr a b -> Knot t arr a b
-  -- | Tie a feedback loop. The tensor @t@ carries the hidden channel @s@.
-  -- The diagonal channel of a fused 'Circuit.Channel.Step' body is hidden
-  -- here by the axioma app's local conversion; an outside runner cannot seed
-  -- or observe that existentially hidden channel directly.
-  Knot :: arr (t s a) (t s b) -> Knot t arr a b
+-- >>> outerSwap (1, (2, 3)) :: (Int, (Int, Int))
+-- (2,(1,3))
+instance OuterSwap (,) (->) where
+  outerSwap ~(a, ~(b, c)) = (b, (a, c))
 
--- $examples
+-- | Cocartesian outer swap for @Either@.
 --
--- >>> run (Arr (+1) :: Knot (,) (->) Int Int) 5
+-- >>> outerSwap (Left 1 :: Either Int (Either Bool Char)) :: Either Bool (Either Int Char)
+-- Right (Left 1)
+instance OuterSwap Either (->) where
+  outerSwap (Left a) = Right (Left a)
+  outerSwap (Right (Left b)) = Left b
+  outerSwap (Right (Right c)) = Right (Right c)
+
+-- | Inclusive outer swap for @These@.
+instance OuterSwap These (->) where
+  outerSwap (This a) = That (This a)
+  outerSwap (That (This b)) = This b
+  outerSwap (That (That c)) = That (That c)
+  outerSwap (That (These b c)) = These b (That c)
+  outerSwap (These a (This b)) = These b (This a)
+  outerSwap (These a (That c)) = That (These a c)
+  outerSwap (These a (These b c)) = These b (These a c)
+
+-- | Opposite category: the outer swap is an involution, so it stays the same.
+instance (OuterSwap t arr) => OuterSwap t (Op arr) where
+  outerSwap = Op outerSwap
+
+-- * Strength
+
+-- | Tensorial strength for a tensor @t@ inside a category @arr@.
+--
+-- 'strength' tensors a plain morphism with the ambient channel. It is
+-- /not/ a syntactic inverse of 'trace'; it is the strength
+-- ("tensorial strength") of the tensor @t@ acting on morphisms.
+class (Assoc t arr, OuterSwap t arr) => Strength (t :: Type -> Type -> Type) (arr :: Type -> Type -> Type) where
+  strength ::
+    arr b c ->
+    arr (t a b) (t a c)
+
+-- | Cartesian tensorial strength for @(,)@.
+--
+-- The implementation uses explicit projections so that the result pair
+-- constructor exists before the feedback channel is forced; this keeps
+-- fused free-'Trace' bodies productive even when the body has a strict
+-- top-level pattern on the recursive channel.
+--
+-- >>> strength (+1) (error "forced" :: (Int, Int)) `seq` ()
+-- ()
+instance Strength (,) (->) where
+  strength f p = (fst p, f (snd p))
+
+-- | Either tensorial strength for @Either@.
+--
+-- 'strength' is the functorial action under 'Either'.
+instance Strength Either (->) where
+  strength = fmap
+
+-- | Inclusive tensorial strength for @These@.
+--
+-- 'strength' applies the payload morphism to the 'That' branch and the
+-- @These@ branch, leaving the 'This' residual branch untouched.
+instance Strength These (->) where
+  strength _ (This a) = This a
+  strength f (That b) = That (f b)
+  strength f (These a b) = These a (f b)
+
+-- | Opposite category: strength is reversed along with the base arrow.
+instance (Strength t arr) => Strength t (Op arr) where
+  strength (Op f) = Op (strength f)
+
+-- * Trace
+
+-- | A trace over a morphism @arr@ and tensor @t@.
+--
+-- @trace@ eliminates the tensor channel as feedback.
+-- It extends the 'Strength' structure with the feedback-fixing operation.
+--
+-- Object constraints on the feedback channel (@a@) used to let constrained
+-- categories instance this class lawfully; those constraints are now
+-- explicit at the instance site rather than inherited from a constraint
+-- family.
+--
+-- Law note: the traced-category Sliding axiom is restricted in the
+-- premonoidal setting. Benton & Hyland, "Traced Premonoidal Categories"
+-- (2003, Def 3.2) replace unrestricted Sliding with /Central Sliding/:
+-- a morphism @g@ may slide past the trace only when @g@ is central.
+-- Dually, /Centre Preservation/ says @trace f@ is central whenever @f@ is.
+-- This class does not enforce the side-conditions at the type level; lawful
+-- instances must guarantee them by construction. See the @circuits-axioma@
+-- sliding oracles for witnesses that the side-condition is not vacuous.
+class (Strength t arr) => Trace (t :: Type -> Type -> Type) (arr :: Type -> Type -> Type) where
+  trace ::
+    arr (t a b) (t a c) ->
+    arr b c
+
+-- * Cartesian tensor — lazy knot
+
+-- | The cartesian trace ties a lazy knot: the feedback value @a@ and
+-- output @c@ are produced simultaneously in a single recursive binding.
+--
+-- Only works in a lazy setting — the feedback value is a self-referential
+-- thunk.  In a strict language this binding is circular and divergent.
+-- Haskell's lazy evaluation makes cyclic sharing possible without an
+-- explicit fixpoint operator.
+--
+-- >>> :{
+-- let powers (ns, ()) =
+--       (1 : map (*2) ns, take 5 ns)
+-- :}
+--
+-- >>> trace powers () :: [Integer]
+-- [1,2,4,8,16]
+--
+-- >>> trace (\(acc, x) -> (acc, x + 1)) 5
 -- 6
 --
--- >>> run (Knot (\(acc, x) -> (x, acc)) :: Knot (,) (->) Int Int) 42
+-- The traced-category laws (vanishing, yanking, tightening, sliding, strength)
+-- are checked in the traced Axioma topic.
+instance Trace (,) (->) where
+  trace f b = let ~(a, c) = f (a, b) in c
+
+-- * Either tensor — iteration
+
+-- | The Either trace iterates: 'Left' feeds back (continue), 'Right'
+-- terminates (exit). A compact, under-appreciated pattern for loops in Haskell.
+--
+-- >>> :{
+-- let fac (n, acc) | n <= 1    = Right acc
+--                  | otherwise = Left (n - 1, n * acc)
+-- :}
+--
+-- >>> trace (either fac fac) (5, 1 :: Int)
+-- 120
+--
+-- The traced-category laws (vanishing, yanking, tightening) and further
+-- iteration examples are checked in the traced Axioma topic.
+instance Trace Either (->) where
+  trace f b = go (Right b)
+    where
+      go x = case f x of
+        Right c -> c
+        Left a -> go (Left a)
+
+-- * These tensor — scheduled interleaving
+
+-- | The These trace schedules.  'This' feeds the residual back for another
+-- tick; 'That' halts with its payload, which is the trace's result;
+-- @These@ also halts with its payload, offering the final residual for
+-- inspection as it exits.  Only the residual channel is fed back — the
+-- payload slot is per-tick, exactly as with the @(,)@ and 'Either'
+-- instances, where the @c@ component is likewise never fed back.  This is
+-- the inclusive generalisation of the Either loop — 'Left' ~ 'This'
+-- (continue), 'Right' ~ 'That' / @These@ (exit) — and it completes the
+-- third feedback peer after @(,)@ and 'Either'.
+--
+-- The loop is iteration, not a lazy knot, so unlike the @(,)@ instance it
+-- needs no 'Control.Monad.Fix.mfix'. Unlike @Either@ (which has a @K m@
+-- instance below), @These@ has one too, for any 'Monad' with the same
+-- iterative loop.
+--
+-- >>> :{
+-- let step = \case
+--       That x | x > (0 :: Int) -> This (x - 1)
+--              | otherwise -> That x
+--       This 0 -> That 0
+--       This s -> These (s - 1) s
+-- :}
+--
+-- >>> trace step 3
+-- 2
+--
+-- The body may also emit payload and residual together to exit with the
+-- payload while advertising the state it would have continued with:
+--
+-- >>> trace (\case That x -> This x; This s -> These (s + 1) (s * 10)) (7 :: Int)
+-- 70
+--
+-- The traced-category laws at These are checked in the traced Axioma topic.
+instance Trace These (->) where
+  trace f b = go (That b)
+    where
+      go x = case f x of
+        That c -> c
+        This s -> go (This s)
+        These _ c -> c
+
+-- * K m — monoidal structure
+
+-- | Cartesian associator for @K m@ with @(,)@.
+instance (Monad m) => Assoc (,) (K m) where
+  assoc = K $ \ ~(~(a, b), c) -> pure (a, (b, c))
+  assoc' = K $ \ ~(a, ~(b, c)) -> pure ((a, b), c)
+
+-- | Cocartesian associator for @K m@ with 'Either'.
+instance (Monad m) => Assoc Either (K m) where
+  assoc = K $ \case
+    Left (Left a) -> pure (Left a)
+    Left (Right b) -> pure (Right (Left b))
+    Right c -> pure (Right (Right c))
+  assoc' = K $ \case
+    Left a -> pure (Left (Left a))
+    Right (Left b) -> pure (Left (Right b))
+    Right (Right c) -> pure (Right c)
+
+-- | Inclusive associator for @K m@ with @These@.
+instance (Monad m) => Assoc These (K m) where
+  assoc =
+    K $
+      pure . \case
+        This (This a) -> This a
+        This (That b) -> That (This b)
+        This (These a b) -> These a (This b)
+        That c -> That (That c)
+        These (This a) c -> These a (That c)
+        These (That b) c -> That (These b c)
+        These (These a b) c -> These a (These b c)
+  assoc' =
+    K $
+      pure . \case
+        This a -> This (This a)
+        That (This b) -> This (That b)
+        That (That c) -> That c
+        That (These b c) -> These (That b) c
+        These a (This b) -> This (These a b)
+        These a (That c) -> These (This a) c
+        These a (These b c) -> These (These a b) c
+
+-- | Cartesian outer swap for @K m@ with @(,)@.
+instance (Monad m) => OuterSwap (,) (K m) where
+  outerSwap = K $ \ ~(a, ~(b, c)) -> pure (b, (a, c))
+
+-- | Cocartesian outer swap for @K m@ with 'Either'.
+instance (Monad m) => OuterSwap Either (K m) where
+  outerSwap = K $ \case
+    Left a -> pure (Right (Left a))
+    Right (Left b) -> pure (Left b)
+    Right (Right c) -> pure (Right (Right c))
+
+-- | Inclusive outer swap for @K m@ with @These@.
+instance (Monad m) => OuterSwap These (K m) where
+  outerSwap =
+    K $
+      pure . \case
+        This a -> That (This a)
+        That (This b) -> This b
+        That (That c) -> That (That c)
+        That (These b c) -> These b (That c)
+        These a (This b) -> These b (This a)
+        These a (That c) -> That (These a c)
+        These a (These b c) -> These b (These a c)
+
+-- * K m (,) — lazy knot via MonadFix
+
+-- | Strength for @K m@ with the cartesian tensor.
+--
+-- The implementation keeps the feedback channel lazy so that fused
+-- free-'Trace' bodies remain productive.
+instance (Monad m) => Strength (,) (K m) where
+  strength (K f) =
+    K
+      ( \p -> do
+          c <- f (snd p)
+          pure (fst p, c)
+      )
+
+-- | Trace for @K m@ with the cartesian tensor, requiring @MonadFix m@.
+--
+-- The lazy knot is tied via 'mfix'. The feedback channel is lazy in the
+-- recursive binding — the body must not force the feedback value before
+-- producing it, or 'mfix' will diverge (just as the pure @(,)@ trace
+-- black-holes on strict fields).
+--
+-- >>> :{
+-- let fibs = K $ \(fibs, ()) ->
+--       pure (0 : 1 : zipWith (+) fibs (drop 1 fibs), take 3 fibs)
+-- :}
+--
+-- >>> runK (trace fibs) ()
+-- [0,1,1]
+instance (MonadFix m) => Trace (,) (K m) where
+  trace (K f) =
+    K
+      ( \b -> do
+          (_, c) <- mfix $ \ ~(s, _) -> f (s, b)
+          pure c
+      )
+
+-- * K m Either — iteration for any Monad
+
+-- | Either tensorial strength for @K m@, for any @Monad m@.
+instance (Monad m) => Strength Either (K m) where
+  strength (K f) =
+    K $ \case
+      Left a -> pure (Left a)
+      Right b -> Right <$> f b
+
+-- | Inclusive tensorial strength for @K m@ with @These@.
+instance (Monad m) => Strength These (K m) where
+  strength (K f) =
+    K $ \case
+      This a -> pure (This a)
+      That b -> That <$> f b
+      These a b -> These a <$> f b
+
+-- | Trace for @K m@ with the 'These' tensor, for any @Monad m@.
+--
+-- Mirrors the pure 'Trace These (->)' loop: 'This' feeds the residual back,
+-- while 'That' or @These@ exits with the payload. Uses plain recursion, so
+-- the stack grows with the iteration count.
+--
+-- >>> :{
+-- let step = K $ \case
+--       That x | x > (0 :: Int) -> pure (This (x - 1))
+--              | otherwise      -> pure (That x)
+--       This 0 -> pure (That 0)
+--       This s -> pure (These (s - 1) s)
+-- :}
+--
+-- >>> runK (trace step) 3
+-- 2
+instance (Monad m) => Trace These (K m) where
+  trace (K f) =
+    K $ \b -> go (That b)
+    where
+      go x =
+        f x >>= \case
+          That c -> pure c
+          This s -> go (This s)
+          These _ c -> pure c
+
+-- | Trace for @K m@ with the 'Either' tensor, for any @Monad m@.
+--
+-- Iterates by feeding 'Left' back into the step function until a 'Right'
+-- is produced. Uses plain recursion — builds stack proportional to
+-- iteration count.
+--
+-- This instance is @OVERLAPPABLE@: the IO-specific instance below takes
+-- priority for @IO@, providing constant-stack iteration via delimited
+-- continuations.
+--
+-- >>> :{
+-- let countTo target = K $ \case
+--       Left n | n < target -> pure (Left (n + 1))
+--              | otherwise  -> pure (Right n)
+--       Right ()            -> pure (Left 0)
+-- :}
+--
+-- >>> runK (trace (countTo (3 :: Int))) ()
+-- 3
+instance {-# OVERLAPPABLE #-} (Monad m) => Trace Either (K m) where
+  trace (K f) =
+    K $ \b -> go (Right b)
+    where
+      go x =
+        f x >>= \case
+          Right c -> pure c
+          Left a -> go (Left a)
+
+-- * K IO Either — delimited continuations (constant stack)
+
+-- | GHC delimited-continuation primops.
+data PromptTag a = PromptTag (PromptTag# a)
+
+-- | Create a new prompt tag for delimited continuations.
+newPromptTag :: IO (PromptTag a)
+newPromptTag =
+  IO
+    ( \s ->
+        case newPromptTag# s of
+          (# s', t #) -> (# s', PromptTag t #)
+    )
+
+-- | Run an IO computation under a prompt boundary.
+prompt :: PromptTag a -> IO a -> IO a
+prompt (PromptTag t) (IO m) = IO (prompt# t m)
+
+-- | Captures the continuation up to the nearest prompt with the matching tag.
+control0 :: forall a b. PromptTag a -> ((IO b -> IO a) -> IO a) -> IO b
+control0 (PromptTag t) f = IO (control0# t arg)
+  where
+    arg f# s = case f (\(IO x) -> IO (f# x)) of IO m -> m s
+
+-- | Trace for @K IO@ with 'Either' tensor.
+--
+-- Each iteration re-establishes the prompt boundary. When @control0@
+-- fires on @Left a@, it captures the continuation, wraps it around
+-- the next loop step, and jumps back to the prompt — constant stack.
+--
+-- >>> :{
+-- let exit42 = K $ \case
+--       Right () -> pure (Right (42 :: Int))
+-- :}
+--
+-- >>> runK (trace exit42) ()
 -- 42
---
--- For the @(,)@ tensor the channel value is self-referential, so the body
--- must not force the channel before producing its constructor:
---
--- >>> run (Knot (\ ~(ns, ()) -> (0 : ns, take 3 ns)) :: Knot (,) (->) () [Int]) ()
--- [0,0,0]
---
--- The cocartesian tensor iterates: 'Left' feeds back, 'Right' exits.
---
--- >>> let cd = either (\n -> if n > 0 then Left (n - 1) else Right n) (\n -> if n > 0 then Left (n - 1) else Right n)
--- >>> run (Knot cd :: Knot Either (->) Int Int) 5
--- 0
---
--- Composition keeps the normal form: two knots fuse into one.
---
--- >>> let fused = Knot (\(s, x) -> (s + x, s)) .> Knot (\(s, x) -> (s * x, s)) :: Knot (,) (->) Int Int
--- >>> case fused of { Knot _ -> "one knot"; Arr _ -> "plain" }
--- "one knot"
+instance {-# OVERLAPPING #-} Trace Either (K IO) where
+  trace (K body) =
+    K
+      ( \initial -> do
+          tag <- newPromptTag
+          let go x =
+                prompt tag $
+                  body x
+                    >>= ( \case
+                            Right c -> pure c
+                            Left a -> control0 tag (\k -> k (go (Left a)))
+                        )
+          go (Right initial)
+      )
 
--- | Composition in existential normal form.
+-- * Op — the co-trace
+
+-- | Trace for the opposite arrow: the co-trace.
 --
--- @Knot@ fused with @Knot@ is a single @Knot@ over the paired channel:
--- the composite body reassociates rightward, runs @g@ under the outer
--- channel, swaps @f@'s channel out and back, and reassociates leftward.
-instance (Strength t arr) => Category (Knot t arr) where
-  id = Arr id
-  Arr f . Arr g = Arr (f . g)
-  Knot f . Arr g = Knot (strength g .> f)
-  Arr f . Knot g = Knot (g .> strength f)
-  Knot f . Knot g = Knot (assoc .> strength g .> outerSwap .> strength f .> outerSwap .> assoc')
-
--- | Lift the base associator through @Knot@.
-instance (Strength t arr) => Assoc t (Knot t arr) where
-  assoc = Arr assoc
-  assoc' = Arr assoc'
-
--- | Lift the base outerSwap through @Knot@.
-instance (Strength t arr) => OuterSwap t (Knot t arr) where
-  outerSwap = Arr outerSwap
-
--- | Lift 'Strength' through @Knot@.
+-- Reversing the arrow reverses the body but not the loop: @trace (Op f)@ is
+-- @Op (trace f)@ — the same knot equation, read contravariantly. This
+-- completes the structural ladder: @Trace t (Op arr)@ holds wherever
+-- @Trace t arr@ does, so loops over codata bodies (@Body t ch (Op arr)@)
+-- are eliminated with the same lazy knot and iteration as data bodies.
 --
--- A traced body is slid so the new outer channel passes outside the
--- loop, strengthened, and slid back.
-instance (Strength t arr) => Strength t (Knot t arr) where
-  strength (Arr f) = Arr (strength f)
-  strength (Knot f) = Knot (outerSwap .> strength f .> outerSwap)
-
--- | Lift 'Trace' through @Knot@.
+-- The cartesian co-knot is the knot, verbatim:
 --
--- 'trace' wraps a body as a @Knot@; tracing a @Knot@ reassociates its two
--- channels into one — vanishing (b) again. The context needs only
--- 'Strength' in the base arrow: no base 'Trace' is called, because the
--- result stays a single @Knot@.
-instance (Strength t arr) => Trace t (Knot t arr) where
-  trace (Arr f) = Knot f
-  trace (Knot f) = Knot (assoc .> f .> assoc')
-
--- | Postcomposition with a pure payload morphism.
-instance (Bifunctor t) => Functor (Knot t (->) a) where
-  fmap f (Arr g) = Arr (g .> f)
-  fmap f (Knot g) = Knot (g .> second f)
-
--- | @Knot@ is a free layer over a 'Trace'-able base: 'unit' embeds a base
--- arrow as 'Arr', and 'bind' folds a @Knot@ by tracing the mapped body.
-instance Layer (Knot t) where
-  type Law (Knot t) arr' = Trace t arr'
-
-  type Bind (Knot t) arr = ()
-
-  unit = Arr
-
-  bind ::
-    (Law (Knot t) arr') =>
-    (forall x y. arr x y -> arr' x y) ->
-    Knot t arr a b ->
-    arr' a b
-  bind h (Arr f) = h f
-  bind h (Knot f) = trace (h f)
-
--- | Lift 'Unital' through 'FreeTrace'.
-instance (Unital t arr) => Unital t (FreeTrace t' arr) where
-  unitl = Lift unitl
-  unitl' = Lift unitl'
-  unitr = Lift unitr
-  unitr' = Lift unitr'
-
--- | Lift 'ConstInject' through 'FreeTrace'.
-instance (ConstInject arr) => ConstInject (FreeTrace t' arr) where
-  constIn = Lift constIn
-  {-# INLINE constIn #-}
-
--- | Lift 'SemiTensor' through 'FreeTrace'.
+-- >>> :{
+-- let powers (ns, ()) = (1 : map (*2) ns, take 5 ns)
+-- :}
 --
--- This is the single lawful instance: it evaluates each 'FreeTrace' branch
--- independently with 'Circuit.Syntax.eval' and combines the results using the
--- base arrow's tensor. It is correct and black-hole-free, but does not fuse
--- feedback loops. For the fused superposition of two 'Circuit.Trace.trace's,
--- use 'superpose'.
+-- >>> runOp (trace (Op powers)) () :: [Integer]
+-- [1,2,4,8,16]
 --
--- The 'Assoc' constraint propagates: 'SemiTensor' inherits associativity,
--- and at 'FreeTrace' it reaches the base arrow's associator whenever the
--- feedback tensor matches (@t ~ t'@, per the 'Assoc' lift in
--- "Circuit.Trace").
-instance
-  (SemiTensor t arr, Trace t' arr, Assoc t (FreeTrace t' arr)) =>
-  SemiTensor t (FreeTrace t' arr)
-  where
-  tensor f g = Lift (tensor (eval f) (eval g))
-
--- | 'Tensor' through 'FreeTrace' is the conjunction instance: the 'Unital'
--- lift above together with this 'SemiTensor' lift.
-instance
-  (Tensor t arr, Trace t' arr, Assoc t (FreeTrace t' arr)) =>
-  Tensor t (FreeTrace t' arr)
-
-instance
-  (Symmetric t arr, Trace t' arr, Assoc t (FreeTrace t' arr)) =>
-  Symmetric t (FreeTrace t' arr)
-  where
-  braid = Lift braid
-
--- | Fused parallel composition for 'FreeTrace' when the feedback tensor matches.
---
--- Two 'Circuit.Traced.trace's in parallel superpose into one
--- 'Circuit.Traced.trace' over a paired channel,
--- satisfying the superposing axiom of traced monoidal categories:
---
--- @superpose (trace f) (trace g) = trace (pre . tensor f g . post)@
---
--- where @pre@ and @post@ rearrange the paired channel via associators
--- and braiding.
---
--- Both inputs are normalised through the @Knot@ existential normal form
--- ('evalInto' 'Arr') before the match, so fusion does not depend on the input
--- being a literal top-level 'trace': a loop with a lifted arrow in front,
--- @trace f . Lift g@, is one @Knot@ after normalisation and fuses like any
--- other loop.  The result is again a single trace over one lifted base
--- arrow.  There is no silent fallback to independent evaluation — every
--- input shape takes the sharing-preserving path, and the 'Tensor'
--- instance for 'FreeTrace' remains the lawful independent-evaluation form.
---
--- >>> let k1 = trace (Lift (\(ns, _) -> (1 : ns, take 3 ns))) :: FreeTrace (,) (->) [Int] [Int]
--- >>> let k2 = trace (Lift (\(ns, _) -> (2 : ns, take 3 ns)))
--- >>> eval (superpose k1 k2) ([], [])
--- ([1,1,1],[2,2,2])
---
--- The same fusion works for @K@, preserving sharing across the
--- recursive channels under @MonadFix@.
---
--- >>> let k1 = trace (Lift (K $ \(ns, _) -> pure (1 : ns, take 3 ns))) :: FreeTrace (,) (K Identity) [Int] [Int]
--- >>> let k2 = trace (Lift (K $ \(ns, _) -> pure (2 : ns, take 3 ns)))
--- >>> runK (eval (superpose k1 k2)) ([], [])
--- Identity ([1,1,1],[2,2,2])
---
--- A composed input still fuses — normalisation, not surface shape, decides:
---
--- >>> let composed = Lift (+ 100) .> trace (Lift (\(ns, x) -> (1 : ns, take 3 ns ++ [x]))) :: FreeTrace (,) (->) Int [Int]
--- >>> case superpose composed (Lift (* 2)) of { Oper (R (SigTrace _)) -> "fused"; _ -> "fallback" }
--- "fused"
-superpose ::
-  forall t arr a b c d.
-  (Tensor t arr, Trace t arr) =>
-  FreeTrace t arr a b ->
-  FreeTrace t arr c d ->
-  FreeTrace t arr (t a c) (t b d)
-superpose x y =
-  case (toKnot x, toKnot y) of
-    (Arr f, Arr g) ->
-      Lift (tensor f g)
-    (Knot f, Arr g) ->
-      trace (Lift (reassoc' .> tensor f g .> reassoc))
-    (Arr f, Knot g) ->
-      trace (Lift (shuffle .> tensor f g .> shuffle))
-    (Knot f, Knot g) ->
-      trace (Lift (pre .> tensor f g .> post))
-  where
-    toKnot :: FreeTrace t arr u v -> Knot t arr u v
-    toKnot = evalInto Arr
-
-    reassoc :: forall x y z. arr (t (t x y) z) (t x (t y z))
-    reassoc = Ch.assoc
-
-    reassoc' :: forall x y z. arr (t x (t y z)) (t (t x y) z)
-    reassoc' = Ch.assoc'
-
-    shuffle :: forall x y z. arr (t x (t y z)) (t y (t x z))
-    shuffle = Ch.outerSwap
-
-    pre, post :: forall u v w x. arr (t (t u v) (t w x)) (t (t u w) (t v x))
-    pre = reassoc .> strength shuffle .> reassoc'
-    post = reassoc .> strength shuffle .> reassoc'
+-- Co-trace agreement at (,) and Either is checked in the traced Axioma topic.
+instance (Trace t arr) => Trace t (Op arr) where
+  trace :: forall a b c. Op arr (t a b) (t a c) -> Op arr b c
+  trace (Op f) = Op (trace f)

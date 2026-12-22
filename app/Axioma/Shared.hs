@@ -11,13 +11,13 @@ where
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (id, (.), (.>))
+import Circuit.Knot (FreeTrace, SigTrace (..), superpose)
 import Circuit.Shared (Pick (..), Schedule (..), SharedTrace, SigShared (..), sharedBy, transcriptSharedBy)
 import Circuit.Shared qualified as Shared
 import Circuit.Syntax (Syntax (..), eval, (:+:) (..))
 import Circuit.Syntax qualified as Syn
 import Circuit.Tensor (Bias (..), SemiTensor (..), Tensor)
-import Circuit.Trace (FreeTrace, SigTrace (..), superpose)
-import Circuit.Traced (assoc, assoc', outerSwap, trace)
+import Circuit.Trace (assoc, assoc', outerSwap, trace)
 import Data.List (sort)
 import Data.These (These (..), these)
 import Prelude hiding (curry, id, uncurry, (.))

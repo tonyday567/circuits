@@ -27,7 +27,7 @@
 -- === doctests
 --
 -- >>> import Circuit.Hyper
--- >>> import Circuit.Traced (trace)
+-- >>> import Circuit.Trace (trace)
 -- >>> import Circuit.Category (K (..))
 -- >>> import Data.Functor.Identity (Identity (..))
 --
@@ -61,10 +61,10 @@ module Circuit.Hyper
 where
 
 import Circuit.Category (Category (..), K (..))
+import Circuit.Knot (FreeTrace, SigTrace (..))
 import Circuit.Syntax (SigCompose (..), (:+:) (..))
 import Circuit.Syntax qualified as Syn
-import Circuit.Trace (FreeTrace, SigTrace (..))
-import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
+import Circuit.Trace (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Control.Monad.Fix (MonadFix, mfix)
 import Data.Bifunctor (second)
 import Prelude hiding (id, (.))
@@ -209,11 +209,11 @@ instance (MonadFix m) => Trace (,) (HyperA (K m)) where
 -- @'observe' . 'encode' = 'Circuit.Syntax.eval'@.
 --
 -- 'baseHyper' and 'baseK' constructors embed directly via 'lift'; the
--- 'Circuit.Trace.SigTrace' constructors become 'trace' over a hyperfunction.
+-- 'Circuit.Knot.SigTrace' constructors become 'trace' over a hyperfunction.
 --
--- >>> import qualified Circuit.Trace as Trace
+-- >>> import qualified Circuit.Knot as Knot
 -- >>> import Circuit.Syntax (Syntax (Lift))
--- >>> observe (encode (Lift (+1) :: Trace.FreeTrace (,) (->) Int Int)) 5
+-- >>> observe (encode (Lift (+1) :: Knot.FreeTrace (,) (->) Int Int)) 5
 -- 6
 encode ::
   FreeTrace (,) (->) a b ->

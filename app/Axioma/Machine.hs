@@ -14,10 +14,10 @@ import Circuit.Bimonoid (Copy (..), Discard (..))
 import Circuit.Category (Category, K (..), runK, (.>))
 import Circuit.Category qualified as Cat
 import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Pro (..), Step (..), applyLens, fold, foldM, fuse, lens, scanM, scanM_, seal, sealChannel, seed, seedChannel, tape)
+import Circuit.Knot (Knot (..))
 import Circuit.Syntax (run)
 import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), innerSwap, payload, unitl)
-import Circuit.Trace (Knot (..))
-import Circuit.Traced (OuterSwap (..), trace)
+import Circuit.Trace (OuterSwap (..), trace)
 import Control.Exception (NonTermination, SomeException, evaluate, fromException, try)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Int (Int8)
@@ -34,7 +34,7 @@ import System.Timeout (timeout)
 -- this module imports them.
 
 -- | Hide a diagonal channel as a @Knot@. The arrow is unchanged and
--- 'Circuit.Traced.trace' is the only run that eliminates it; the hidden
+-- 'Circuit.Trace.trace' is the only run that eliminates it; the hidden
 -- channel type cannot be recovered or seeded from outside.
 stepAsKnot :: Step t t s s arr a b -> Knot t arr a b
 stepAsKnot (Step f) = Knot f

@@ -6,7 +6,7 @@ where
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (BiK (..), Dist (..), K (..), id, (.))
-import Circuit.Traced (Strength (..))
+import Circuit.Trace (Strength (..))
 import Prelude hiding (id, (.))
 
 grid :: [(Int, Int)]

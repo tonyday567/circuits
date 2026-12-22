@@ -53,8 +53,8 @@ import Circuit.Net (Net, copyNet, melt, mergeNet, parNet)
 import Circuit.Shared (Pick (..), Schedule (..), Shared (..))
 import Circuit.Syntax (Layer (..), Syntax (Lift), eval)
 import Circuit.Tensor (Bias (..), SemiTensor (tensor), Symmetric (braid), innerSwap)
-import Circuit.Trace (FreeTrace, Knot (..))
-import Circuit.Traced (assoc', outerSwap, trace)
+import Circuit.Knot (FreeTrace, Knot (..))
+import Circuit.Trace (assoc', outerSwap, trace)
 ```
 
 The owning modules use the library's own category operations, hence the
@@ -189,7 +189,7 @@ One shared state is threaded through both bodies. `PickL`/`PickR` advance one
 side and emit `This`/`That`; `Both LeftFirst` and `Both RightFirst` advance
 both in the chosen order and emit `These`. The two orders differ exactly when
 the bodies do not commute on the shared channel. This is operational shared
-medium, not the symmetric-monoidal product: `Circuit.Trace.superpose` keeps
+medium, not the symmetric-monoidal product: `Circuit.Knot.superpose` keeps
 channels independent (`⊗`), whereas `sharedBy` interleaves two bodies on one
 carrier and its laws are schedule-relative (premonoidal centrality).
 
@@ -253,7 +253,8 @@ Core representations:
   exported API.
 - `Moore` (`Circuit.Channel`) — the recurrent separated alias
   `Channel t (,) ch ch ch ch arr i o`: commit is `(ch, i) -> ch`, emit echoes
-  `ch` beside the observation (so `Moore (,) ch = Lens ch ch`), and
+  `ch` beside the observation, so `Moore (,) ch = Lens ch ch` by definition
+  (the Moore discipline belongs to the `Body` factorisation), and
   `scan`/`fold` run it. `seal` is the one projection back to the unit.
   `Poles` is the memoryless
   `(Const, Const)` channel alias (one write leg and one read leg).
@@ -265,12 +266,14 @@ Core representations:
 
 Syntax, wiring and feedback:
 
-- `Knot` (`Circuit.Trace`) — one-loop normal form, either `Arr (arr a b)` or
+- `Knot` (`Circuit.Knot`) — the module is named for this normal form; the
+  ladder it spends is `Circuit.Trace`. One-loop normal form, either
+  `Arr (arr a b)` or
   `Knot (arr (t s a) (t s b))` with an existential channel `s`. Composition
   fuses two knots into one; the channel is hidden, so no external runner can
   seed or observe it; hiding a diagonal `Step` is `Knot` of its arrow —
   total and lossless at the body level, with no general inverse.
-- `FreeTrace` (`Circuit.Trace`) — `Syntax (SigCompose :+: SigTrace t) arr`:
+- `FreeTrace` (`Circuit.Knot`) — `Syntax (SigCompose :+: SigTrace t) arr`:
   inspectable `Lift`, sequential composition and trace tree; `eval` folds to
   the base arrow and `evalInto` to another target. Its `Layer` law is `Trace`.
 - `SMC` (`Circuit.Net`) — `Syntax (SigCompose :+: SigPar w :+: SigSwap w) arr`:
@@ -282,10 +285,11 @@ Syntax, wiring and feedback:
   constructors spell the rows. `melt` projects structural rows into
   `FreeTrace` as opaque `Lift` arrows; it is a change of syntax layer, not an
   evaluation, and `run n == eval (melt n)`.
-- `Trace` (`Circuit.Traced`) — `trace :: arr (t a b) (t a c) -> arr b c` over
-  a `Strength t arr` base: a lazy knot at `(,)`, iteration at `Either`, and
-  residual-carrying feedback at `These`; `Trace Either (K m)` exists, while
-  `Trace These (K m)` is not yet provided.
+- `Trace` (`Circuit.Trace`) — the traced ladder `Assoc → OuterSwap →
+  Strength → Trace` and its instances: `trace :: arr (t a b) (t a c) -> arr b
+  c` over a `Strength t arr` base, a lazy knot at `(,)`, iteration at
+  `Either`, and residual-carrying feedback at `These`. The `K m` instances
+  cover `Either` and `These`, and `Op arr` gets the co-trace.
 - `Layer` (`Circuit.Syntax`) — the free-layer fold vocabulary `unit` / `run` /
   `bind` with associated `Law` and `Bind` constraints; instances are `Free`,
   `Knot`, `SMC`, `Net`, and `FreeTrace`.

@@ -28,7 +28,7 @@ import Circuit.Category (Category (..), (.>))
 import Circuit.Net (Net, copyNet, discardNet, mergeNet, parNet, zeroNet)
 import Circuit.Syntax (Layer (..), Syntax (..), bind, run)
 import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor)
-import Circuit.Traced (Assoc (..))
+import Circuit.Trace (Assoc (..))
 import Data.List (foldl')
 import Prelude hiding (id, (.))
 

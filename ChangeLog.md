@@ -10,10 +10,12 @@ tensor structure, and channel-based machines.
 - `Circuit.Syntax` provides the generic `Sig` / `:+:` / `Syntax` substrate,
   `Algebra`, `eval` / `evalInto`, the `Layer` fold tower, and the free-category
   example `Free`.
-- `Circuit.Trace` replaces `Circuit.Loop`: `FreeTrace` is inspectable
-  composition/trace syntax, `SigTrace` is its feedback signature, `Knot` is
-  the separate one-loop normal form, and `superpose` plus the `FreeTrace`
-  tensor instances live here (Tensor no longer imports Trace).
+- `Circuit.Knot` replaces `Circuit.Loop` for the free side: `FreeTrace` is
+  inspectable composition/trace syntax, `SigTrace` is its feedback signature,
+  `Knot` is the one-loop normal form, and `superpose` plus the `FreeTrace`
+  tensor instances live here (Tensor does not import Knot). The module is
+  named for its normal form, so `Trace` no longer names a module that does not
+  define the `Trace` class.
 - `Circuit.Net` is abstract `SMC` syntax extended with bimonoid rows, with
   `widen`, `melt`, `daggerSMC`, smart constructors (`copyNet`, `discardNet`,
   `mergeNet`, `zeroNet`, `parNet`, `swapNet`), exported `SigPar` / `SigSwap`,
@@ -33,13 +35,18 @@ tensor structure, and channel-based machines.
   interlock, with no overlapping or incoherent bimonoid instances. The row
   classes do not require a `Tensor` superclass, preserving arrows with
   explicitly constrained combinators such as `FinRel`.
-- `Circuit.Traced` owns `Assoc`, `OuterSwap`, `Strength`, and `Trace`
-  (including `Trace These (K m)` for any `Monad m`). `Circuit.Tensor` provides the `Unital` / `SemiTensor` / `Tensor` /
+- `Circuit.Trace` owns the traced ladder `Assoc`, `OuterSwap`, `Strength`, and
+  `Trace`, with its `(->)`, `K m`, `K IO` and `Op` instances beside the
+  classes (including `Trace These (K m)` for any `Monad m`) — the praxis of
+  `Data.Functor`, class and instances together. The draft name
+  `Circuit.Traced` and the proposed `Circuit.Feedback` are gone; `Tensor`
+  imports `Circuit.Trace` for `Assoc`/`OuterSwap`, and `Circuit.Knot` imports
+  `Trace` plus `Tensor` with no cycle. `Circuit.Tensor` provides the `Unital` / `SemiTensor` / `Tensor` /
   `Symmetric` ladder, `Distributive`, `Const` / `ConstInject`, `Bias`, and
   derived swaps. The duplicate pair/either reassociation
   helpers (`reassocL`, `reassocR`, `coassoc`, `coassoc'`), the `Cocartesian`
   and `TheseElim` classes, and the doc-only Either wire helpers (`coseed`,
-  `coabsorbL/R`, `coreleaseL/R`) are removed; `Traced.Assoc` is the single
+  `coabsorbL/R`, `coreleaseL/R`) are removed; `Trace.Assoc` is the single
   spelling. `Circuit.Bimonoid` drops the unused `SigCopyDiscard` /
   `SigMergeZero` aliases; `Circuit.Category` drops `Co`; `Syntax` no longer
   exports `Cat2` / `:~>`.
@@ -53,7 +60,13 @@ tensor structure, and channel-based machines.
 - `Circuit.Channel` consolidates `Channel`, `Step`, `Body`, `Lens`, `Optic`,
   `Pro`, `Moore`, and memoryless `Poles`, with `scan` / `fold` / `scanM` /
   `foldM`. Initial channels belong to runners or upstream channels; empty
-  scans emit the initial observation.
+  scans emit the initial observation. `Body`, `Lens` and `Moore` name channel
+  specialisations in `ch`/`ch'` order (no temporal `old`/`new`), with
+  `Moore (,) ch = Lens ch ch` by definition; the docs lead with `Channel` and
+  document channel reindexing (`channelMap`, a `φ`/`ψ` retraction pair, not a
+  `Functor` instance) and `tape` (a `Traversable f` function on the taped
+  input, fused-only, not a `Traversable` instance of `Channel`) without
+  exporting either.
 - `Circuit.Channel` exports one conversion, `fuse` (`Body` to `Step`,
   `emit . commit`), and documents it as forgetful: a step need not factor as a
   body and a body that does may factor many ways. `glue`'s square,
@@ -116,14 +129,14 @@ tensor structure, and channel-based machines.
   function-category constant constructor is `baseHyper`.
 - `Circuit.Category.(<|)`, `Circuit.Tensor.Braided`, `Action`, `ambient`, and
   `ambientBy` are removed. Symmetric and traced structure now use the current
-  Tensor/Traced classes.
+  Tensor/Trace classes.
 - Removed the `Circuit` re-export module and its exposed-module entry. Import
   owning modules explicitly (`Circuit.Category`, `Circuit.Channel`,
-  `Circuit.Syntax`, `Circuit.Trace`, `Circuit.Net`, `Circuit.Hyper`,
-  and so on); the readme and `SKILL.md` carry the current
+  `Circuit.Syntax`, `Circuit.Trace`, `Circuit.Knot`, `Circuit.Net`,
+  `Circuit.Hyper`, and so on); the readme and `SKILL.md` carry the current
   import snippets and account. The former tutorial's canonical executable
   anchors now live in the owning module Haddocks (counter, bare Step, and
-  Poles in `Circuit.Channel`; lazy/Either/These trace in `Circuit.Traced`;
+  Poles in `Circuit.Channel`; lazy/Either/These trace in `Circuit.Trace`;
   widen/run in `Circuit.Net`; encode/observe in `Circuit.Hyper`).
 
 *Documentation*

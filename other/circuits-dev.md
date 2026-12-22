@@ -9,7 +9,7 @@ step ⟜ begin with the open two-lane, two-ended body `arr (t ch i) (t' ch' o)`
 channel ⟜ `Channel t t' prei posti preo posto arr i o` exposes separated `commit` and `emit` legs with independent positions
   ⟜ commit maps a pre-channel and input to a post-channel; emit maps a pre-output channel to a post-output channel and output; no order is imposed between them
   ⟜ seeding, observation, elimination, feedback and tape iteration belong to packagings and runners rather than the body
-  ⟜ `Body t t' old new arr i o` is the diagonal fresh-channel corner `Channel t t' old new new new arr i o`; `fuse` composes commit then emit so output observes the fresh channel. Fusion is forgetful: a step need not factor as a body, and one that does may factor many ways. The other corners (a lens by fanout, an optic through a residual, a pro at `Const`) route the same fused `Step` differently and live as axioma witnesses, not exports
+  ⟜ `Body t t' ch ch' arr i o` is the diagonal fresh-channel corner `Channel t t' ch ch' ch' ch' arr i o`; `fuse` composes commit then emit so output observes the fresh channel. Fusion is forgetful: a step need not factor as a body, and one that does may factor many ways. The other corners (a lens by fanout, an optic through a residual, a pro at `Const`) route the same fused `Step` differently and live as axioma witnesses, not exports
   ⟜ bodies assemble through the shared emit/commit boundary (`glue`); it is assembly, not `Category` composition, and the square `fuse (glue b1 b2) = fuse b1 .> fuse b2` is theory checked in the axioma app
 
 names ⟜ use the representation names precisely
@@ -22,7 +22,7 @@ runner ⟜ a machine does not determine how it is run
   ⟜ scheduling, composition, output delivery and backpressure are semantic choices, not incidental plumbing
   ⟜ `scan` and `fold` run a `Moore (,)` over any `Foldable`; `scanM`, `scanM_`, and `foldM` are list specialisations. The seed belongs to the runner or upstream channel, never to the bare machine
   ⟜ `scan` observes the supplied channel first and then every post-commit channel; empty input gives the singleton initial observation. `scanM_` drops that initial observation and gives none for empty input. `fold` observes only the final channel and gives the supplied channel for empty input; it forces each commit and requires finite input
-  ⟜ `Knot` in `Circuit.Trace` hides the feedback channel existentially as `Arr` or one `Knot`; `run` (through the `Layer` instance) eliminates it with `trace`. Hiding a diagonal `Step` is `Knot` of its arrow: it hides the channel without altering the underlying arrow, is total and lossless at the body level, has no general inverse, and `run (Knot f)` agrees with `trace f` on productive feedback
+  ⟜ `Knot` in `Circuit.Knot` hides the feedback channel existentially as `Arr` or one `Knot`; `run` (through the `Layer` instance) eliminates it with `trace`. Hiding a diagonal `Step` is `Knot` of its arrow: it hides the channel without altering the underlying arrow, is total and lossless at the body level, has no general inverse, and `run (Knot f)` agrees with `trace f` on productive feedback
   ⟜ the same body can have different runs: the recent-window `Moore` body under `scanM [] window [1,2,3,4]` gives `[[],[1],[2,1],[3,2,1],[4,3,2]]` over an explicit tape, while `trace win 7` eliminates the hidden channel as a constant stream and gives `[7,7,7]`; a knot supplies no tape or seed, and productivity at `(,)` is required
 
 lens ⟜ function-corner lens helpers live in `Circuit.Channel` in `ch ch' i o` order

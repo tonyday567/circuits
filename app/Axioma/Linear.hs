@@ -8,7 +8,7 @@ import Circuit.Axioma.Test (Axiom, assert, axiom)
 import Circuit.Category (K (..), id, (.))
 import Circuit.Linear
 import Circuit.Tensor (SemiTensor (..), Unital (..))
-import Circuit.Traced (Assoc (..))
+import Circuit.Trace (Assoc (..))
 import Data.Functor.Identity (Identity (..))
 import Data.Void (Void)
 import Prelude hiding (id, (.))

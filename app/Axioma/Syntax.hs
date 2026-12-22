@@ -8,11 +8,11 @@ import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert, assertIO, axiom, runAxiom)
 import Circuit.Bimonoid (Dagger (..), dagger)
 import Circuit.Category (K (..), id, runK, (.))
+import Circuit.Knot (FreeTrace)
 import Circuit.Net (Net, SMC, daggerSMC, widen)
 import Circuit.Syntax
 import Circuit.Tensor (SemiTensor (..), Symmetric (..))
-import Circuit.Trace (FreeTrace)
-import Circuit.Traced (Trace (..))
+import Circuit.Trace (Trace (..))
 import Data.Functor.Identity (Identity (..))
 import Prelude hiding (id, (.))
 

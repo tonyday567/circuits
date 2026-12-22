@@ -49,7 +49,7 @@ where
 
 import Circuit.Category (Category (..), K (..), (.>))
 import Circuit.Category qualified as Cat (Op (..))
-import Circuit.Traced (Assoc (..), OuterSwap (..))
+import Circuit.Trace (Assoc (..), OuterSwap (..))
 import Data.Bifunctor (Bifunctor (..))
 import Data.Kind (Type)
 import Data.These (These (..))
@@ -58,8 +58,8 @@ import Prelude hiding (id, (.))
 
 -- $setup
 -- >>> :set -XLambdaCase
--- >>> import Circuit.Trace (SigTrace (..), FreeTrace)
--- >>> import Circuit.Traced (Assoc (..), trace)
+-- >>> import Circuit.Knot (SigTrace (..), FreeTrace)
+-- >>> import Circuit.Trace (Assoc (..), trace)
 -- >>> import Circuit.Syntax (Syntax (..), eval, (:+:) (..))
 -- >>> import Circuit.Category (K (..), runK, (.))
 -- >>> import Data.Functor.Identity (Identity)

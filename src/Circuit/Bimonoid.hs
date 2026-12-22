@@ -66,7 +66,7 @@ where
 import Circuit.Category (Category (..), K (..))
 import Circuit.Syntax (Algebra (..), (:+:) (..))
 import Circuit.Tensor (SemiTensor (..), Symmetric (..), Tensor, Unit, Unital (..))
-import Circuit.Traced (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
+import Circuit.Trace (Assoc (..), OuterSwap (..), Strength (..), Trace (..))
 import Data.Kind (Type)
 import Prelude hiding (id, (.))
 
