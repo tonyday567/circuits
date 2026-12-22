@@ -97,8 +97,8 @@ tensor structure, and channel-based machines.
   the `linear` topic) is removed, and the `Bot` type family moves to
   `Circuit.Tensor` where `circuits-chu` instantiates it. The module is
   archived at `storage/coffee-cards/circuits-linear-ambition.md`.
-  `Circuit.Shared` adds scheduled shared-channel fusion, transcripts, and
-  `SharedTrace` syntax.
+  `Circuit.Shared` adds scheduled shared-channel fusion and receipt
+  transcripts.
 - `Circuit.Uncons` provides coinductive `Stream` and the `Uncons`, `Cons`, and
   `Snoc` classes. `Circuit.Post` provides generic posts, open-post replies,
   ancestry, and stamp-polymorphic post graphs (`PostGraph stamp name p`,

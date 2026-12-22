@@ -4,7 +4,6 @@
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# LANGUAGE TypeFamilies #-}
-{-# LANGUAGE TypeOperators #-}
 
 -- | Shared-medium fusion: two bodies interleaved on one shared channel.
 --
@@ -18,9 +17,9 @@
 -- schedule bias constructors.
 --
 -- The scheduling API ('Shared', 'Schedule', 'Pick', 'sharedBy') is the live
--- surface (circuits-mat). 'SharedTrace' with 'SigShared' and
--- 'transcriptSharedBy' is the small free-syntax family over the same idea; it
--- is tested here but has no downstream client.
+-- surface (shared by downstream clients); 'transcriptSharedBy' records the
+-- schedule's decisions over a run.  The free-syntax family that once sat here
+-- had no client and is parked.
 module Circuit.Shared
   ( -- * Schedule decision
     Pick (..),
@@ -33,25 +32,11 @@ module Circuit.Shared
 
     -- * Receipt transcripts
     transcriptSharedBy,
-
-    -- * Shared-medium fusion signature
-    SigShared (..),
-
-    -- * Free traced category with shared-medium fusion
-    SharedTrace,
   )
 where
 
 import Circuit.Category (K (..))
-import Circuit.Knot (SigTrace)
-import Circuit.Syntax
-  ( Algebra (..),
-    SigCompose,
-    Syntax,
-    (:+:),
-  )
 import Circuit.Tensor (Bias (..), Tensor)
-import Data.Kind (Type)
 import Data.These (These (..))
 import Prelude hiding (id, (.))
 
@@ -184,28 +169,3 @@ transcriptSharedBy sched f g s0 = go s0
       let (s', pick) = chooseS sched s
           (s'', out) = fuseShared pick f g (s', x)
        in (pick, out) : go s'' xs
-
--- Shared-medium fusion signature
-
--- | Shared-medium fusion: the shared-carrier side of the @⊗@\/@⅋@ contrast,
--- parameterised by a schedule.  Contrast 'Circuit.Knot.superpose' (the @⊗@
--- side, independent channels) with the multiplicative disjunction reading
--- (demoted with the linear-logic fragment; see
--- storage/coffee-cards/circuits-linear-ambition.md).
---
--- The constructor takes two bodies that already share a feedback type @s@ and
--- produces the untraced shared body.  The surrounding @SigTrace@ eliminates
--- the feedback channel over @s@, yielding a morphism @t a c -> These b d@.
-data SigShared (t :: Type -> Type -> Type) arr rec i o where
-  SigShared ::
-    Schedule s ->
-    rec (t s a) (t s b) ->
-    rec (t s c) (t s d) ->
-    SigShared t arr rec (t s (t a c)) (t s (These b d))
-
-instance (Shared t arr') => Algebra (SigShared t) arr arr' where
-  type Ctx (SigShared t) arr arr' = Shared t arr'
-  alg _ rec (SigShared sched f g) = sharedBy sched (rec f) (rec g)
-
--- | Free traced category with shared-medium fusion (the ⅋ connective).
-type SharedTrace t arr = Syntax (SigCompose :+: SigShared t :+: SigTrace t) arr

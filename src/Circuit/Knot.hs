@@ -336,6 +336,12 @@ instance
 -- input shape takes the sharing-preserving path, and the 'Tensor'
 -- instance for 'FreeTrace' remains the lawful independent-evaluation form.
 --
+-- Shared-medium fusion (@Circuit.Shared.sharedBy@) is the other side of the
+-- contrast: one channel for both loops, with a schedule choosing the
+-- interleaving.  Its @Both@ bias is observable exactly when the two bodies do
+-- not commute on that channel — the centrality side condition the 'Trace'
+-- class already carries.
+--
 -- >>> let k1 = trace (Lift (\(ns, _) -> (1 : ns, take 3 ns))) :: FreeTrace (,) (->) [Int] [Int]
 -- >>> let k2 = trace (Lift (\(ns, _) -> (2 : ns, take 3 ns)))
 -- >>> eval (superpose k1 k2) ([], [])

@@ -11,10 +11,9 @@ where
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (id, (.), (.>))
-import Circuit.Knot (FreeTrace, SigTrace (..), superpose)
-import Circuit.Shared (Pick (..), Schedule (..), SharedTrace, SigShared (..), sharedBy, transcriptSharedBy)
+import Circuit.Knot (FreeTrace, superpose)
+import Circuit.Shared (Pick (..), Schedule (..), sharedBy, transcriptSharedBy)
 import Circuit.Shared qualified as Shared
-import Circuit.Syntax (Syntax (..), eval, (:+:) (..))
 import Circuit.Syntax qualified as Syn
 import Circuit.Tensor (Bias (..), SemiTensor (..), Tensor)
 import Circuit.Trace (assoc, assoc', outerSwap, trace)
@@ -28,7 +27,7 @@ import Prelude qualified as Pre
 -- The class method needs the 'FreeTrace' tensor to be inferable; this wrapper
 -- pins it to @(,)@ via the argument shape.
 traceFun :: ((s, a) -> (s, b)) -> FreeTrace (,) (->) a b
-traceFun = trace . Lift
+traceFun = trace . Syn.Lift
 
 -- | Body that prepends a marker to the shared feedback list and emits the
 -- first three elements.  Used to make the shared-medium interleaving observable.
@@ -237,63 +236,39 @@ sharedAxioms =
           bodySet = sort . these id id (++)
        in bodySet leftResult == [0, 0, 1, 1, 2, 2]
             && bodySet rightResult == [0, 0, 1, 1, 2, 2],
-    -- Free-syntax bridge: SharedTrace is the shared-fusion connective
-    assert "SharedTrace Syn.eval agrees with sharedBy" $
+    -- The relation to superpose, run on the same two bodies: when the bodies
+    -- leave the medium alone, the one-channel reading (sharedBy) and the
+    -- independent-channel reading (superpose) agree on the payloads.
+    assert "superpose and both Both orders agree when the bodies leave the medium alone" $
+      let f :: ((), Int) -> ((), Int)
+          f (_, a) = ((), a + 100)
+          g :: ((), Int) -> ((), Int)
+          g (_, c) = ((), c * 2)
+          bothL = Schedule (\s -> (s, Both LeftFirst)) :: Schedule ()
+          bothR = Schedule (\s -> (s, Both RightFirst)) :: Schedule ()
+          input = (1, 2) :: (Int, Int)
+       in case ( Syn.eval (superpose (traceFun f) (traceFun g)) input,
+                 Syn.eval (traceFun (sharedBy bothL f g)) input,
+                 Syn.eval (traceFun (sharedBy bothR f g)) input
+               ) of
+            ((b, d), These bL dL, These bR dR) ->
+              (b, d) == (bL, dL) && (b, d) == (bR, dR)
+            _ -> False,
+    -- When the bodies do not commute on the shared channel, the two Both
+    -- orders differ, and the independent reading (superpose) matches neither.
+    assert "non-commuting bodies: the Both orders differ from each other and from superpose" $
       let k1 = markerBody 1
           k2 = markerBody 2
-          term :: SharedTrace (,) (->) ((), ()) (These [Int] [Int])
-          term =
-            Oper
-              ( Syn.R
-                  ( Syn.R
-                      ( SigTrace
-                          ( Oper
-                              ( Syn.R
-                                  (Syn.L (SigShared pureLeft (Lift k1) (Lift k2)))
-                              )
-                          )
-                      )
-                  )
-              )
-       in eval term ((), ()) == Syn.eval (traceFun (sharedBy pureLeft k1 k2)) ((), ()),
-    assert "SharedTrace L schedule gates right body" $
-      let k1 = markerBody 1
-          k2 = markerBody 2
-          leftOnly = Schedule (,Shared.PickL) :: Schedule [Int]
-          term :: SharedTrace (,) (->) ((), ()) (These [Int] [Int])
-          term =
-            Oper
-              ( Syn.R
-                  ( Syn.R
-                      ( SigTrace
-                          ( Oper
-                              ( Syn.R
-                                  (Syn.L (SigShared leftOnly (Lift k1) (Lift k2)))
-                              )
-                          )
-                      )
-                  )
-              )
-       in eval term ((), ()) == This [1, 1, 1],
-    assert "SharedTrace R schedule gates left body" $
-      let k1 = markerBody 1
-          k2 = markerBody 2
-          rightOnly = Schedule (,Shared.PickR) :: Schedule [Int]
-          term :: SharedTrace (,) (->) ((), ()) (These [Int] [Int])
-          term =
-            Oper
-              ( Syn.R
-                  ( Syn.R
-                      ( SigTrace
-                          ( Oper
-                              ( Syn.R
-                                  (Syn.L (SigShared rightOnly (Lift k1) (Lift k2)))
-                              )
-                          )
-                      )
-                  )
-              )
-       in eval term ((), ()) == That [2, 2, 2],
+          input = ((), ())
+          leftOut = Syn.eval (traceFun (sharedBy leftFirst k1 k2)) input
+          rightOut = Syn.eval (traceFun (sharedBy rightFirst k1 k2)) input
+          independent = Syn.eval (superpose (traceFun k1) (traceFun k2)) input
+       in leftOut /= rightOut
+            && case (leftOut, rightOut, independent) of
+              (These bL dL, These bR dR, (b, d)) ->
+                (bL, dL) /= (b, d) && (bR, dR) /= (b, d)
+              _ -> False
+            && not (bodyCentral k1 k2 ([], ((), ()))),
     -- Transcript stamps are the schedule's picks at the pre-step state:
     -- stamps are the picks, payloads are the bodies' outputs.  The stamp at
     -- tick i is the pick made at the pre-step state — the decision that
