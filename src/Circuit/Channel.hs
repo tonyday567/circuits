@@ -177,6 +177,8 @@ module Circuit.Channel
 
     -- * Runner primitives
     tape,
+    padIn,
+    padOut,
     seed,
     seal,
     seedChannel,
@@ -744,9 +746,7 @@ type Moore t ch arr i o = Channel t (,) ch ch ch ch arr i o
 -- wider body, fuse to the same step.
 --
 -- >>> let shift = Step (\(s, i) -> (i, s)) :: Step (,) (,) Int Int (->) Int Int
--- >>> let paddedIn = Channel id (\(s, i) -> (i, s)) :: Channel (,) (,) Int (Int, Int) (Int, Int) Int (->) Int Int
--- >>> let paddedOut = Channel (\(s, i) -> (i, s)) id :: Channel (,) (,) Int (Int, Int) (Int, Int) Int (->) Int Int
--- >>> case (fuse paddedIn, fuse paddedOut) of (Step f, Step g) -> (f (3, 4), g (3, 4))
+-- >>> case (fuse (padIn shift), fuse (padOut shift)) of (Step f, Step g) -> (f (3, 4), g (3, 4))
 -- ((4,3),(4,3))
 --
 -- Two bodies meet at a middle channel through their shared @emit .> commit@
@@ -771,20 +771,15 @@ fuse (Channel k p) = Step (p . k)
 -- 'fuse' is surjective; it is not a channel-preserving factorisation, because
 -- the fresh channel is the input package rather than @ch@.
 --
--- The mirror, @padOut@, is the same padding at the other end: commit is the
+-- The mirror, 'padOut', is the same padding at the other end: commit is the
 -- step and emit the identity, so its fresh channel is @t' ch' o@ — the emitted
 -- channel @ch'@ with the output @o@ tensored in — and @fuse . padOut = id@ as
 -- well. The two sections differ only in which end of the step becomes the
--- carried channel, and both pad to the same fused step. @padOut@ is written
--- out in the doctest below and is not exported yet.
+-- carried channel, and both pad to the same fused step; both are exported.
 --
 -- >>> let shift = Step (\(s, i) -> (i, s)) :: Step (,) (,) Int Int (->) Int Int
--- >>> let paddedIn = Channel id (\(s, i) -> (i, s)) :: Channel (,) (,) Int (Int, Int) (Int, Int) Int (->) Int Int
--- >>> case paddedIn of Channel k p -> (k (3, 4), p (8, 7))
+-- >>> case padIn shift of Channel k p -> (k (3, 4), p (8, 7))
 -- ((3,4),(7,8))
--- >>> let paddedOut = Channel (\(s, i) -> (i, s)) id :: Channel (,) (,) Int (Int, Int) (Int, Int) Int (->) Int Int
--- >>> case paddedOut of Channel k p -> (k (3, 4), p (8, 7))
--- ((4,3),(8,7))
 --
 -- Padding is stable under repetition — @prei@ is left alone and
 -- @posti@/@preo@ become @t prei i@ — so a second pad has the same type and the
@@ -793,6 +788,18 @@ fuse (Channel k p) = Step (p . k)
 -- specialised to 'Step' as corollaries.
 padIn :: (Category arr) => Step t t' ch ch' arr i o -> Channel t t' ch (t ch i) (t ch i) ch' arr i o
 padIn (Step f) = Channel id f
+
+-- | Pad the output lane into the channel: commit is the step and emit is the
+-- identity, so the fresh channel is @t' ch' o@ — the emitted channel @ch'@
+-- with the output @o@ tensored in. 'fuse' recovers the step,
+-- @fuse . padOut = id@; it is the mirror of 'padIn', differing only in which
+-- end of the step becomes the carried channel.
+--
+-- >>> let shift = Step (\(s, i) -> (i, s)) :: Step (,) (,) Int Int (->) Int Int
+-- >>> case padOut shift of Channel k p -> (k (3, 4), p (8, 7))
+-- ((4,3),(8,7))
+padOut :: (Category arr) => Step t t' ch ch' arr i o -> Channel t t' ch (t' ch' o) (t' ch' o) ch' arr i o
+padOut (Step f) = Channel f id
 
 -- | Build a function-corner lens from a view and an update.
 --
