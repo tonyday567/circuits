@@ -1,6 +1,6 @@
 ---
 name: circuits
-description: Agent cold start for circuits: open two-lane channel, separated/fused forms, Moore/Poles/Lens/Mealy, runners, trace and Knot, stepAsKnot, structural maps, representations, and verification.
+description: Agent cold start for circuits: open two-lane channel, separated/fused forms, Moore/Poles/Lens, runners, trace and Knot, structural maps, representations, and verification.
 ---
 
 # circuits — agent cold start
@@ -11,7 +11,7 @@ Import the owning modules explicitly. They bring the library's own `id` and
 ```haskell
 import Prelude hiding (id, (.))
 import Circuit.Category (id, (.), (.>))
-import Circuit.Channel (Channel (..), Moore, Step (..), foldM, scanM, stepAsKnot)
+import Circuit.Channel (Channel (..), Moore, Step (..), foldM, scanM)
 import Circuit.Hyper (encode, observe)
 import Circuit.Syntax (Layer (..), Syntax (Lift))
 import Circuit.Tensor (SemiTensor (tensor), Symmetric (braid), innerSwap)
@@ -25,7 +25,7 @@ The body is open — seeding, observation, elimination, feedback, and tape itera
 belong to packagings and runners. The names preserve different capabilities:
 
 - `Channel` is the separated form with independent `commit` and `emit` legs.
-- `Step` is the fused form `arr (t ch i) (t' ch' o)`; `Mealy` is its machine
+- `Step` is the fused form `arr (t ch i) (t' ch' o)`; at `(,)` it is a Mealy
   alias.
 - `Moore` is the recurrent separated alias `Channel t (,) ch ch ch () arr i o`;
   `Poles` is the memoryless `(Const, Const)` `Channel` alias.
@@ -38,8 +38,8 @@ belong to packagings and runners. The names preserve different capabilities:
 
 Fused and separated share the two-lane body and structural wiring; separated
 additionally exposes legs. Hiding changes capabilities: a runner cannot seed
-or observe a hidden channel. `stepAsKnot` is total and lossless at the body
-level, with no general inverse. `scan`/`fold` and `trace` are different
+or observe a hidden channel. Hiding a diagonal `Step` is `Knot` of its arrow:
+total and lossless at the body level, with no general inverse. `scan`/`fold` and `trace` are different
 semantics of the same body; neither is the universal runner.
 
 **Entry ladder.** The [readme](readme.md#example-ladder) walks six checked
@@ -68,18 +68,20 @@ emit   :: arr preo (t' posto o)
 It does not impose an order between them. The important packagings are:
 
 - `Body` identifies the channel produced by `commit` with the channel consumed
-  and returned by `emit`; `bodyAsStep` composes the legs, so output observes the
-  fresh channel.
+  and returned by `emit`; `fuse` composes the legs, so output observes the
+  fresh channel. Fusion is forgetful: not every step factors as a body, and a
+  body that does may factor many ways.
 - `Lens` is the off-diagonal channel alias: `update :: (ch, i) -> ch'` and
-  echo `emit :: ch -> (ch, o)` (`view = snd . emit`); `lensAsStep` observes the
-  old channel, `idLens`/`composeLens` form a category on pairs, and
-  `asVanLaarhoven` bridges to a standard van Laarhoven lens.
+  echo `emit :: ch -> (ch, o)` (`view = snd . emit`); the fanout that reads the
+  old channel is an axioma witness, `idLens`/`composeLens` form a category on
+  pairs, and `asVanLaarhoven` bridges to a standard van Laarhoven lens.
 - `Moore` is the recurrent separated alias: emit echoes the channel beside the
   observation, so `Moore (,) ch = Lens ch ch` and `seal` projects back to the
-  unit; `Mealy` is the fused `Step` alias; `Poles` is the memoryless corner.
-- `glue` joins two bodies through their shared `emit .> commit` boundary. It is
-  assembly, not `Category` composition; `bodyAsStep` is the fusion back to one
-  `Step`.
+  unit; a fused `Step` at `(,)` is a Mealy machine; `Poles` is the memoryless
+  corner.
+- Bodies join through their shared `emit .> commit` boundary (`glue`). That is
+  assembly, not `Category` composition, and `fuse (glue b1 b2) = fuse b1 .>
+  fuse b2` is the square the axioma app checks.
 
 `scan` and `fold` run a Moore machine over any `Foldable`; `scanM` and `foldM`
 are the list specialisations. `scan` observes the supplied channel first and
@@ -88,7 +90,7 @@ input. `fold` observes only the final channel, or the supplied channel for
 empty input, and requires finite input.
 
 ```haskell
-let counter = Channel (\(n, i) -> n + i) (\n -> ((), n)) :: Moore (,) Int (->) Int Int
+let counter = Channel (\(n, i) -> n + i) (\n -> (n, n)) :: Moore (,) Int (->) Int Int
 scanM 0 counter [1,1,1]
 -- [0,1,2,3]
 foldM 0 counter [1,1,1]
@@ -113,7 +115,7 @@ interchangeable:
 
 ```haskell
 let win (ns, i) = (i : ns, take 3 (i : ns))
-let window = Channel (\(ns, i) -> i : ns) (\ns -> ((), take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
+let window = Channel (\(ns, i) -> i : ns) (\ns -> (ns, take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
 scanM [] window [1,2,3,4]
 -- [[],[1],[2,1],[3,2,1],[4,3,2]]
 trace win 7
@@ -126,8 +128,8 @@ instead supplies `[]` and each later channel explicitly.
 `Knot` is the one-knot normal form: `Arr` holds a plain base arrow, while `Knot`
 holds one body with an existential channel. Composition fuses two knots into
 one. `run` eliminates through `trace`; it supplies neither a seed nor a tape.
-`stepAsKnot (Step f) = Knot f` hides a diagonal `Step` channel without altering
-the arrow, so `run (stepAsKnot (Step f))` agrees with `trace f` on productive
+`Knot f` hides a diagonal `Step` channel without altering
+the arrow, so `run (Knot f)` agrees with `trace f` on productive
 feedback. It is total and lossless at the body level; there is no general
 inverse. Unproductive feedback (the output demands the recursive channel before
 a constructor appears) cannot be observed at `(,)`.

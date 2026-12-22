@@ -508,7 +508,8 @@ instance (Unital t arr) => Unital t (Cat.Op arr) where
 
 -- | Inject a payload into the phantom @Const@ grammar. The channel slot
 -- is parametric: @ConstInject@ gives one arrow @o -> Const ch o@ for
--- every phantom @ch@. Used by 'Circuit.Channel.proAsStep'.
+-- every phantom @ch@. The serial (@Pro@) factorisation uses it to cut the
+-- output channel.
 class (Category arr) => ConstInject arr where
   constIn :: arr o (Const ch o)
 

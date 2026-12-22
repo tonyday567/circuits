@@ -18,7 +18,7 @@ covers plain functions, Kleisli effects, iteration, and lazy dataflow.
 The representations name what they preserve:
 
 - `Channel` is the separated form with independent `commit` and `emit` legs.
-- `Step` is the fused form of the same body; `Mealy` is its machine alias.
+- `Step` is the fused form of the same body; at `(,)` it is a Mealy machine.
 - `Moore` is the recurrent separated `Channel` alias; `Poles` is the
   memoryless `(Const, Const)` `Channel` alias.
 - `Body` is the diagonal open-transition alias; `Lens` is its off-diagonal
@@ -31,8 +31,9 @@ The representations name what they preserve:
 
 Fused and separated channels share the body and structural wiring; separated
 additionally exposes its legs. Hiding changes capabilities: once `Knot` hides
-a channel, an external runner cannot seed or observe it. `stepAsKnot` is
-total and lossless at the body level; there is no general inverse.
+a channel, an external runner cannot seed or observe it. Hiding a diagonal
+`Step` is `Knot` of its arrow — total and lossless at the body level, with no
+general inverse.
 
 ## Install and import
 
@@ -46,7 +47,7 @@ From a checkout, start `cabal repl`, then:
 import Prelude hiding (id, (.))
 import Circuit.Bimonoid (Copy (..), Dagger (..), Discard (..), Merge (..), Zero (..), dagger)
 import Circuit.Category (id, (.), (.>))
-import Circuit.Channel (Channel (..), Moore, Step (..), bodyAsStep, foldM, scanM, stepAsKnot)
+import Circuit.Channel (Channel (..), Moore, Step (..), foldM, scanM)
 import Circuit.Hyper (Hyper, HyperA (..), encode, observe, runHyper)
 import Circuit.Net (Net, copyNet, melt, mergeNet, parNet)
 import Circuit.Shared (Pick (..), Schedule (..), Shared (..))
@@ -68,10 +69,10 @@ checks all six.
 ### 1. Pure functions as machines: `Step` and `Moore`
 
 A pure transition becomes a `Moore` (separated legs) or a `Step` (the fused
-`Mealy` alias) without changing the underlying function:
+form, a Mealy machine at `(,)`) without changing the underlying function:
 
 ```haskell
-let counter = Channel (\(n, i) -> n + i) (\n -> ((), n)) :: Moore (,) Int (->) Int Int
+let counter = Channel (\(n, i) -> n + i) (\n -> (n, n)) :: Moore (,) Int (->) Int Int
 scanM 0 counter [1,2,3]
 -- [0,1,3,6]
 foldM 0 counter [1,2,3]
@@ -89,13 +90,12 @@ The recent-window body shows what changes when feedback replaces the tape:
 
 ```haskell
 let win (ns, i) = (i : ns, take 3 (i : ns))
-let window = Channel (\(ns, i) -> i : ns) (\ns -> ((), take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
+let window = Channel (\(ns, i) -> i : ns) (\ns -> (ns, take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
 scanM [] window [1,2,3,4]
 -- [[],[1],[2,1],[3,2,1],[4,3,2]]
 trace win 7
 -- [7,7,7]
-let windowStep = Step (\(ns, i) -> (i : ns, take 3 (i : ns))) :: Step (,) (,) [Int] [Int] (->) Int [Int]
-run (stepAsKnot windowStep) 7
+run (Knot win) 7
 -- [7,7,7]
 ```
 
@@ -106,8 +106,8 @@ channel. At `(,)` the feedback value must be produced lazily, so the body must
 emit a constructor before demanding the recursive channel; `Either` instead
 iterates (`Left` continues, `Right` exits) and `These` uses `This` to continue
 with `That`/`These` exiting. `Knot` is the one-knot normal form: composition
-fuses two knots into one, `stepAsKnot` is total and lossless at the body level,
-and there is no general inverse.
+fuses two knots into one, hiding a step's channel is `Knot` of its arrow
+(total and lossless at the body level), and there is no general inverse.
 
 ### 3. The same wiring, inspectable: `FreeTrace` and `Net`
 
@@ -236,16 +236,21 @@ Core representations:
   arr (t prei i) posti` and `emit :: arr preo (t' posto o)` with independent
   positions and no order imposed between them.
 - `Step` (`Circuit.Channel`) — the fused two-lane arrow `arr (t ch i) (t' ch'
-  o)`; at `(,)`/`(->)` it is `(ch, i) -> (ch', o)`. `Mealy` is its machine
-  alias. Its diagonal `Category` composes on one shared channel.
+  o)`; at `(,)`/`(->)` it is `(ch, i) -> (ch', o)`, a Mealy machine. Its
+  diagonal `Category` composes on one shared channel.
 - `Body` (`Circuit.Channel`) — the diagonal `Channel` alias where commit
-  produces the fresh channel that emit consumes and returns; `bodyAsStep =
-  emit . commit`, and `glue` assembles two bodies through that shared boundary.
+  produces the fresh channel that emit consumes and returns; `fuse = emit .
+  commit` is the one exported body-to-step conversion, forgetful in both
+  directions (not every step factors; a step that does may factor many ways).
+  Bodies assemble through their shared emit/commit boundary (`glue`), and the
+  square `fuse (glue b1 b2) = fuse b1 .> fuse b2` is theory kept with its
+  witnesses in the axioma app.
 - `Lens` (`Circuit.Channel`) — the off-diagonal `Channel` alias: `update ::
   (ch, i) -> ch'` and echo `emit :: ch -> (ch, o)` with `view = snd . emit`.
   `lens`, `uniformLens`, `applyLens`, `composeLens`, `idLens` and
-  `asVanLaarhoven` are the function-corner helpers; `lensAsStep` fans out to
-  read the old channel.
+  `asVanLaarhoven` are the function-corner helpers. Busting a lens up into a
+  step is a fanout that reads the old channel; it is an axioma witness, not
+  exported API.
 - `Moore` (`Circuit.Channel`) — the recurrent separated alias
   `Channel t (,) ch ch ch ch arr i o`: commit is `(ch, i) -> ch`, emit echoes
   `ch` beside the observation (so `Moore (,) ch = Lens ch ch`), and
@@ -263,8 +268,8 @@ Syntax, wiring and feedback:
 - `Knot` (`Circuit.Trace`) — one-loop normal form, either `Arr (arr a b)` or
   `Knot (arr (t s a) (t s b))` with an existential channel `s`. Composition
   fuses two knots into one; the channel is hidden, so no external runner can
-  seed or observe it; `stepAsKnot` converts a diagonal `Step` totally and
-  losslessly at the body level, with no general inverse.
+  seed or observe it; hiding a diagonal `Step` is `Knot` of its arrow —
+  total and lossless at the body level, with no general inverse.
 - `FreeTrace` (`Circuit.Trace`) — `Syntax (SigCompose :+: SigTrace t) arr`:
   inspectable `Lift`, sequential composition and trace tree; `eval` folds to
   the base arrow and `evalInto` to another target. Its `Layer` law is `Trace`.
@@ -310,11 +315,13 @@ types where GHC cannot infer them:
 - Pin the tensor and base arrow when constructing free terms, for example
   `trace (Lift win) :: FreeTrace (,) (->) Int [Int]`, `copyNet :: Net (,) (->)
   Int (Int, Int)`, or `Knot ... :: Knot Either (->) Int Int`.
-- `scan`, `fold`, `scanM`, `foldM`, `scanM_`, `scanAsStep`, and `foldAsStep`
-  are deliberately specialised to the function/pair corner (`Moore (,) ch
-  (->)` and closed `Step (,) (,) () () (->)`). `tape` is
-  `Traversable`-generic but still fixes `Step (,) (,) ch ch (->)`; `seed` and
-  `dropCh` close the channel at the unit `()`. For Kleisli or `Either` starts,
+- `scan`, `fold`, `scanM`, `foldM`, and `scanM_` are deliberately specialised
+  to the function/pair corner (`Moore (,) ch (->)`); the closed
+  `Step (,) (,) () () (->)` forms of `scanM` and `foldM` are axioma assemblies,
+  not API. `tape` is `Traversable`-generic but still fixes
+  `Step (,) (,) ch ch (->)`; `seed` and `seal` close the channel at the unit
+  `()`, with `seedChannel` and `sealChannel` as the body-level primitives on
+  the pre-channel and emitted-channel slots. For Kleisli or `Either` starts,
   use the `K m` instances and `trace` at `Either`/`These` directly. No extra
   monomorphic aliases were added for these corners.
 

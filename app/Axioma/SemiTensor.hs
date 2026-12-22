@@ -25,7 +25,7 @@ where
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert)
 import Circuit.Category (K (..), id, runK, (.))
-import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
+import Circuit.Channel (Channel (..), Poles, Step (..), fuse)
 import Circuit.Syntax (eval)
 import Circuit.Tensor (Const (..), ConstInject (..), Distributive (..), SemiTensor (..))
 import Circuit.Trace (FreeTrace)
@@ -74,13 +74,13 @@ tryAssocRoundTripConst =
 -- | A 'Poles' write/read pair built into a 'Const' machine:
 -- @tensor j o@ — 'Const' discards its left arrow, so the write leg is
 -- the absorb and the run commits from the input alone: feeding the
--- written channel value through reproduces 'bodyAsStep'.
+-- written channel value through reproduces 'fuse'.
 tryPolesAbsorbConst :: Bool
 tryPolesAbsorbConst =
   case p of
     Channel j o ->
       payload (tensor j o (Const (j (Const "abc"))))
-        == case bodyAsStep p of
+        == case fuse p of
           Step f -> f (Const "abc")
   where
     p :: Poles Int (->) String Int

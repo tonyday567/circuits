@@ -8,7 +8,7 @@ where
 
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, axiom)
-import Circuit.Channel (Channel (..), Lens, Step (..), applyLens, asVanLaarhoven, composeLens, idLens, lens, lensAsStep, uniformLens)
+import Circuit.Channel (Channel (..), Lens, Step (..), applyLens, asVanLaarhoven, composeLens, idLens, lens, uniformLens)
 import Data.Functor.Const (Const (..))
 import Data.Functor.Identity (Identity (..))
 import Prelude
@@ -104,6 +104,14 @@ witnessCompose :: (Int, Double) -> Bool
 witnessCompose (s, d) =
   let (o, put) = applyLens (composeLens witnessG witnessF) s
    in o == viewG (viewF s) && put d == updateF s (updateG (viewF s) d)
+
+-- | The lens corner as a fused step: fanout the package, so the view reads the
+-- old channel while the update produces the fresh one. This reduction moved
+-- here from "Circuit.Channel" with the API trim; the generic spelling (copy,
+-- innerSwap, discard, unitl) is in "Axioma.Machine", where it is witnessed as
+-- the same fanout.
+lensAsStep :: Lens ch ch' (->) i o -> Step (,) (,) ch ch' (->) i o
+lensAsStep (Channel update view) = Step (\(ch, i) -> (update (ch, i), snd (view ch)))
 
 witnessLensAsStep :: (Int, Char) -> Bool
 witnessLensAsStep p@(s, i) =

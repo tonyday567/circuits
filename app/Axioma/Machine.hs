@@ -1,4 +1,5 @@
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE TypeApplications #-}
 
 -- | Core Channel and canonical Moore-runner oracles.
 module Axioma.Machine
@@ -9,15 +10,105 @@ where
 import Axioma.Enum (allBoolFns)
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert, assertIO)
-import Circuit.Category (K (..), runK, (.>))
-import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Pro (..), Step (..), applyLens, bodyAsStep, foldAsStep, foldM, glue, lens, lensAsStep, opticAsStep, proAsStep, scanAsStep, scanM, scanM_, seal, seed, stepAsKnot, swapLanes, tape)
+import Circuit.Bimonoid (Copy (..), Discard (..))
+import Circuit.Category (Category, K (..), runK, (.>))
+import Circuit.Category qualified as Cat
+import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Pro (..), Step (..), applyLens, fold, foldM, fuse, lens, scanM, scanM_, seal, sealChannel, seed, seedChannel, tape)
 import Circuit.Syntax (run)
-import Circuit.Tensor (Const (..), payload)
-import Circuit.Traced (trace)
+import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), innerSwap, payload, unitl)
+import Circuit.Trace (Knot (..))
+import Circuit.Traced (OuterSwap (..), trace)
 import Control.Exception (NonTermination, SomeException, evaluate, fromException, try)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Int (Int8)
 import System.Timeout (timeout)
+
+-- * Local factorisation corners
+
+--
+-- These reductions lived in "Circuit.Channel" until the API trim. They are
+-- explanation, not API: each names one lane and one wiring, and the witnesses
+-- below are the claims that keep them honest. 'fuse' is the only exported
+-- conversion, so the four corners (lens, optic, pro, knot) and the two closed
+-- runner assemblies are defined here, beside their oracles. Nothing outside
+-- this module imports them.
+
+-- | Hide a diagonal channel as a @Knot@. The arrow is unchanged and
+-- 'Circuit.Traced.trace' is the only run that eliminates it; the hidden
+-- channel type cannot be recovered or seeded from outside.
+stepAsKnot :: Step t t s s arr a b -> Knot t arr a b
+stepAsKnot (Step f) = Knot f
+
+-- | Swap the two lanes at a symmetric tensor: the same raw arrow with the
+-- channel and interface exchanged. The swap is an involution, and only one
+-- lane choice body-factorises a given step.
+swapLanes :: (Symmetric t arr) => Step t t ch ch' arr i o -> Step t t i o arr ch ch'
+swapLanes (Step f) = Step (braid .> f .> braid)
+
+-- | Glue two bodies through their shared @emit .> commit@ boundary. Not a
+-- 'Category' composition: there is no unit body (committing and emitting at
+-- @id@ would force the fresh channel to be two types at once), but fusion
+-- still turns the assembly into composition,
+-- @fuse (glue b1 b2) = fuse b1 .> fuse b2@.
+glue :: (Category arr) => Body t t' old middle arr a b -> Body t' t'' middle new arr b c -> Body t t'' old new arr a c
+glue (Channel c e) (Channel c' e') =
+  Channel (c .> e .> c') e'
+
+-- | Fanout a lens into a step: copy the package, view the old channel, swap
+-- the view past the input, update the fresh channel, and discard the echoed
+-- channel. The generic spelling (copy, innerSwap, discard, unitl) is the
+-- fanout @\(ch, i) -> (update (ch, i), view ch)@ at the function corner.
+lensAsStep ::
+  forall arr ch ch' i o.
+  (Symmetric (,) arr, OuterSwap (,) arr, Copy (,) arr ch, Discard (,) arr ch) =>
+  Lens ch ch' arr i o ->
+  Step (,) (,) ch ch' arr i o
+lensAsStep (Channel update view) =
+  Step
+    ( tensor (copy .> tensor Cat.id view) Cat.id
+        .> innerSwap
+        .> tensor update Cat.id
+        .> tensor Cat.id (tensor (discard @(,) :: arr ch ()) Cat.id .> (unitl @(,) :: arr ((), o) o))
+    )
+
+-- | Bust up an optic through its existential residual: focus on the old
+-- channel, swap the output past the input, and rebuild the fresh channel.
+opticAsStep :: (Symmetric t arr, OuterSwap t arr) => Optic t ch ch' arr i o -> Step t t ch ch' arr i o
+opticAsStep (Optic focus rebuild) = Step (tensor focus Cat.id .> innerSwap .> tensor rebuild Cat.id)
+
+-- | Bust up a pro by composing its three legs and cutting the output channel
+-- at @Const@.
+proAsStep :: (ConstInject arr) => Pro t ch ch' arr i o -> Step t Const ch ch' arr i o
+proAsStep (Pro a n o) = Step (a .> n .> o .> constIn)
+
+-- * Closed runner assemblies
+
+--
+-- The closed @Step (,) (,) () ()@ forms of 'scanM' and 'foldM'. They are
+-- assembled from the runner primitives rather than exported by Channel: a
+-- closed run is a runner choice, and the two named runners above already
+-- express it for an exposed Moore channel.
+
+-- | Plain fused transition of a 'Moore' channel, observing the post-commit
+-- channel.
+mooreStep :: Moore (,) ch (->) i o -> Step (,) (,) ch ch (->) i o
+mooreStep (Channel c e) = Step (\(ch, i) -> let ch' = c (ch, i) in (ch', snd (e ch')))
+
+-- | 'scanM' as a closed @Step@ over lists, built as
+-- @seed c0 (seal (tape (mooreStep m)))@ with the seed observation placed
+-- first, so it agrees with 'scanM' even on empty input.
+scanAsStep :: ch -> Moore (,) ch (->) i o -> Step (,) (,) () () (->) [i] [o]
+scanAsStep c0 m@(Channel _ e) =
+  Step (\((), is) -> let ((), os) = runTape ((), is) in ((), observe c0 : os))
+  where
+    observe = snd . e
+    Step runTape = seed c0 (seal (tape (mooreStep m)))
+
+-- | 'foldM' as a closed @Step@ over lists, through the same strict @foldl'@
+-- commit path and with the single final emit, so a bottoming intermediate
+-- commit is raised here too.
+foldAsStep :: ch -> Moore (,) ch (->) i o -> Step (,) (,) () () (->) [i] o
+foldAsStep c0 m = Step (\((), is) -> ((), fold c0 m is))
 
 -- | A named 'Body' at the @(Const, (,))@ corner: 'commit' writes the
 -- channel from the input alone (its length) — the @Const@ tick source
@@ -82,7 +173,7 @@ completion :: Bool
 completion = runDone doneBody [3, 5, 7] == [Left 4, Right 5]
 
 fusion :: Bool
-fusion = case bodyAsStep memBody of
+fusion = case fuse memBody of
   Step f -> f (Const "abcd") == (5, 40)
 
 slideCommit, slideEmit :: Body (,) Const Int Int (->) Int Int
@@ -90,7 +181,7 @@ slideCommit = Channel (uncurry (+) .> (* 10)) (Const . (+ 1))
 slideEmit = Channel (uncurry (+)) ((* 10) .> (Const . (+ 1)))
 
 linkSliding :: Bool
-linkSliding = case (bodyAsStep slideCommit, bodyAsStep slideEmit) of
+linkSliding = case (fuse slideCommit, fuse slideEmit) of
   (Step f, Step g) -> payload (f (3, 4)) == 71 && payload (f (3, 4)) == payload (g (3, 4))
 
 emitFirst :: Channel Either Either Int Int Int Int (->) Int Int
@@ -229,7 +320,7 @@ laneSwap =
     Step swapped = swapLanes step0 :: Step (,) (,) Int Int (->) Int Int
     Step roundTrip = swapLanes (swapLanes step0) :: Step (,) (,) Int Int (->) Int Int
     body = Channel (uncurry (+)) (\m -> (m :: Int, 0 :: Int)) :: Body (,) (,) Int Int (->) Int Int
-    Step bodyF = bodyAsStep body
+    Step bodyF = fuse body
 
 -- * Runner primitive witnesses
 
@@ -250,12 +341,33 @@ runnerPrimitives =
   taped == (6, [1, 3, 6])
     && seeded == (15, 15)
     && dropped == ((), 7)
+    && seededChannel == 15
+    && sealedChannel == ((), 3)
   where
     inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
     Step tapeFn = tape inc :: Step (,) (,) Int Int (->) [Int] [Int]
     taped = tapeFn (0, [1, 2, 3 :: Int])
     seeded = case seed 10 inc of Step f -> f ((), 5)
     dropped = case seal inc of Step f -> f (3, 4)
+    incBody = Channel (uncurry (+)) (\c -> (c, c)) :: Body (,) (,) Int Int (->) Int Int
+    seededChannel = case seedChannel 10 incBody of Channel c _ -> c ((), 5)
+    sealedChannel = case sealChannel incBody of Channel _ e -> e 3
+
+-- | The body-level primitives and their step corollaries agree: seeding the
+-- pre-channel and sealing the emitted channel of a body is the same run as
+-- fusing it and applying 'seed' then 'seal'. The slot facts are also pinned:
+-- seeding touches @prei@ only and leaves the emit leg alone, sealing touches
+-- @posto@ only and leaves commit alone.
+channelStepAgreement :: Bool
+channelStepAgreement =
+  all agrees [0, 4, -3]
+    && (case seedChannel 10 body of Channel c _ -> c ((), 7)) == 17
+    && (case sealChannel body of Channel _ e -> e 5) == ((), 10)
+  where
+    body = Channel (uncurry (+)) (\n -> (n, n * 2)) :: Body (,) (,) Int Int (->) Int Int
+    agrees i =
+      (case sealChannel (seedChannel 10 body) of Channel c e -> e (c ((), i)))
+        == (case seal (seed 10 (fuse body)) of Step f -> f ((), i))
 
 -- * Echo witnesses
 
@@ -338,7 +450,7 @@ glueOk =
     first = Channel (\(n, a) -> show (n + a)) (\s -> (s, length s)) :: Body (,) (,) Int String (->) Int Int
     second = Channel (\(s, n) -> odd (length s + n)) (\b -> (b, if b then 'T' else 'F')) :: Body (,) (,) String Bool (->) Int Char
     Channel c e = glue first second
-    Step fused = bodyAsStep (glue first second)
+    Step fused = fuse (glue first second)
     Channel c0 e0 = first
     Channel c1 e1 = second
     Channel k p = Channel c0 (e0 .> c1 .> e1) :: Channel (,) (,) Int String String Bool (->) Int Char
@@ -374,7 +486,7 @@ seamBody = Channel (\(n, c) -> show n ++ [c]) (\s -> (s, length s))
 -- wiring; the separated form additionally exposes legs.
 seamFusedSeparated :: Bool
 seamFusedSeparated =
-  case (seamBody, bodyAsStep seamBody) of
+  case (seamBody, fuse seamBody) of
     (Channel commitLeg emitLeg, Step fused) ->
       all
         ( \(n, c) ->
@@ -385,7 +497,7 @@ seamFusedSeparated =
         [(0, 'a'), (7, 'x'), (-3, 'z')]
 
 -- | The same update/view pair shows the observation schedule difference:
--- 'lensAsStep' observes the old channel; 'bodyAsStep' observes the fresh one.
+-- 'lensAsStep' observes the old channel; 'fuse' observes the fresh one.
 seamLens :: Lens Int String (->) Char Int
 seamLens = lens (\n -> n * 100) (\n c -> show n ++ [c])
 
@@ -394,7 +506,7 @@ seamFreshBody = Channel (\(n, c) -> show n ++ [c]) (\s -> (s, length s))
 
 seamObservationSchedule :: Bool
 seamObservationSchedule =
-  case (lensAsStep seamLens, bodyAsStep seamFreshBody) of
+  case (lensAsStep seamLens, fuse seamFreshBody) of
     (Step oldState, Step freshState) ->
       oldState (7, 'x') == ("7x", 700)
         && freshState (7, 'x') == ("7x", 2)
@@ -549,6 +661,7 @@ machineAxioms =
     assert "scanM restores a direct delay channel" directDelayScan,
     assert "scanM restores delay1 1 . delay1 2 as [1,1,2,0]" composedDelayScan,
     assert "tape, seed, and seal act on the channel and eliminate it at the unit" runnerPrimitives,
+    assert "seedChannel/sealChannel touch prei/posto and agree with the step corollaries" channelStepAgreement,
     assert "Moore at (,) is the diagonal Lens: applyLens views the channel it holds" mooreIsLens,
     assert "seal projects an echoing step back to the unit and keeps its output" sealEcho,
     assert "scanAsStep and foldAsStep agree with scanM and foldM (including empty input)" closedRunnerAgreement,
@@ -565,7 +678,7 @@ machineAxioms =
     assert "glue assembles bodies through the emit/commit boundary with fused agreement" glueOk,
     assert "opticAsStep swaps the residual past the input and rebuilds" opticOk,
     assert "proAsStep composes its three legs and injects at Const" proOk,
-    assert "lensAsStep observes the old channel while bodyAsStep observes the fresh channel" seamObservationSchedule,
+    assert "lensAsStep observes the old channel while fuse observes the fresh channel" seamObservationSchedule,
     assert "Step/Knot seam: productive pair feedback agrees with trace" seamProductiveEq,
     assert "Step/Knot seam: terminating Either feedback agrees with trace" seamEitherEq,
     assertIO "productive pair feedback is observable; unproductive feedback raises NonTermination or times out" seamUnproductiveCheck,

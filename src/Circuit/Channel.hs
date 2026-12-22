@@ -13,8 +13,8 @@
 -- two lanes, and does not yet say which one is the channel.
 --
 -- For a symmetric tensor the lanes are related by 'braid' on both sides:
--- swapping them is an involution on the raw arrow ('swapLanes'), and
--- Step-only operations transpose along it. At @(,)@ the symmetry is literal:
+-- swapping them is an involution on the raw arrow, and Step-only operations
+-- transpose along it. At @(,)@ the symmetry is literal:
 -- @Step (,) (,) ch ch' (->) i o@ is @(ch, i) -> (ch', o)@, and swapping gives
 -- @(i, ch) -> (o, ch')@.
 --
@@ -28,13 +28,12 @@
 -- @0@ cannot produce @s + i@. 'Lens' likewise cannot observe @s + i@ from the
 -- old first lane alone.
 --
--- Hiding a lane existentially in a @Knot@ ('stepAsKnot') and cutting it to
--- @Const@ ('proAsStep') are the same choice made by elimination: a one-way
--- door that forgets the lane and its capability. The hidden channel type is
--- not recoverable, and an external runner can no longer seed or observe that
--- channel directly. What remains differs: @Knot@ keeps one feedback knot over
--- the hidden channel, while @Const@ makes the channel position phantom and
--- keeps only the payload.
+-- Hiding a lane existentially in a @Knot@ and cutting it to @Const@ are the
+-- same choice made by elimination: a one-way door that forgets the lane and
+-- its capability. The hidden channel type is not recoverable, and an external
+-- runner can no longer seed or observe that channel directly. What remains
+-- differs: @Knot@ keeps one feedback knot over the hidden channel, while
+-- @Const@ makes the channel position phantom and keeps only the payload.
 --
 -- So the channel is not a property of the arrow; it is the lane you chose when
 -- you unfused it. The channel and the plan are one open body: seeding,
@@ -61,10 +60,10 @@
 --   @Channel t (,) ch ch ch ch arr i o@: output depends on the current
 --   channel alone, and commit and emit legs stay separate. Emit echoes, so
 --   @λ = snd . emit@ and 'Moore' at @(,)@ is exactly 'Lens' at @ch ch@.
---   'Mealy' is the fused @Step@ machine alias; 'Poles' is the memoryless
---   @(Const, Const)@ @Channel@ alias. Gain: separated legs and a recurrent
+--   'Poles' is the memoryless @(Const, Const)@ @Channel@ alias, and a fused
+--   'Step' at @(,)@ is a Mealy machine. Gain: separated legs and a recurrent
 --   channel; loss: the output cannot depend on the input as it can in a
---   'Mealy' step.
+--   Mealy step.
 -- * @Optic@ names an existential residual lane: focus produces the output and
 --   a residual @r@, and rebuild consumes that residual with the input. Gain:
 --   factorisations related by sliding an arrow across the residual have the
@@ -106,19 +105,14 @@
 --
 -- The named runners sit above these primitives: 'scan' and 'fold' iterate an
 -- exposed 'Moore' channel over a 'Foldable' tape ('scanM' and 'foldM' are
--- list specialisations; 'scanM_' drops the initial observation), while
--- 'scanAsStep' and 'foldAsStep' are the same list runs as closed
--- @Step (,) (,) () ()@ arrows. 'scanAsStep' keeps the incremental tape path
--- and includes the initial observation of the seed up front. 'foldAsStep'
--- shares the strict @foldl'@ commit path of 'fold'/'foldM', forces each
--- intermediate commit-produced channel to weak-head normal form, and keeps
--- only the final emit; like 'fold', it therefore requires finite input.
--- Neither is the universal runner. The named runners are deliberately
--- specialised to the function/pair corner: 'scan', 'fold', 'scanM', 'foldM',
--- 'scanM_', 'scanAsStep' and 'foldAsStep' all speak @Moore (,) ch (->)@ (and
--- closed @Step (,) (,) () () (->)@); only 'tape' is 'Traversable'-generic
--- while still fixing @Step (,) (,) ch ch (->)@. A worked example below gives
--- one body different answers under 'scanM' and 'Circuit.Traced.trace'.
+-- list specialisations; 'scanM_' drops the seed observation). The closed
+-- @Step (,) (,) () ()@ variants of 'scanM' and 'foldM' are not library API:
+-- they are assemblies of 'seed', 'seal' and 'tape' built and witnessed in the
+-- axioma app. The named runners are deliberately specialised to the
+-- function/pair corner: 'scan', 'fold', 'scanM', 'foldM' and 'scanM_' all
+-- speak @Moore (,) ch (->)@; 'tape' is traversable over the interface but
+-- still fixes the diagonal @Step (,) (,) ch ch (->)@. A worked example below
+-- gives one body different answers under 'scanM' and 'Circuit.Traced.trace'.
 --
 -- A runner respects one composition, not both. 'tape' threads one shared
 -- channel sequentially (Step's diagonal 'Category'); 'Circuit.Traced.trace'
@@ -144,16 +138,9 @@ module Circuit.Channel
     Lens,
     Optic (..),
     Pro (..),
-    Mealy,
     Moore,
     Step (..),
-    swapLanes,
-    stepAsKnot,
-    bodyAsStep,
-    glue,
-    lensAsStep,
-    opticAsStep,
-    proAsStep,
+    fuse,
 
     -- * Function-corner lens helpers
     lens,
@@ -178,10 +165,8 @@ module Circuit.Channel
     tape,
     seed,
     seal,
-
-    -- * Closed runner helpers
-    scanAsStep,
-    foldAsStep,
+    seedChannel,
+    sealChannel,
 
     -- * Secondary views: State, Store, currying, and factorisations
     -- $secondaryViews
@@ -404,7 +389,7 @@ import Prelude hiding (id, init, (.))
 --
 -- Its runner composes the legs, so emit observes the fresh channel:
 --
--- > bodyAsStep = emit . commit
+-- > fuse = emit . commit
 --
 -- When lens and body channels share their parameters, equality of the two
 -- Steps, @update △ view = emit . commit@, says exactly:
@@ -452,10 +437,13 @@ import Prelude hiding (id, init, (.))
 -- channel parameters; one substitutes composition for pairing, the other
 -- substitutes fanout for composition:
 --
--- > bodyAsStep (Channel commit emit) = Step (commit .> emit)
--- > lensAsStep (Channel update view) = Step (update △ view)
+-- > fuse        (Channel commit emit) = Step (commit .> emit)
+-- > lensAsStep  (Channel update view) = Step (update △ view)
 --
--- Other recorded factorisations are similarly just legs and wiring:
+-- Only 'fuse' is exported here. The exact corner reductions are one-line
+-- witnesses in the axioma app, kept beside the claims they test.
+--
+-- Other factorisations are likewise wiring:
 --
 --   * seeded fold: @step .> copy .> tensor id extract@;
 --   * Either source split: @collapse .> elim chLeg iLeg@;
@@ -564,7 +552,7 @@ import Prelude hiding (id, init, (.))
 --
 -- * "Circuit.Channel" — 'Circuit.Channel.Channel' keeps commit and emit independent;
 --   'Circuit.Channel.Body' identifies their boundary so
---   'Circuit.Channel.bodyAsStep' can land one open transition back here.
+--   'Circuit.Channel.fuse' can land one open transition back here.
 -- * "Circuit.Trace" — 'Circuit.Trace.Knot' hides the channel
 --   existentially, and its one run is 'Circuit.Traced.trace'.
 --
@@ -642,22 +630,6 @@ import Prelude hiding (id, init, (.))
 -- (1,0)
 newtype Step t t' ch ch' arr i o = Step {step :: arr (t ch i) (t' ch' o)}
 
--- | Hide the diagonal channel of a fused @Step@ as a @Knot@.
---
--- The underlying arrow is unchanged; 'Circuit.Syntax.run' eliminates the
--- resulting @Knot@ with 'Circuit.Traced.trace'. The conversion is total and
--- lossless at the body level. There is no general inverse: @Knot@ hides the
--- channel type existentially, so an outside runner cannot recover or seed it.
---
--- >>> run (stepAsKnot (Step (\(s, i) -> (i : s, take 3 (i : s))) :: Step (,) (,) [Int] [Int] (->) Int [Int])) 7
--- [7,7,7]
---
--- At the function corner @run (stepAsKnot (Step f)) = trace f@ for
--- productive feedback; the body is unchanged and the channel remains merely
--- hidden until the runner eliminates it.
-stepAsKnot :: Step t t s s arr a b -> Knot t arr a b
-stepAsKnot (Step f) = Knot f
-
 instance (Category arr) => Category (Step t t ch ch arr) where
   id :: forall a. Step t t ch ch arr a a
   id = Step id
@@ -666,20 +638,6 @@ instance (Category arr) => Category (Step t t ch ch arr) where
   (.) :: forall a b c. Step t t ch ch arr b c -> Step t t ch ch arr a b -> Step t t ch ch arr a c
   Step g . Step f = Step (g . f)
   {-# INLINE (.) #-}
-
--- | Swap the two lanes of a @Step@ using 'braid' on both sides.
---
--- This is the lane symmetry that unfusing breaks: the swapped step is the
--- same raw arrow with the channel and interface exchanged. The swap is an
--- involution.
---
--- >>> let f = Step (\(s, i) -> (s + i, 0)) :: Step (,) (,) Int Int (->) Int Int
--- >>> case swapLanes f of Step g -> g (3, 2)
--- (0,5)
--- >>> case swapLanes (swapLanes f) of Step g -> g (2, 3)
--- (5,0)
-swapLanes :: (Symmetric t arr) => Step t t ch ch' arr i o -> Step t t i o arr ch ch'
-swapLanes (Step f) = Step (braid . f . braid)
 
 -- | The separated channel representation: a commit leg and an emit leg with
 -- independent channel positions. Composition is available only when an
@@ -712,13 +670,6 @@ type Body t t' old new arr i o = Channel t t' old new new new arr i o
 -- At the value level, @Channel update emit@ is the natural construction.
 type Lens ch ch' arr i o = Channel (,) (,) ch ch' ch ch arr i o
 
--- | The fused @Step@ machine alias: one transition whose output may depend on
--- both channel and input (Mealy). At the pair/function corner this is
--- @(ch, i) -> (ch', o)@, pairing the transition and output functions of a
--- Mealy machine. The tensor, arrow, and channel types are generalised; there
--- is no finiteness restriction, and the initial channel belongs to the runner.
-type Mealy t t' ch ch' arr i o = Step t t' ch ch' arr i o
-
 -- | The recurrent separated @Channel@ alias for a generalised Moore machine:
 -- @Channel t (,) ch ch ch ch arr i o@. At the pair/function corner, 'commit'
 -- and 'emit' are:
@@ -732,71 +683,58 @@ type Mealy t t' ch ch' arr i o = Step t t' ch ch' arr i o
 -- Emit echoes the channel it read, so 'Moore' at @(,)@ is exactly 'Lens' at
 -- @ch ch@, and 'seal' recovers the older @()@-emitting routing. Output depends
 -- on the current channel alone, as in a Moore machine (Moore, 1956), rather
--- than on channel and input together as in a 'Mealy'. The initial channel
+-- than on channel and input together as in a Mealy machine. The initial channel
 -- belongs to the runner or an upstream channel; no finiteness restriction is
 -- imposed.
 type Moore t ch arr i o = Channel t (,) ch ch ch ch arr i o
 
--- | The factorisation conversions ('stepAsKnot', 'bodyAsStep', 'lensAsStep',
--- 'opticAsStep', 'proAsStep') are deliberately five explicit one-liners
--- rather than one @AsStep@ class: their input types, constraints and result
--- tensors differ (for example 'proAsStep' changes the input tensor to
--- @Const@), and 'stepAsKnot' goes the other way, hiding a channel in a
--- 'Knot'. Only 'bodyAsStep' has external callers.
---
--- | Bust up a body into a @Step@ by substituting composition for pairing:
+-- | Fuse a body into a 'Step' by substituting composition for pairing:
 -- @commit .> emit@. Emit observes the fresh channel, and the body's channel
--- parameters are preserved in the resulting Step.
-bodyAsStep :: (Category arr) => Body t t' old new arr i o -> Step t t' old new arr i o
-bodyAsStep (Channel k p) = Step (p . k)
+-- parameters are preserved in the resulting step.
+--
+-- >>> let body = Channel (\(n, i) -> n + i) (\n -> (n, n * 10)) :: Body (,) (,) Int Int (->) Int Int
+-- >>> case fuse body of Step f -> f (3, 4)
+-- (7,70)
+--
+-- This is the only body-to-step conversion the library exports. The other
+-- corners are explanation, witnessed in the axioma app: a lens busts up by
+-- fanout rather than composition, an optic through an existential residual,
+-- a pro through an explicit middle morphism and a cut at @Const@, and a knot
+-- by hiding the channel existentially. They are separate one-liners because
+-- their inputs, constraints, and result tensors differ; none of them is a
+-- factorisation law, and only this one has external callers.
+--
+-- 'fuse' is forgetful. Every body has a fused step, but a step need not have
+-- a body factorisation: @fuse@ composes the legs, so it only reaches steps
+-- that are Moore-disciplined — the output reads the fresh channel alone, as
+-- @f x = (k x, e (k x))@. A shift register @\(s, i) -> (i, s)@ reads the
+-- stale channel and does not factor. Nor is a factorisation unique: bodies
+-- that slide an arrow across the emit/commit boundary, or cut a wider body,
+-- fuse to the same step.
+--
+-- Two bodies meet at a middle channel through their shared @emit .> commit@
+-- boundary (@glue@), and fusion turns that assembly into 'Category'
+-- composition:
+--
+-- > fuse (glue b1 b2) = fuse b1 .> fuse b2
+--
+-- The square is theory, not an exported assembly: @glue@ has no unit body,
+-- because committing and emitting at @id@ would force the fresh channel to be
+-- two different types at once, so it is not a category either. What the square
+-- records is that the fused step of an assembly is the composite of the fused
+-- steps, with legs @commit1 .> emit1 .> commit2@ and @emit2@. The axioma app
+-- carries both the local @glue@ and this square.
+fuse :: (Category arr) => Channel t t' prei posti posti posto arr i o -> Step t t' prei posto arr i o
+fuse (Channel k p) = Step (p . k)
 
--- | Glue two bodies through their shared @emit .> commit@ boundary. This is
--- an assembly, not 'Category' composition: the outer legs are independent in
--- each input, but categorical identity does not preserve them.
---
--- There is no unit body @Channel id id@ for standard tensors to serve as a
--- categorical identity. In a second body @Body t' t'' middle new arr b c@,
--- committing with @id@ forces @new ~ t' middle b@, while emitting with @id@
--- forces @new ~ t'' new c@; both cannot hold at once for tensors such as
--- @(,)@ and 'Either'. Sliding the middle arrows into emit instead cannot
--- repair this: it merely moves the absorbed leg from commit to emit while
--- leaving the channel-parameter coupling in place. Hiding the middle channel
--- as @SomeChannel@ fixes neither law, so that category packaging is
--- deliberately refused.
---
--- The two factorisations nevertheless have the same fused behaviour:
---
--- >>> let first = Channel (\(n, a) -> show (n + a)) (\s -> (s, length s)) :: Body (,) (,) Int String (->) Int Int
--- >>> let second = Channel (\(s, n) -> odd (length s + n)) (\b -> (b, if b then 'T' else 'F')) :: Body (,) (,) String Bool (->) Int Char
--- >>> let Channel c e = glue first second
--- >>> (c (2, 3), e False)
--- (False,(False,'F'))
---
--- The fused body agrees with the explicit slide of the middle legs; checked
--- in the machine Axioma topic.
-glue :: (Category arr) => Body t t' old middle arr a b -> Body t' t'' middle new arr b c -> Body t t'' old new arr a c
-glue (Channel c e) (Channel c' e') =
-  Channel (c .> e .> c') e'
-
--- | Bust up a lens into a @Step@ by fanout. Update and echo both receive the
--- old channel; the update output is paired with the viewed @o@, so the fused
--- step keeps @ch'@ and discards the echoed channel.
---
--- >>> let l = Channel (\(c, i) -> c + i) (\c -> (c, c * 2)) :: Lens Int Int (->) Int Int
--- >>> case lensAsStep l of Step f -> f (3, 4 :: Int)
--- (7,6)
-lensAsStep ::
-  forall arr ch ch' i o.
-  (Symmetric (,) arr, OuterSwap (,) arr, Copy (,) arr ch, Discard (,) arr ch) =>
-  Lens ch ch' arr i o ->
-  Step (,) (,) ch ch' arr i o
-lensAsStep (Channel update view) =
-  Step
-    ( tensor (copy .> tensor id view) id
-        .> innerSwap
-        .> tensor update id
-        .> tensor id (tensor (discard @(,) :: arr ch ()) id .> (unitl @(,) :: arr ((), o) o))
-    )
+-- | Present a step as a channel by padding: commit is the identity on the
+-- two-lane input and emit is the step itself, so the body's fresh channel is
+-- the whole input package @t ch i@. 'fuse' recovers the step,
+-- @fuse (unfuse s) = s@; the padding is not a factorisation of interest, but
+-- it names the channel slots a step leaves implicit and lets the runner
+-- primitives be stated on 'Channel' and specialised to 'Step' as corollaries.
+unfuse :: (Category arr) => Step t t' ch ch' arr i o -> Channel t t' ch (t ch i) (t ch i) ch' arr i o
+unfuse (Step f) = Channel id f
 
 -- | Build a function-corner lens from a view and an update.
 --
@@ -882,43 +820,43 @@ asVanLaarhoven l p s = (\b -> commit l (s, b)) <$> p (snd (emit l s))
 -- residual; rebuild consumes that residual with the input. The residual is
 -- existential, so factorisations related by sliding an arrow across it have
 -- the same fused arrow.
+--
+-- Its fused step (a witness in the axioma app) is
+--
+-- > Step (tensor focus id .> innerSwap .> tensor rebuild id)
+--
+-- which at the function corner is @\(ch, i) -> let (r, o) = focus ch in
+-- (rebuild (r, i), o)@. The residual is hidden rather than named, which is
+-- the capability this packaging gives up.
 data Optic t ch ch' arr i o
   = forall r. Optic (arr ch (t r o)) (arr (t r i) ch')
 
--- | Bust up an optic into a @Step@: focus on the old channel, swap the output
--- past the input, and rebuild the fresh channel.
---
--- >>> let ob = Optic (\c -> (c, c * 2)) (\(c, i) -> c + i) :: Optic (,) Int Int (->) Int Int
--- >>> case opticAsStep ob of Step f -> f (3, 4 :: Int)
--- (7,6)
-opticAsStep :: (Symmetric t arr, OuterSwap t arr) => Optic t ch ch' arr i o -> Step t t ch ch' arr i o
-opticAsStep (Optic focus rebuild) = Step (tensor focus id .> innerSwap .> tensor rebuild id)
-
 -- | A serial factorisation with an explicit morphism between old and fresh
 -- channels. The output is produced after that navigation.
+--
+-- The fused step (witnessed in the axioma app) composes its three legs and
+-- eliminates the output channel at @Const@:
+--
+-- > Step (pre .> pmap .> post .> constIn)
+--
+-- so the output channel becomes phantom and only the payload survives; that
+-- cut is what stops a @Pro@-built step from iterating as an open channel.
+-- The middle map slides into either body leg: as @commit = pre .> pmap@ with
+-- @emit = post@, or as @commit = pre@ with @emit = pmap .> post@.
 data Pro t ch ch' arr i o = Pro
   { pre :: arr (t ch i) ch,
     pmap :: arr ch ch',
     post :: arr ch' o
   }
 
--- | Bust up a @Pro@ by composing its three legs and eliminating the output channel
--- at @Const@.
---
--- >>> let pb = Pro (\(c, i) -> c + i) (* 10) (+ 1) :: Pro (,) Int Int (->) Int Int
--- >>> case proAsStep pb of Step f -> payload (f (3, 4 :: Int))
--- 71
-proAsStep :: (ConstInject arr) => Pro t ch ch' arr i o -> Step t Const ch ch' arr i o
-proAsStep (Pro a n o) = Step (a .> n .> o .> constIn)
-
 -- | The memoryless @(Const, Const)@ @Channel@ alias: one write leg and one
 -- read leg, with no previous channel entering either operation.
 --
--- A 'Poles' channel over the unit carrier fuses with 'bodyAsStep'; the
+-- A 'Poles' channel over the unit carrier fuses with 'fuse'; the
 -- @Const@ wrappers are removed at the function boundary:
 --
 -- >>> let p = Channel (const ()) (const (Const 42)) :: Poles () (->) () Int
--- >>> case bodyAsStep p of Step f -> payload (f (Const ()))
+-- >>> case fuse p of Step f -> payload (f (Const ()))
 -- 42
 type Poles ch arr i o = Channel Const Const ch ch ch ch arr i o
 
@@ -1001,14 +939,39 @@ foldM = fold
 -- than passing @f@'s final channel; see the module header for the
 -- shared-versus-paired caveat.
 --
+-- This primitive is fused-only: a tape of runs leaves one channel behind, so a
+-- separated body cannot express it (one commit would have to emit an
+-- observation per input). 'seed' and 'seal' each touch one channel slot and do
+-- have body-level forms; this is where the two families meet.
+--
 -- >>> let inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
 -- >>> case tape inc of Step f -> f (0, [1,2,3 :: Int])
 -- (6,[1,3,6])
 tape :: (Traversable f) => Step (,) (,) ch ch (->) i o -> Step (,) (,) ch ch (->) (f i) (f o)
 tape (Step f) = Step (uncurry (mapAccumL (curry f)))
 
--- | Supply a point as the channel: a channel-eliminating seed on the input
--- side. The channel type becomes the tensor unit, @()@ for @(,)@.
+-- | Seed a body at its pre-channel: fix the old channel from a point, so
+-- commit no longer takes one. The slot this touches is @prei@; the emitted
+-- channel is untouched.
+--
+-- >>> let body = Channel (\(n, i) -> n + i) (\n -> (n, n)) :: Body (,) (,) Int Int (->) Int Int
+-- >>> case seedChannel 10 body of Channel c _ -> c ((), 5)
+-- 15
+seedChannel :: ch -> Channel (,) t' ch posti preo posto (->) i o -> Channel (,) t' () posti preo posto (->) i o
+seedChannel c0 (Channel c e) = Channel (\((), i) -> c (c0, i)) e
+
+-- | Seal a body's emitted channel at the tensor unit: the one projection that
+-- throws the channel away, and the only place the unit reappears after the
+-- echo change. The slot this touches is @posto@; commit is untouched.
+--
+-- >>> let body = Channel (\(n, i) -> n + i) (\n -> (n, n)) :: Body (,) (,) Int Int (->) Int Int
+-- >>> case sealChannel body of Channel _ e -> e 3
+-- ((),3)
+sealChannel :: Channel t (,) prei posti preo ch (->) i o -> Channel t (,) prei posti preo () (->) i o
+sealChannel (Channel c e) = Channel c (\p -> let (_, o) = e p in ((), o))
+
+-- | The 'Step' corollary of 'seedChannel': supply a point as the channel on the
+-- input side, so the channel type becomes the tensor unit, @()@ for @(,)@.
 --
 -- Apply it to a 'seal'-closed tape with function application,
 -- @seed c0 (seal (tape step))@, not 'Category' composition, which is
@@ -1018,58 +981,12 @@ tape (Step f) = Step (uncurry (mapAccumL (curry f)))
 -- >>> case seed 10 inc of Step f -> f ((), 5)
 -- (15,15)
 seed :: ch -> Step (,) (,) ch ch' (->) i o -> Step (,) (,) () ch' (->) i o
-seed c (Step f) = Step (\((), i) -> f (c, i))
+seed c0 = fuse . seedChannel c0 . unfuse
 
--- | Seal the emitted channel at the tensor unit: the one projection that
--- throws the channel away, and the only place the unit reappears after the
--- echo change. The channel type becomes @()@.
+-- | The 'Step' corollary of 'sealChannel': the channel type becomes @()@.
 --
 -- >>> let inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
 -- >>> case seal inc of Step f -> f (3, 4)
 -- ((),7)
 seal :: Step (,) (,) ch ch' (->) i o -> Step (,) (,) ch () (->) i o
-seal (Step f) = Step (\p -> ((), snd (f p)))
-
--- * Closed runner helpers
-
--- Plain fused transition of a 'Moore' channel, observing the post-commit
--- channel. Internal to the closed helper steps.
-mooreStep :: Moore (,) ch (->) i o -> Step (,) (,) ch ch (->) i o
-mooreStep (Channel c e) = Step (\(ch, i) -> let ch' = c (ch, i) in (ch', snd (e ch')))
-
--- | 'scanM' as a closed @Step@ over lists:
--- @Step (,) (,) () () (->) [i] [o]@, the trivial closed channel.
---
--- Built from the primitives as @seed c0 (seal (tape (mooreStep m)))@ with
--- the initial observation of the seed placed before the post-commit
--- observations, so this agrees with 'scanM'. The seed is observed even on
--- empty input.
---
--- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
--- >>> case scanAsStep 0 sumM of Step f -> f ((), [1,2,3])
--- ((),[0,1,3,6])
--- >>> case scanAsStep 0 sumM of Step f -> f ((), [])
--- ((),[0])
-scanAsStep :: ch -> Moore (,) ch (->) i o -> Step (,) (,) () () (->) [i] [o]
-scanAsStep c0 m@(Channel _ e) =
-  Step (\((), is) -> let ((), os) = runTape ((), is) in ((), observe c0 : os))
-  where
-    observe = snd . e
-    Step runTape = seed c0 (seal (tape (mooreStep m)))
-
--- | 'foldM' as a closed @Step@ over lists:
--- @Step (,) (,) () () (->) [i] o@, the trivial closed channel.
---
--- Runs through the same strict @foldl'@ commit path as 'fold'/'foldM' and
--- adds the single final emit: empty input observes the seed, and non-empty
--- input observes the final commit-produced channel. Each intermediate commit
--- is forced to weak-head normal form, so a bottoming intermediate commit is
--- raised here too and finite input is required, matching 'foldM'.
---
--- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
--- >>> case foldAsStep 0 sumM of Step f -> f ((), [1,2,3])
--- ((),6)
--- >>> case foldAsStep 0 sumM of Step f -> f ((), [])
--- ((),0)
-foldAsStep :: ch -> Moore (,) ch (->) i o -> Step (,) (,) () () (->) [i] o
-foldAsStep c0 m = Step (\((), is) -> ((), fold c0 m is))
+seal = fuse . sealChannel . unfuse

@@ -6,7 +6,7 @@ module Main (main) where
 
 import Circuit.Bimonoid (Copy (..), Dagger (..), Discard (..), Merge (..), Zero (..), dagger)
 import Circuit.Category (id, (.), (.>))
-import Circuit.Channel (Channel (..), Moore, Step (..), fold, foldM, scan, scanM, stepAsKnot)
+import Circuit.Channel (Channel (..), Moore, Step (..), fold, foldM, scan, scanM)
 import Circuit.Hyper (Hyper, HyperA (..), encode, observe, runHyper)
 import Circuit.Net (Net, copyNet, melt, mergeNet, parNet)
 import Circuit.Shared (Pick (..), Schedule (..), Shared (..))
@@ -32,12 +32,11 @@ assertEqual name actual expected
 main :: IO ()
 main = do
   let -- readme: A first machine
-      counter = Channel (uncurry (+)) (\n -> ((), n)) :: Moore (,) Int (->) Int Int
+      counter = Channel (uncurry (+)) (\n -> (n, n)) :: Moore (,) Int (->) Int Int
       -- readme: One window, two kinds of run
       win :: ([Int], Int) -> ([Int], [Int])
       win (ns, i) = (i : ns, take 3 (i : ns))
-      window = Channel (\(ns, i) -> i : ns) (\ns -> ((), take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
-      windowStep = Step (\(ns, i) -> (i : ns, take 3 (i : ns))) :: Step (,) (,) [Int] [Int] (->) Int [Int]
+      window = Channel (\(ns, i) -> i : ns) (\ns -> (ns, take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
       -- SKILL: hidden feedback
       knot = Knot (\ ~(ns, ()) -> (0 : ns, take 3 ns)) :: Knot (,) (->) () [Int]
       -- readme/SKILL: encode/observe bridge
@@ -64,7 +63,7 @@ main = do
     (scanM [] window [1, 2, 3, 4])
     [[], [1], [2, 1], [3, 2, 1], [4, 3, 2]]
   assertEqual "readme window trace" (trace win 7) [7, 7, 7]
-  assertEqual "readme stepAsKnot loop" (run (stepAsKnot windowStep) 7) [7, 7, 7]
+  assertEqual "readme window knot" (run (Knot win) 7) [7, 7, 7]
   assertEqual "readme braid" (braid (3, 4) :: (Int, Int)) (4, 3)
   assertEqual "readme outerSwap" (outerSwap (1, (2, 3)) :: (Int, (Int, Int))) (2, (1, 3))
   assertEqual

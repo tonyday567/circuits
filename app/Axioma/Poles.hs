@@ -7,26 +7,26 @@ where
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert, assertIO)
 import Circuit.Category (K (..), runK)
-import Circuit.Channel (Channel (..), Poles, Step (..), bodyAsStep)
+import Circuit.Channel (Channel (..), Poles, Step (..), fuse)
 import Circuit.Tensor (Const (..))
 import Control.Monad (void)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 
 polesAxioms :: [Axiom]
 polesAxioms =
-  [ assert "bodyAsStep writes and then reads at the Const corner" $
+  [ assert "fuse writes and then reads at the Const corner" $
       let p :: Poles () (->) Int Int
           p = Channel (const ()) (const (Const 42))
-       in case bodyAsStep p of
+       in case fuse p of
             Step f -> f (Const 7) == Const 42,
-    assertIO "bodyAsStep runs the write effect before the read" $ do
+    assertIO "fuse runs the write effect before the read" $ do
       ref <- newIORef (0 :: Int)
       let p :: Poles () (K IO) Int Int
           p =
             Channel
               (K (\(Const x) -> void (modifyIORef' ref (+ x))))
               (K (\() -> pure (Const 42)))
-      r <- case bodyAsStep p of
+      r <- case fuse p of
         Step f -> runK f (Const 5)
       residual <- readIORef ref
       pure (r == Const 42 && residual == 5)

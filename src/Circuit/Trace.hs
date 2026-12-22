@@ -179,8 +179,8 @@ data Knot (t :: Type -> Type -> Type) arr a b where
   Arr :: arr a b -> Knot t arr a b
   -- | Tie a feedback loop. The tensor @t@ carries the hidden channel @s@.
   -- The diagonal channel of a fused 'Circuit.Channel.Step' body is hidden
-  -- here by 'Circuit.Channel.stepAsKnot'; an outside runner cannot seed or
-  -- observe that existentially hidden channel directly.
+  -- here by the axioma app's local conversion; an outside runner cannot seed
+  -- or observe that existentially hidden channel directly.
   Knot :: arr (t s a) (t s b) -> Knot t arr a b
 
 -- $examples

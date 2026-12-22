@@ -51,15 +51,21 @@ tensor structure, and channel-based machines.
 *Machines and public interfaces*
 
 - `Circuit.Channel` consolidates `Channel`, `Step`, `Body`, `Lens`, `Optic`,
-  `Pro`, `Mealy`, `Moore`, and memoryless `Poles`, with step conversions and
-  `scan` / `fold` / `scanM` / `foldM`. Initial channels belong to runners or
-  upstream channels; empty scans emit the initial observation.
-- `Circuit.Channel` exports `stepAsKnot` (`Step` to `Knot`, total and lossless
-  at the body level) and documents the open two-lane channel body, the
-  separated/fused capability split, and the secondary State/Store/internal-hom
-  and currying views. `circuits-axioma -- machine` adds non-boolean
-  fused/separated, old/fresh observation, productive/unproductive feedback,
-  Step/Knot trace, and effectful `K IO` witnesses.
+  `Pro`, `Moore`, and memoryless `Poles`, with `scan` / `fold` / `scanM` /
+  `foldM`. Initial channels belong to runners or upstream channels; empty
+  scans emit the initial observation.
+- `Circuit.Channel` exports one conversion, `fuse` (`Body` to `Step`,
+  `emit . commit`), and documents it as forgetful: a step need not factor as a
+  body and a body that does may factor many ways. `glue`'s square,
+  `fuse (glue b1 b2) = fuse b1 .> fuse b2`, is Haddock theory. The other
+  corners (`lensAsStep`, `opticAsStep`, `proAsStep`, `stepAsKnot`), the lane
+  swap, and the closed `scanM`/`foldM` steps moved into the axioma app as
+  local witnesses; `Mealy` is gone as an alias (a fused `Step` at `(,)` is a
+  Mealy machine) and the doc says so. `seedChannel` / `sealChannel` state the
+  runner primitives on `Channel` at the `prei` and `posto` slots, with `seed` /
+  `seal` as their `Step` corollaries. `circuits-axioma -- machine` witnesses
+  non-boolean fused/separated, old/fresh observation, productive/unproductive
+  feedback, Step/Knot trace, and effectful `K IO` behaviour.
 - `Circuit.Category` gains the interface objects `Uniform i o` (positions
   `o`, directions `i`), `Pos` / `Dir`, and the Day-× `Dirichlet` product
   `Dirichlet (Uniform i o) (Uniform j p) = Uniform (i, j) (o, p)`; the
