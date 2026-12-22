@@ -10,7 +10,7 @@ import Axioma.Enum (allBoolFns)
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, assert, assertIO)
 import Circuit.Category (K (..), runK, (.>))
-import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Pro (..), Step (..), bodyAsStep, dropCh, foldAsStep, foldM, glue, lens, lensAsStep, opticAsStep, proAsStep, scanAsStep, scanM, scanM_, seed, stepAsKnot, swapLanes, tape)
+import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Pro (..), Step (..), applyLens, bodyAsStep, foldAsStep, foldM, glue, lens, lensAsStep, opticAsStep, proAsStep, scanAsStep, scanM, scanM_, seal, seed, stepAsKnot, swapLanes, tape)
 import Circuit.Syntax (run)
 import Circuit.Tensor (Const (..), payload)
 import Circuit.Traced (trace)
@@ -116,7 +116,7 @@ repeatedEmission = do
       pure (first == Const 30 && second == Const 40 && commitCount == 0)
 
 sumMachine :: Moore (,) Int (->) Int Int
-sumMachine = Channel (uncurry (+)) ((),)
+sumMachine = Channel (uncurry (+)) (\c -> (c, c))
 
 sumScanM :: Bool
 sumScanM = scanM 0 sumMachine [1, 2, 3] == [0, 1, 3, 6]
@@ -125,7 +125,7 @@ countingMachine :: Moore (,) (Int, Int) (->) Int (Int, Int)
 countingMachine =
   Channel
     (\((count, total), input) -> (count + 1, total + input))
-    (\channel -> ((), channel))
+    (\channel -> (channel, channel))
 
 seededCommitScan :: Bool
 seededCommitScan =
@@ -133,7 +133,7 @@ seededCommitScan =
     == [(0, 0), (1, 1), (2, 3), (3, 6)]
 
 carryMachine :: Moore (,) Int (->) Int Int
-carryMachine = Channel (uncurry (+)) (\channel -> ((), channel * 10))
+carryMachine = Channel (uncurry (+)) (\channel -> (channel, channel * 10))
 
 carryScanM :: Bool
 carryScanM = scanM 0 carryMachine [1, 2, 3] == [0, 10, 30, 60]
@@ -142,19 +142,19 @@ carryFoldM :: Bool
 carryFoldM = foldM 0 carryMachine [1, 2, 3] == 60
 
 emptyMachine :: Moore (,) Int (->) Int Int
-emptyMachine = Channel (error "scanM ran commit on empty input") ((),)
+emptyMachine = Channel (error "scanM ran commit on empty input") (\c -> (c, c))
 
 emptyScanM :: Bool
 emptyScanM = scanM 0 emptyMachine [] == [0]
 
 emptyFoldMachine :: Moore (,) Int (->) Int Int
-emptyFoldMachine = Channel (error "foldM ran commit on empty input") ((),)
+emptyFoldMachine = Channel (error "foldM ran commit on empty input") (\c -> (c, c))
 
 emptyFoldM :: Bool
 emptyFoldM = foldM 0 emptyFoldMachine [] == 0
 
 identityMachine :: Moore (,) s (->) s s
-identityMachine = Channel snd ((),)
+identityMachine = Channel snd (\c -> (c, c))
 
 runIdentityMachine :: s -> [s] -> [s]
 runIdentityMachine c0 = scanM c0 identityMachine
@@ -166,7 +166,7 @@ identityScanM = do
   pure (result == Just True)
 
 delayMachine :: Moore (,) (s, s) (->) s s
-delayMachine = Channel (\((_, previous), input) -> (previous, input)) (\channel -> ((), fst channel))
+delayMachine = Channel (\((_, previous), input) -> (previous, input)) (\channel -> (channel, fst channel))
 
 directDelayScan :: Bool
 directDelayScan = scanM (1 :: Int, 1) delayMachine [0, 1, 2] == [1, 1, 0, 1]
@@ -183,7 +183,7 @@ composeMachine (Channel commit2 emit2) (Channel commit1 emit1) =
             channel2' = commit2 (channel2, middle)
          in (channel1', channel2')
     )
-    (emit2 . snd)
+    (\(channel1, channel2) -> ((channel1, channel2), snd (emit2 channel2)))
 
 composedDelayScan :: Bool
 composedDelayScan =
@@ -197,7 +197,7 @@ lazyFoldRun = foldM (error "foldM forced the seed") lazyMachine [0, 1] == "done"
     lazyMachine =
       Channel
         (\(_, _) -> ())
-        (const ((), "done")) ::
+        (\c -> (c, "done")) ::
         Moore (,) () (->) Int String
 
 scanFoldAgreement :: Bool
@@ -237,14 +237,14 @@ runClosed :: Step (,) (,) () () (->) a b -> a -> b
 runClosed (Step f) a = snd (f ((), a))
 
 tapeOutputs :: ch -> [i] -> Step (,) (,) ch ch (->) i o -> [o]
-tapeOutputs c xs step = case seed c (dropCh (tape step)) of
+tapeOutputs c xs step = case seed c (seal (tape step)) of
   Step f -> let ((), os) = f ((), xs) in os
 
 sharedTapeStep, readTapeStep :: Step (,) (,) Int Int (->) Int Int
 sharedTapeStep = Step (\(_, i) -> (i, i))
 readTapeStep = Step (\(s, _) -> (s, s))
 
--- | tape, seed, and dropCh apply to a channel and eliminate it at the unit.
+-- | tape, seed, and seal apply to a channel and eliminate it at the unit.
 runnerPrimitives :: Bool
 runnerPrimitives =
   taped == (6, [1, 3, 6])
@@ -255,7 +255,26 @@ runnerPrimitives =
     Step tapeFn = tape inc :: Step (,) (,) Int Int (->) [Int] [Int]
     taped = tapeFn (0, [1, 2, 3 :: Int])
     seeded = case seed 10 inc of Step f -> f ((), 5)
-    dropped = case dropCh inc of Step f -> f (3, 4)
+    dropped = case seal inc of Step f -> f (3, 4)
+
+-- * Echo witnesses
+
+-- | A 'Moore' at @(,)@ and the diagonal 'Lens' are the same type, so a Moore
+-- machine is a lens whose view is the channel it holds.
+asLens :: Moore (,) Int (->) Int Int -> Lens Int Int (->) Int Int
+asLens = id
+
+mooreIsLens :: Bool
+mooreIsLens =
+  let (view3, put) = applyLens (asLens sumMachine) 3
+   in view3 == 3 && put 4 == 7 && put (-1) == 2
+
+-- | 'seal' is the one projection back to the unit: sealing an echoing step
+-- gives the older @()@-emitting form and keeps the output.
+sealEcho :: Bool
+sealEcho =
+  case seal (Step (\(c, i) -> (c + i, c * 2)) :: Step (,) (,) Int Int (->) Int Int) of
+    Step f -> f (3, 4) == ((), 6)
 
 -- | scanAsStep and foldAsStep are the closed Step (,) (,) () () forms of
 -- scanM and foldM, including the seed observation and empty-input cases.
@@ -279,7 +298,7 @@ bottomingMachine =
           then 7
           else error "intermediate commit demanded"
     )
-    (\ch -> ((), ch))
+    (\ch -> (ch, ch))
 
 -- | Both foldM and the closed foldAsStep raise on the bottoming intermediate
 -- commit instead of returning the final observation @7@ from a later commit
@@ -529,7 +548,9 @@ machineAxioms =
     assert "foldM does not force a seed its commits ignore" lazyFoldRun,
     assert "scanM restores a direct delay channel" directDelayScan,
     assert "scanM restores delay1 1 . delay1 2 as [1,1,2,0]" composedDelayScan,
-    assert "tape, seed, and dropCh act on the channel and eliminate it at the unit" runnerPrimitives,
+    assert "tape, seed, and seal act on the channel and eliminate it at the unit" runnerPrimitives,
+    assert "Moore at (,) is the diagonal Lens: applyLens views the channel it holds" mooreIsLens,
+    assert "seal projects an echoing step back to the unit and keeps its output" sealEcho,
     assert "scanAsStep and foldAsStep agree with scanM and foldM (including empty input)" closedRunnerAgreement,
     assertIO "foldM and foldAsStep raise on a demanded bottoming intermediate commit" bottomingFoldCheck,
     assert "allBoolFns handles negative-based and singleton enums plus Int8 boundaries lazily" enumerationBoundaryOk,

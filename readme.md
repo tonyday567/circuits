@@ -242,12 +242,15 @@ Core representations:
   produces the fresh channel that emit consumes and returns; `bodyAsStep =
   emit . commit`, and `glue` assembles two bodies through that shared boundary.
 - `Lens` (`Circuit.Channel`) — the off-diagonal `Channel` alias: `update ::
-  (ch, i) -> ch'` and `view :: ch -> ((), o)`. `lens`, `uniformLens`,
-  `applyLens`, and `composeLens` are the function-corner helpers; `lensAsStep`
-  fans out to read the old channel.
+  (ch, i) -> ch'` and echo `emit :: ch -> (ch, o)` with `view = snd . emit`.
+  `lens`, `uniformLens`, `applyLens`, `composeLens`, `idLens` and
+  `asVanLaarhoven` are the function-corner helpers; `lensAsStep` fans out to
+  read the old channel.
 - `Moore` (`Circuit.Channel`) — the recurrent separated alias
-  `Channel t (,) ch ch ch () arr i o`: commit is `(ch, i) -> ch`, emit
-  observes `ch` alone, and `scan`/`fold` run it. `Poles` is the memoryless
+  `Channel t (,) ch ch ch ch arr i o`: commit is `(ch, i) -> ch`, emit echoes
+  `ch` beside the observation (so `Moore (,) ch = Lens ch ch`), and
+  `scan`/`fold` run it. `seal` is the one projection back to the unit.
+  `Poles` is the memoryless
   `(Const, Const)` channel alias (one write leg and one read leg).
 - `Optic` / `Pro` (`Circuit.Channel`) — two factorisations of a `Step`:
   `Optic` hides an existential residual `r` (`focus` produces `(r, o)`,

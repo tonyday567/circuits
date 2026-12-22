@@ -71,9 +71,12 @@ It does not impose an order between them. The important packagings are:
   and returned by `emit`; `bodyAsStep` composes the legs, so output observes the
   fresh channel.
 - `Lens` is the off-diagonal channel alias: `update :: (ch, i) -> ch'` and
-  `view :: ch -> ((), o)`; `lensAsStep` observes the old channel.
-- `Moore` is the recurrent separated alias (one channel lane, bare output);
-  `Mealy` is the fused `Step` alias; `Poles` is the memoryless corner.
+  echo `emit :: ch -> (ch, o)` (`view = snd . emit`); `lensAsStep` observes the
+  old channel, `idLens`/`composeLens` form a category on pairs, and
+  `asVanLaarhoven` bridges to a standard van Laarhoven lens.
+- `Moore` is the recurrent separated alias: emit echoes the channel beside the
+  observation, so `Moore (,) ch = Lens ch ch` and `seal` projects back to the
+  unit; `Mealy` is the fused `Step` alias; `Poles` is the memoryless corner.
 - `glue` joins two bodies through their shared `emit .> commit` boundary. It is
   assembly, not `Category` composition; `bodyAsStep` is the fusion back to one
   `Step`.

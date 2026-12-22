@@ -815,7 +815,7 @@ tailLoopAgreementOk =
 -- writes the seeded scanl discipline.
 tapeLoopAgreementOk :: Bool
 tapeLoopAgreementOk =
-  let sumMachine = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+  let sumMachine = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
       direct seed (Channel c e) inputs =
         snd (e seed) : go seed inputs
         where

@@ -1,4 +1,5 @@
 {-# LANGUAGE ExistentialQuantification #-}
+{-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
 -- | Channels: open two-lane morphisms, unfused and fused.
@@ -42,25 +43,28 @@
 --
 -- The factorisations name a lane and trade capability:
 --
--- * 'Body' names the diagonal lane, @Channel t t' old new new new arr i o@:
---   commit produces the fresh channel that emit reads. Gain: one open
---   transition with a reusable state. Loss: the fresh channel type couples
---   commit's output, emit's input, and emit's emitted channel. @Body@ is a
---   public @Channel@ alias, so its exposed @commit@ and @emit@ legs can still
---   be called independently; it is those channel positions that are coupled,
---   not the leg functions.
--- * 'Lens' names the off-diagonal lane, @Channel (,) (,) ch ch' ch () arr i o@:
---   update produces @ch'@ from @(ch, i)@ while the view observes the old @ch@
---   and eliminates the emitted channel at @()@. Gain: a get/put pair on the
---   old state, with the function-corner helpers 'lens', 'uniformLens',
---   'applyLens', and 'composeLens'. Loss: the view cannot see the fresh
---   channel or the next input.
+-- * 'Body' names the diagonal lane, @Channel t t' ch ch' ch' ch' arr i o@:
+--   commit produces the fresh channel that emit reads and echoes. Gain: one
+--   open transition with a reusable state. Loss: the fresh channel type
+--   couples commit's output, emit's input, and emit's emitted channel. @Body@
+--   is a public @Channel@ alias, so its exposed @commit@ and @emit@ legs can
+--   still be called independently; it is those channel positions that are
+--   coupled, not the leg functions.
+-- * 'Lens' names the off-diagonal lane, @Channel (,) (,) ch ch' ch ch arr i o@:
+--   update produces @ch'@ from @(ch, i)@ while the view observes the old @ch@,
+--   which emit echoes beside the observation. Gain: a get/put pair on the old
+--   state, with the function-corner helpers 'lens', 'uniformLens',
+--   'applyLens', 'composeLens', 'idLens' and the van Laarhoven bridge
+--   'asVanLaarhoven'. Loss: the view cannot see the fresh channel or the next
+--   input.
 -- * 'Moore' names the recurrent diagonal lane,
---   @Channel t (,) ch ch ch () arr i o@: output depends on the current
---   channel alone, and commit and emit legs stay separate. 'Mealy' is the
---   fused @Step@ machine alias; 'Poles' is the memoryless @(Const, Const)@
---   @Channel@ alias. Gain: separated legs and a recurrent channel; loss: the
---   output cannot depend on the input as it can in a 'Mealy' step.
+--   @Channel t (,) ch ch ch ch arr i o@: output depends on the current
+--   channel alone, and commit and emit legs stay separate. Emit echoes, so
+--   @λ = snd . emit@ and 'Moore' at @(,)@ is exactly 'Lens' at @ch ch@.
+--   'Mealy' is the fused @Step@ machine alias; 'Poles' is the memoryless
+--   @(Const, Const)@ @Channel@ alias. Gain: separated legs and a recurrent
+--   channel; loss: the output cannot depend on the input as it can in a
+--   'Mealy' step.
 -- * @Optic@ names an existential residual lane: focus produces the output and
 --   a residual @r@, and rebuild consumes that residual with the input. Gain:
 --   factorisations related by sliding an arrow across the residual have the
@@ -92,10 +96,10 @@
 --
 -- Runners supply different semantics for the same body. The runner primitives
 -- are channel maps and eliminators: 'tape' maps a step over a traversable tape
--- threading the channel, 'seed' supplies a point as the channel, 'dropCh'
--- drops the final channel, and 'Circuit.Traced.trace' eliminates a hidden
+-- threading the channel, 'seed' supplies a point as the channel, 'seal' drops
+-- the final channel, and 'Circuit.Traced.trace' eliminates a hidden
 -- channel as feedback. A closed runner is the application
--- @seed c0 (dropCh (tape step))@, not 'Category' composition of @Step@ (whose
+-- @seed c0 (seal (tape step))@, not 'Category' composition of @Step@ (whose
 -- instance composes only diagonal steps with one shared channel). Every
 -- runner lands in the trivial closed channel @Step (,) (,) () ()@, where
 -- @Unit (,) = ()@ and @Unit Either = Void@: the channel has left the type.
@@ -156,6 +160,9 @@ module Circuit.Channel
     uniformLens,
     applyLens,
     composeLens,
+    idLens,
+    VLens,
+    asVanLaarhoven,
 
     -- * Memoryless channels
     Poles,
@@ -170,7 +177,7 @@ module Circuit.Channel
     -- * Runner primitives
     tape,
     seed,
-    dropCh,
+    seal,
 
     -- * Closed runner helpers
     scanAsStep,
@@ -181,7 +188,7 @@ module Circuit.Channel
   )
 where
 
-import Circuit.Bimonoid (Copy (..))
+import Circuit.Bimonoid (Copy (..), Discard (..))
 import Circuit.Category (Category (..), (.>))
 import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), Unital (..), innerSwap, unitl)
 import Circuit.Trace (Knot (..))
@@ -348,35 +355,39 @@ import Prelude hiding (id, init, (.))
 --
 -- Call this off-diagonal channel a lens:
 --
--- > Lens ch ch' i o = Channel (,) (,) ch ch' ch () (->) i o
+-- > Lens ch ch' i o = Channel (,) (,) ch ch' ch ch (->) i o
 --
--- Its legs are an update and a view:
+-- Its legs are an update and an echo:
 --
 -- > update :: (ch, i) -> ch'
--- > view   :: ch -> ((), o)
+-- > emit   :: ch -> (ch, o)
+-- > view   = snd . emit
 --
--- Suppressing the unit in @view@, currying the update, swapping the pair, and
--- fanning out the shared @ch@ give the 'Circuit.Category.Store' coalgebra presentation:
+-- The echo carries the channel it read, so the fused step keeps both the
+-- fresh channel and the observation, and 'seal' is the only projection back
+-- to the unit. Currying the update, swapping the pair, and fanning out the
+-- shared @ch@ give the 'Circuit.Category.Store' coalgebra presentation
+-- without suppressing anything:
 --
--- > ((ch, i) -> ch', ch -> o)
--- >   ≅ (ch -> i -> ch', ch -> o)
--- >   ≅ (ch -> o, ch -> i -> ch')
--- >   ≅ ch -> (o, i -> ch')
--- >   = ch -> Store o i ch'
+-- > ((ch, i) -> ch', ch -> (ch, o))
+-- >   ≅ (ch -> i -> ch', ch -> (ch, o))
+-- >   ≅ (ch -> (ch, o), ch -> i -> ch')
+-- >   ≅ ch -> ((ch, o), i -> ch')
 --
--- Thus @o@ is the held position and @i@ is the domain of the update function.
--- This equation means a Lens is a Store coalgebra: the old channel holds the
--- position @o@, and the update is an @i@-indexed function producing the
--- replacement channel.
+-- Thus @o@ is the held view and @i@ is the domain of the update function.
+-- This equation means a Lens is a Store-shaped coalgebra: the old channel
+-- holds the position and the view together, and the update is an
+-- @i@-indexed function producing the replacement channel.
 --
 -- A lens runner uses both legs on the same old channel:
 --
--- > lensAsStep = update △ (view . fst)
+-- > lensAsStep = update △ (snd . emit)
 --
 -- Here @△@ is fanout: @(f △ g) x = (f x, g x)@. Both functions receive the
--- same input. In this case @fst@ supplies the old @ch@ to @view@, while
--- @update@ also receives @i@. Modulo the emit unit, the result is @(ch', o)@.
--- This equation means both legs read the same old channel; @view@ ignores the
+-- same input. In this case @fst@ supplies the old @ch@ to @emit@, while
+-- @update@ also receives @i@. The result is @(ch', o)@; the echoed channel is
+-- discarded, which in the generic spelling is one 'discard'.
+-- This equation means both legs read the same old channel; @emit@ ignores the
 -- input, @update@ consumes it, and fanout pairs the new channel with the
 -- old-channel view.
 --
@@ -584,7 +595,7 @@ import Prelude hiding (id, init, (.))
 -- The counter as a Moore machine: commit adds input to the channel, emit
 -- reads it, and the seed belongs to the runner:
 --
--- >>> let counter = Channel (\(n, i) -> n + i) (\n -> ((), n)) :: Moore (,) Int (->) Int Int
+-- >>> let counter = Channel (\(n, i) -> n + i) (\n -> (n, n)) :: Moore (,) Int (->) Int Int
 -- >>> scanM 0 counter [1,1,1]
 -- [0,1,2,3]
 -- >>> foldM 0 counter [1,1,1]
@@ -604,7 +615,7 @@ import Prelude hiding (id, init, (.))
 --
 -- As a visible-channel Moore machine over a tape, run by 'scanM':
 --
--- >>> let m = Channel (\(ns, i) -> i : ns) (\ns -> ((), take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
+-- >>> let m = Channel (\(ns, i) -> i : ns) (\ns -> (ns, take 3 ns)) :: Moore (,) [Int] (->) Int [Int]
 -- >>> scanM [] m [1,2,3,4]
 -- [[],[1],[2,1],[3,2,1],[4,3,2]]
 --
@@ -684,12 +695,22 @@ data Channel t t' prei posti preo posto arr i o = Channel
 type Body t t' old new arr i o = Channel t t' old new new new arr i o
 
 -- | The off-diagonal @Channel@ alias whose update produces @ch'@ while its
--- view observes the old @ch@ and eliminates the emitted channel at @()@. Hosts
--- the function-corner lens helpers 'lens', 'uniformLens', 'applyLens', and
--- 'composeLens'.
+-- emit echoes the old @ch@ beside the view:
 --
--- At the value level, @Channel update view@ is the natural construction.
-type Lens ch ch' arr i o = Channel (,) (,) ch ch' ch () arr i o
+-- @
+-- update :: (ch, i) -> ch'
+-- emit   :: ch -> (ch, o)
+-- view   = snd . emit
+-- @
+--
+-- Hosts the function-corner lens helpers 'lens', 'uniformLens', 'applyLens',
+-- 'composeLens', 'idLens', and the van Laarhoven bridge 'asVanLaarhoven'.
+-- The echo is the lawful Store reading: an emit that pinned the channel to
+-- @()@ would lose the position it read, and 'seal' is the one place the unit
+-- comes back.
+--
+-- At the value level, @Channel update emit@ is the natural construction.
+type Lens ch ch' arr i o = Channel (,) (,) ch ch' ch ch arr i o
 
 -- | The fused @Step@ machine alias: one transition whose output may depend on
 -- both channel and input (Mealy). At the pair/function corner this is
@@ -699,19 +720,22 @@ type Lens ch ch' arr i o = Channel (,) (,) ch ch' ch () arr i o
 type Mealy t t' ch ch' arr i o = Step t t' ch ch' arr i o
 
 -- | The recurrent separated @Channel@ alias for a generalised Moore machine:
--- @Channel t (,) ch ch ch () arr i o@. At the pair/function corner, 'commit'
+-- @Channel t (,) ch ch ch ch arr i o@. At the pair/function corner, 'commit'
 -- and 'emit' are:
 --
 -- @
--- δ :: (ch, i) -> ch
--- λ :: ch -> o
+-- δ  :: (ch, i) -> ch
+-- ε  :: ch -> (ch, o)
+-- λ  = snd . ε
 -- @
 --
--- modulo the emit unit. Output depends on the current channel alone, as in a
--- Moore machine (Moore, 1956), rather than on channel and input together as
--- in a 'Mealy'. The initial channel belongs to the runner or an upstream
--- channel; no finiteness restriction is imposed.
-type Moore t ch arr i o = Channel t (,) ch ch ch () arr i o
+-- Emit echoes the channel it read, so 'Moore' at @(,)@ is exactly 'Lens' at
+-- @ch ch@, and 'seal' recovers the older @()@-emitting routing. Output depends
+-- on the current channel alone, as in a Moore machine (Moore, 1956), rather
+-- than on channel and input together as in a 'Mealy'. The initial channel
+-- belongs to the runner or an upstream channel; no finiteness restriction is
+-- imposed.
+type Moore t ch arr i o = Channel t (,) ch ch ch ch arr i o
 
 -- | The factorisation conversions ('stepAsKnot', 'bodyAsStep', 'lensAsStep',
 -- 'opticAsStep', 'proAsStep') are deliberately five explicit one-liners
@@ -754,40 +778,45 @@ glue :: (Category arr) => Body t t' old middle arr a b -> Body t' t'' middle new
 glue (Channel c e) (Channel c' e') =
   Channel (c .> e .> c') e'
 
--- | Bust up a lens into a @Step@ by fanout. Update and view both receive the
--- old channel; their results are paired, preserving @ch'@ in the Step.
+-- | Bust up a lens into a @Step@ by fanout. Update and echo both receive the
+-- old channel; the update output is paired with the viewed @o@, so the fused
+-- step keeps @ch'@ and discards the echoed channel.
 --
--- >>> let l = Channel (\(c, i) -> c + i) (\c -> ((), c * 2)) :: Lens Int Int (->) Int Int
+-- >>> let l = Channel (\(c, i) -> c + i) (\c -> (c, c * 2)) :: Lens Int Int (->) Int Int
 -- >>> case lensAsStep l of Step f -> f (3, 4 :: Int)
 -- (7,6)
-lensAsStep :: (Symmetric (,) arr, OuterSwap (,) arr, Copy (,) arr ch) => Lens ch ch' arr i o -> Step (,) (,) ch ch' arr i o
+lensAsStep ::
+  forall arr ch ch' i o.
+  (Symmetric (,) arr, OuterSwap (,) arr, Copy (,) arr ch, Discard (,) arr ch) =>
+  Lens ch ch' arr i o ->
+  Step (,) (,) ch ch' arr i o
 lensAsStep (Channel update view) =
   Step
     ( tensor (copy .> tensor id view) id
         .> innerSwap
         .> tensor update id
-        .> tensor id unitl
+        .> tensor id (tensor (discard @(,) :: arr ch ()) id .> (unitl @(,) :: arr ((), o) o))
     )
 
 -- | Build a function-corner lens from a view and an update.
 --
 -- 'Lens' keeps Channel's order @ch ch' i o@: @Lens s t (->) i o@ is an update
--- @(s, i) -> t@ and a view @s -> ((), o)@. The view reads the held @o@ from
--- the old channel; the update consumes @i@. Compare the old pair lens
--- @Lens s t a b@ = @(get :: s -> a, put :: s -> b -> t)@: here @a = o@,
--- @b = i@, and the legs are ordered @(update, view)@.
+-- @(s, i) -> t@ and an echo @s -> (s, o)@ whose second component is the view.
+-- The view reads the held @o@ from the old channel; the update consumes @i@.
+-- Compare the old pair lens @Lens s t a b@ = @(get :: s -> a, put :: s -> b -> t)@:
+-- here @a = o@, @b = i@, and the legs are ordered @(update, emit)@.
 --
--- The four function-corner lens helpers ('lens', 'uniformLens', 'applyLens',
--- 'composeLens') are live client API (circuits-diagrams, circuits-pca,
--- circuits-sysl). The name @lens@ can collide with an optics library's lens
--- when both are imported unqualified; clients import it explicitly or via an
--- alias.
+-- The function-corner lens helpers ('lens', 'uniformLens', 'applyLens',
+-- 'composeLens', 'idLens', 'asVanLaarhoven') are live client API
+-- (circuits-diagrams, circuits-pca, circuits-sysl). The name @lens@ can collide
+-- with an optics library's lens when both are imported unqualified; clients
+-- import it explicitly or via an alias.
 --
 -- >>> let l = lens even (\n c -> replicate n c) :: Lens Int String (->) Char Bool
 -- >>> case l of Channel u v -> (u (3, 'x'), v 3)
--- ("xxx",((),False))
+-- ("xxx",(3,False))
 lens :: (s -> o) -> (s -> i -> t) -> Lens s t (->) i o
-lens view update = Channel (uncurry update) (\s -> ((), view s))
+lens view update = Channel (uncurry update) (\s -> (s, view s))
 
 -- | The uniform lens: the update ignores the source channel.
 --
@@ -796,9 +825,9 @@ lens view update = Channel (uncurry update) (\s -> ((), view s))
 --
 -- >>> let l = uniformLens show (\c -> [c, c]) :: Lens Int String (->) Char String
 -- >>> case l of Channel u v -> (u (2, 'k'), v 2)
--- ("kk",((),"2"))
+-- ("kk",(2,"2"))
 uniformLens :: (s -> o) -> (i -> t) -> Lens s t (->) i o
-uniformLens view update = Channel (\(_, i) -> update i) (\s -> ((), view s))
+uniformLens view update = Channel (\(_, i) -> update i) (\s -> (s, view s))
 
 -- | Apply a function-corner lens: the view, then the update section.
 --
@@ -810,7 +839,8 @@ applyLens (Channel update view) s = (snd (view s), \i -> update (s, i))
 
 -- | Compose function-corner lenses: @composeLens g f@ runs @f@ then @g@.
 -- The view passes forward through both views; the update threads back
--- through @f@, feeding @g@ the old view of @f@.
+-- through @f@, feeding @g@ the old view of @f@. The result echoes the channel
+-- it read, like either input lens.
 --
 -- >>> let f = lens even (\n c -> replicate n c) :: Lens Int String (->) Char Bool
 -- >>> let g = lens (\b -> if b then (1 :: Integer) else 0) (\b x -> if b || x == 0 then 'T' else 'F') :: Lens Bool Char (->) Double Integer
@@ -820,7 +850,33 @@ composeLens :: Lens a b (->) d c -> Lens s t (->) b a -> Lens s t (->) d c
 composeLens (Channel ug vg) (Channel uf vf) =
   Channel
     (\(s, d) -> uf (s, ug (snd (vf s), d)))
-    (\s -> ((), snd (vg (snd (vf s)))))
+    (\s -> (s, snd (vg (snd (vf s)))))
+
+-- | The identity lens, the unit of 'composeLens'. The objects it fixes are
+-- pairs @(s, t)@: commit is the second projection and emit is its diagonal,
+-- so the view reads @s@ and the update replaces @t@.
+--
+-- >>> let (o, put) = applyLens idLens 7 :: (Int, Int -> Int) in (o, put 9)
+-- (7,9)
+idLens :: Lens s t (->) t s
+idLens = Channel snd (\x -> (x, x))
+
+-- | A standard van Laarhoven lens, the foreign vocabulary for the same
+-- get/put pair. Polymorphic in a base 'Functor' only, so @Const@ and
+-- @Identity@ recover the view and the update.
+type VLens s t a b = forall f. (Functor f) => (a -> f b) -> s -> f t
+
+-- | Present a 'Lens' as a van Laarhoven lens: read the view, run the
+-- continuation, and commit the result against the old channel.
+--
+-- This is the power-equality bridge. 'composeLens' with 'idLens' is our
+-- category on pairs, and the two equations @asVanLaarhoven idLens = id@ and
+-- @asVanLaarhoven (composeLens g f) = asVanLaarhoven f . asVanLaarhoven g@
+-- show that the two spellings carry the same laws, so clients may use the
+-- @lens@ or @optics@ vocabulary on @asVanLaarhoven l@ without circuits taking
+-- the dependency.
+asVanLaarhoven :: Lens s t (->) b a -> VLens s t a b
+asVanLaarhoven l p s = (\b -> commit l (s, b)) <$> p (snd (emit l s))
 
 -- | A residual-mediated factorisation. Focus produces the output and a
 -- residual; rebuild consumes that residual with the input. The residual is
@@ -872,7 +928,7 @@ type Poles ch arr i o = Channel Const Const ch ch ch ch arr i o
 -- observation. A productive @Foldable.foldr@ keeps output incremental on
 -- infinite input.
 --
--- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
 -- >>> scan 0 sumM (1 :| [2,3,4] :: NonEmpty Int)
 -- [0,1,3,6,10]
 -- >>> scan 0 sumM ([] :: [Int])
@@ -881,9 +937,9 @@ type Poles ch arr i o = Channel Const Const ch ch ch ch arr i o
 -- [0,1,3,6]
 scan :: (Foldable f) => ch -> Moore (,) ch (->) i o -> f i -> [o]
 scan ch0 (Channel c e) input =
-  observe ch0 : foldr step (const []) input ch0
+  snd (e ch0) : foldr step (const []) input ch0
   where
-    observe = unitl . e
+    observe = snd . e
     step i k ch =
       let ch' = c (ch, i)
        in observe ch' : k ch'
@@ -893,7 +949,7 @@ scan ch0 (Channel c e) input =
 -- each commit-produced channel to weak-head normal form, so a result requires
 -- finite input.
 --
--- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
 -- >>> fold 0 sumM (1 :| [2,3,4] :: NonEmpty Int)
 -- 10
 -- >>> fold 0 sumM (1 :| [] :: NonEmpty Int)
@@ -902,13 +958,11 @@ scan ch0 (Channel c e) input =
 -- 0
 fold :: (Foldable f) => ch -> Moore (,) ch (->) i o -> f i -> o
 fold ch0 (Channel c e) =
-  observe . foldl' (curry c) ch0
-  where
-    observe = unitl . e
+  (snd . e) . foldl' (curry c) ch0
 
 -- | List-specialised 'scan'.
 --
--- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
 -- >>> scanM 0 sumM [1,2,3,4]
 -- [0,1,3,6,10]
 -- >>> scanM 0 sumM []
@@ -919,7 +973,7 @@ scanM = scan
 -- | Run a list through a Moore machine, observing only post-commit channels.
 -- Empty input produces no observations.
 --
--- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
 -- >>> scanM_ 0 sumM [1,2,3,4]
 -- [1,3,6,10]
 -- >>> scanM_ 0 sumM []
@@ -929,7 +983,7 @@ scanM_ ch0 machine = drop 1 . scanM ch0 machine
 
 -- | List-specialised 'fold'.
 --
--- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
 -- >>> foldM 0 sumM [1,2,3,4]
 -- 10
 -- >>> foldM 0 sumM []
@@ -956,8 +1010,8 @@ tape (Step f) = Step (uncurry (mapAccumL (curry f)))
 -- | Supply a point as the channel: a channel-eliminating seed on the input
 -- side. The channel type becomes the tensor unit, @()@ for @(,)@.
 --
--- Apply it to a 'dropCh'-closed tape with function application,
--- @seed c0 (dropCh (tape step))@, not 'Category' composition, which is
+-- Apply it to a 'seal'-closed tape with function application,
+-- @seed c0 (seal (tape step))@, not 'Category' composition, which is
 -- diagonal-only for @Step@.
 --
 -- >>> let inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
@@ -966,31 +1020,32 @@ tape (Step f) = Step (uncurry (mapAccumL (curry f)))
 seed :: ch -> Step (,) (,) ch ch' (->) i o -> Step (,) (,) () ch' (->) i o
 seed c (Step f) = Step (\((), i) -> f (c, i))
 
--- | Drop the final channel: a unit-eliminating copoint on the output side.
--- The channel type becomes @()@.
+-- | Seal the emitted channel at the tensor unit: the one projection that
+-- throws the channel away, and the only place the unit reappears after the
+-- echo change. The channel type becomes @()@.
 --
 -- >>> let inc = Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int
--- >>> case dropCh inc of Step f -> f (3, 4)
+-- >>> case seal inc of Step f -> f (3, 4)
 -- ((),7)
-dropCh :: Step (,) (,) ch ch' (->) i o -> Step (,) (,) ch () (->) i o
-dropCh (Step f) = Step (\p -> ((), snd (f p)))
+seal :: Step (,) (,) ch ch' (->) i o -> Step (,) (,) ch () (->) i o
+seal (Step f) = Step (\p -> ((), snd (f p)))
 
 -- * Closed runner helpers
 
 -- Plain fused transition of a 'Moore' channel, observing the post-commit
 -- channel. Internal to the closed helper steps.
 mooreStep :: Moore (,) ch (->) i o -> Step (,) (,) ch ch (->) i o
-mooreStep (Channel c e) = Step (\(ch, i) -> let ch' = c (ch, i) in (ch', unitl (e ch')))
+mooreStep (Channel c e) = Step (\(ch, i) -> let ch' = c (ch, i) in (ch', snd (e ch')))
 
 -- | 'scanM' as a closed @Step@ over lists:
 -- @Step (,) (,) () () (->) [i] [o]@, the trivial closed channel.
 --
--- Built from the primitives as @seed c0 (dropCh (tape (mooreStep m)))@ with
+-- Built from the primitives as @seed c0 (seal (tape (mooreStep m)))@ with
 -- the initial observation of the seed placed before the post-commit
 -- observations, so this agrees with 'scanM'. The seed is observed even on
 -- empty input.
 --
--- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
 -- >>> case scanAsStep 0 sumM of Step f -> f ((), [1,2,3])
 -- ((),[0,1,3,6])
 -- >>> case scanAsStep 0 sumM of Step f -> f ((), [])
@@ -999,8 +1054,8 @@ scanAsStep :: ch -> Moore (,) ch (->) i o -> Step (,) (,) () () (->) [i] [o]
 scanAsStep c0 m@(Channel _ e) =
   Step (\((), is) -> let ((), os) = runTape ((), is) in ((), observe c0 : os))
   where
-    observe = unitl . e
-    Step runTape = seed c0 (dropCh (tape (mooreStep m)))
+    observe = snd . e
+    Step runTape = seed c0 (seal (tape (mooreStep m)))
 
 -- | 'foldM' as a closed @Step@ over lists:
 -- @Step (,) (,) () () (->) [i] o@, the trivial closed channel.
@@ -1011,7 +1066,7 @@ scanAsStep c0 m@(Channel _ e) =
 -- is forced to weak-head normal form, so a bottoming intermediate commit is
 -- raised here too and finite input is required, matching 'foldM'.
 --
--- >>> let sumM = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+-- >>> let sumM = Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int
 -- >>> case foldAsStep 0 sumM of Step f -> f ((), [1,2,3])
 -- ((),6)
 -- >>> case foldAsStep 0 sumM of Step f -> f ((), [])

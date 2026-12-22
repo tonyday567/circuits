@@ -8,7 +8,9 @@ where
 
 import Axioma.Run (runAxiomRow)
 import Circuit.Axioma.Test (Axiom, axiom)
-import Circuit.Channel (Channel (..), Lens, Step (..), applyLens, composeLens, lens, lensAsStep, uniformLens)
+import Circuit.Channel (Channel (..), Lens, Step (..), applyLens, asVanLaarhoven, composeLens, idLens, lens, lensAsStep, uniformLens)
+import Data.Functor.Const (Const (..))
+import Data.Functor.Identity (Identity (..))
 import Prelude
 
 -- * Lens laws
@@ -23,9 +25,6 @@ sameLens m n s =
   let (a, putM) = applyLens m s
       (b, putN) = applyLens n s
    in a == b && all (\d -> putM d == putN d) [-2, 0, 3]
-
-idLens :: Lens Int Int (->) Int Int
-idLens = lens id (\_ b -> b)
 
 lensRightIdentity :: Int -> Bool
 lensRightIdentity = sameLens (composeLens f idLens) f
@@ -78,7 +77,7 @@ witnessF :: Lens Int String (->) Char Bool
 witnessF = lens viewF updateF
 
 explicitF :: Lens Int String (->) Char Bool
-explicitF = Channel (uncurry updateF) (\n -> ((), even n))
+explicitF = Channel (uncurry updateF) (\n -> (n, even n))
 
 witnessConstruction :: (Int, Char) -> Bool
 witnessConstruction p =
@@ -111,6 +110,59 @@ witnessLensAsStep p@(s, i) =
   case lensAsStep witnessF of
     Step k -> k p == (updateF s i, viewF s)
 
+-- * Echo: emit carries the channel it read
+
+echoEmit :: Int -> Bool
+echoEmit s =
+  let l = witnessF
+      u = uniformLens (+ 1) (subtract 1) :: Lens Int Int (->) Int Int
+   in fst (emit l s) == s
+        && snd (emit l s) == viewF s
+        && fst (emit u s) == s
+        && snd (emit u s) == s + 1
+
+echoExplicit :: Int -> Bool
+echoExplicit s = emit explicitF s == (s, even s)
+
+-- * Category on pairs: identity and associativity, including type change
+
+assocFour :: Int -> Bool
+assocFour s =
+  let (a, putA) = applyLens (composeLens (composeLens h' witnessG) witnessF) s
+      (b, putB) = applyLens (composeLens h' (composeLens witnessG witnessF)) s
+   in a == b && putA () == putB ()
+
+-- | Third lens in the type-changing chain @Int -> Bool -> Char -> Integer ->
+-- Double@: view a parity letter, ignore the unit input.
+h' :: Lens Integer Double (->) () Char
+h' = lens (\n -> if even n then 'E' else 'O') (\_ () -> 0.5)
+
+-- * van Laarhoven bridge
+
+vlGet :: Lens s t (->) b a -> s -> a
+vlGet l s = getConst (asVanLaarhoven l Const s)
+
+vlSet :: Lens s t (->) b a -> s -> b -> t
+vlSet l s b = runIdentity (asVanLaarhoven l (const (Identity b)) s)
+
+vlIdentity :: Bool
+vlIdentity =
+  vlGet (idLens :: Lens Int Int (->) Int Int) 7 == 7
+    && vlSet (idLens :: Lens Int Int (->) Int Int) 7 9 == 9
+
+vlComposeGet :: Int -> Bool
+vlComposeGet s = vlGet (composeLens witnessG witnessF) s == vlGet witnessG (vlGet witnessF s)
+
+vlComposeSet :: (Int, Double) -> Bool
+vlComposeSet (s, d) =
+  vlSet (composeLens witnessG witnessF) s d
+    == vlSet witnessF s (vlSet witnessG (vlGet witnessF s) d)
+
+vlAgreesWithApply :: Int -> Bool
+vlAgreesWithApply s =
+  let (o, put) = applyLens witnessF s
+   in vlGet witnessF s == o && vlSet witnessF s 'q' == put 'q'
+
 lensAxioms :: [Axiom]
 lensAxioms =
   [ axiom "lens right identity" "composeLens f id == f through view and update" lensRightIdentity [-2, 0, 3],
@@ -123,7 +175,14 @@ lensAxioms =
     axiom "four-type lens construction" "lens view update equals the explicit Channel update/view" witnessConstruction [(0, 'a'), (3, 'x'), (5, 'z'), (2, 'q')],
     axiom "four-type applyLens" "applyLens returns the view and the update section" witnessApply [-2, 0, 3],
     axiom "four-type composeLens" "composed lens matches manual two-stage view and update" witnessCompose [(0, 1.5), (3, 2.5), (5, 0.0), (2, 10.0)],
-    axiom "four-type lensAsStep" "lensAsStep observes the old channel" witnessLensAsStep [(0, 'a'), (3, 'x'), (5, 'z'), (2, 'q')]
+    axiom "four-type lensAsStep" "lensAsStep observes the old channel" witnessLensAsStep [(0, 'a'), (3, 'x'), (5, 'z'), (2, 'q')],
+    axiom "echo emit" "emit returns the channel it read beside the view" echoEmit [-2, 0, 5],
+    axiom "echo explicit" "an explicit echo Channel matches the echo form" echoExplicit [-1, 0, 4],
+    axiom "category four-type associativity" "composition associates across a type change" assocFour [-2, 0, 3],
+    axiom "van Laarhoven identity" "asVanLaarhoven idLens is identity up to fmap id" (const vlIdentity) [()],
+    axiom "van Laarhoven compose view" "composed views read through both lenses" vlComposeGet [-2, 0, 3],
+    axiom "van Laarhoven compose set" "composed sets thread back through both lenses" vlComposeSet [(s, d) | s <- [-2, 0, 3], d <- [0.0, 1.5, 10.0]],
+    axiom "van Laarhoven agrees with applyLens" "get/set through the bridge match applyLens" vlAgreesWithApply [-2, 0, 3]
   ]
 
 lensTopic :: IO [Bool]
