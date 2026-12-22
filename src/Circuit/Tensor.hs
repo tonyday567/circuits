@@ -196,6 +196,18 @@ innerSwap = braid .> outerSwap .> assoc'
 newtype Const ch p = Const {payload :: p}
   deriving (Eq, Show)
 
+-- | @Const ch@ is the payload functor: the phantom @ch@ is ignored and the
+-- observation @p@ is mapped. The channel-instance corner needs this for
+-- 'Circuit.Channel.Poles', whose emitted tensor is @Const@.
+instance Functor (Const ch) where
+  fmap f (Const x) = Const (f x)
+
+instance Foldable (Const ch) where
+  foldMap f (Const x) = f x
+
+instance Traversable (Const ch) where
+  traverse f (Const x) = Const <$> f x
+
 -- | Reassociation for @Const@ is the payload identity: both directions
 -- carry the payload across unchanged and only re-nest the phantoms around
 -- it.

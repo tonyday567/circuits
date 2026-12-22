@@ -1,6 +1,8 @@
 {-# LANGUAGE ExistentialQuantification #-}
+{-# LANGUAGE FlexibleInstances #-}
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE ScopedTypeVariables #-}
+{-# LANGUAGE UndecidableInstances #-}
 
 -- | Channels: open two-lane morphisms, padded and fused.
 --
@@ -79,6 +81,17 @@
 -- "Circuit.Net" and "Circuit.Knot" keep static wiring inspectable (@Net@,
 -- @FreeTrace@); "Circuit.Hyper" is the final continuation encoding, kept as
 -- a compact boundary statement rather than a workhorse.
+--
+-- === Observation output
+--
+-- 'Step' and 'Channel' are 'Functor' in the observation @o@: 'fmap' moves the
+-- emitted output and leaves commit, the emitted channel @ch'@ and the input
+-- lane alone. 'Foldable' and 'Traversable' exist only where the arrow's result
+-- @arr (t ch i)@ and the emitted tensor @t' ch' o@ are containers — since
+-- @Foldable ((->) x)@ does not exist, a function arrow gets 'Functor' alone.
+-- 'tape' is the other traversal: it walks an input structure and threads the
+-- channel between inputs, while output 'traverse' sequences effects inside one
+-- emitted observation.
 --
 -- Parsing lives in the companion package
 -- <https://github.com/tonyday567/circuits-parser> (circuits-parser), where a
@@ -667,6 +680,64 @@ data Channel t t' prei posti preo posto arr i o = Channel
     emit :: arr preo (t' posto o)
   }
 
+-- * Output structure
+
+--
+-- These instances act on the observation @o@ only. 'fmap' maps inside the
+-- emitted tensor @t' ch' o@; 'foldMap' and 'traverse' fold and sequence the
+-- same output. The commit leg is untouched, and so is the emitted channel
+-- @ch'@: only the observation changes.
+--
+-- 'Functor' exists wherever @arr (t ch i)@ and @t' ch'@ are functors — every
+-- function arrow qualifies. 'Foldable' and 'Traversable' exist only where both
+-- are containers: @Foldable ((->) x)@ does not exist, so a plain function arrow
+-- gets 'Functor' alone, while a container-returning arrow supplies the other
+-- two.
+--
+-- This is output structure, not 'tape': 'tape' traverses an *input* structure
+-- and threads the channel between elements with a @State ch@ schedule, while
+-- these instances sequence effects inside one emitted observation. See 'tape'
+-- for the input reading and the two-lane caveat.
+instance
+  (Functor (arr (t ch i)), Functor (t' ch')) =>
+  Functor (Step t t' ch ch' arr i)
+  where
+  fmap f (Step s) = Step (fmap (fmap f) s)
+  {-# INLINE fmap #-}
+
+instance
+  (Foldable (arr (t ch i)), Foldable (t' ch')) =>
+  Foldable (Step t t' ch ch' arr i)
+  where
+  foldMap f (Step s) = foldMap (foldMap f) s
+  {-# INLINE foldMap #-}
+
+instance
+  (Traversable (arr (t ch i)), Traversable (t' ch')) =>
+  Traversable (Step t t' ch ch' arr i)
+  where
+  traverse f (Step s) = Step <$> traverse (traverse f) s
+
+instance
+  (Functor (arr preo), Functor (t' posto)) =>
+  Functor (Channel t t' prei posti preo posto arr i)
+  where
+  fmap f (Channel c e) = Channel c (fmap (fmap f) e)
+  {-# INLINE fmap #-}
+
+instance
+  (Foldable (arr preo), Foldable (t' posto)) =>
+  Foldable (Channel t t' prei posti preo posto arr i)
+  where
+  foldMap f (Channel _ e) = foldMap (foldMap f) e
+  {-# INLINE foldMap #-}
+
+instance
+  (Traversable (arr preo), Traversable (t' posto)) =>
+  Traversable (Channel t t' prei posti preo posto arr i)
+  where
+  traverse f (Channel c e) = Channel c <$> traverse (traverse f) e
+
 -- | The diagonal open-transition @Channel@ alias: @ch@ is the incoming
 -- channel, @ch'@ the fresh one. Commit produces the channel that emit
 -- consumes and echoes.
@@ -1005,9 +1076,14 @@ foldM = fold
 -- shared-versus-paired caveat.
 --
 -- The 'Traversable' constraint is on the input tape; the outputs come back in a
--- container of the same shape, not in a second stream. And the loop itself is
--- the standard traversal: a step @f c x = (c', o)@ is the transition of the
--- action @State (\c -> f c x)@, so @mapAccumL f c0 xs@ and
+-- container of the same shape, not in a second stream. The output
+-- 'Functor'/'Foldable'/'Traversable' instances on 'Step' and 'Channel' are the
+-- other traversal: they act inside one emitted observation and never walk the
+-- input tape, while 'tape' threads the channel between inputs. Two different
+-- 'Traversable' notions, one on @i@ and one on @o@; do not read one for the
+-- other. And the loop itself is the standard traversal: a step
+-- @f c x = (c', o)@ is the transition of the action @State (\c -> f c x)@, so
+-- @mapAccumL f c0 xs@ and
 -- @runState (traverse (\x -> State (\c -> f c x)) xs) c0@ are the same
 -- expression. So the native presentation is the industry one -- call
 -- @mapAccumL@, or @traverse@ in @State@, when the container is 'Traversable',

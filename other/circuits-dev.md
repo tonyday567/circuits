@@ -7,6 +7,7 @@ step ⟜ begin with the open two-lane, two-ended body `arr (t ch i) (t' ch' o)`
   ⟜ tensor and base arrow stay parameters: `(,)`, `Either`, `These` and `(->)`, `K m` change what the same body means; currying, State/Store and profunctor views are secondary readings, not the definition
 
 channel ⟜ `Channel t t' prei posti preo posto arr i o` exposes separated `commit` and `emit` legs with independent positions
+  ⟜ output instances act on `o` only: `Functor` wherever `arr preo` and `t' posto` are functors, `Foldable`/`Traversable` only when they are containers; `fmap` leaves commit and the emitted channel alone, and `tape` (input traversal) is a different traversal from output `traverse`
   ⟜ commit maps a pre-channel and input to a post-channel; emit maps a pre-output channel to a post-output channel and output; no order is imposed between them
   ⟜ seeding, observation, elimination, feedback and tape iteration belong to packagings and runners rather than the body
   ⟜ `Body t t' ch ch' arr i o` is the diagonal fresh-channel corner `Channel t t' ch ch' ch' ch' arr i o`; `fuse` composes commit then emit so output observes the fresh channel. Fusion is a retraction onto steps: `padIn` pads every step's input lane into the body's channel (`t ch i`), `padOut` its output lane, so `fuse` is surjective but not injective, and what a step may lack is a channel-preserving factorisation rather than a body. The other corners (a lens by fanout, an optic through a residual, a pro at `Const`) route the same fused `Step` differently and live as axioma witnesses, not exports

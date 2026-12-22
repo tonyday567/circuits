@@ -26,7 +26,10 @@ belong to packagings and runners. The names preserve different capabilities:
 
 - `Channel` is the separated form with independent `commit` and `emit` legs.
 - `Step` is the fused form `arr (t ch i) (t' ch' o)`; at `(,)` it is a Mealy
-  alias.
+  alias. `Step` and `Channel` are `Functor` in the observation `o` — `fmap`
+  moves the output only — with `Foldable`/`Traversable` where the arrow's
+  result and emitted tensor are containers; `tape` is the separate input-side
+  traversal.
 - `Moore` is the recurrent separated alias `Channel t (,) ch ch ch () arr i o`;
   `Poles` is the memoryless `(Const, Const)` `Channel` alias.
 - `Body` is the diagonal open-transition alias; `Lens` is the off-diagonal

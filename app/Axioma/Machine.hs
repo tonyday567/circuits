@@ -13,12 +13,13 @@ import Circuit.Axioma.Test (Axiom, assert, assertIO)
 import Circuit.Bimonoid (Copy (..), Discard (..))
 import Circuit.Category (Category, K (..), runK, (.>))
 import Circuit.Category qualified as Cat
-import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Pro (..), Step (..), applyLens, fold, foldM, fuse, lens, scanM, scanM_, seal, sealChannel, seed, seedChannel, tape)
+import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Poles, Pro (..), Step (..), applyLens, fold, foldM, fuse, lens, scanM, scanM_, seal, sealChannel, seed, seedChannel, tape)
 import Circuit.Knot (Knot (..))
 import Circuit.Syntax (run)
 import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), innerSwap, payload, unitl)
 import Circuit.Trace (OuterSwap (..), trace)
 import Control.Exception (NonTermination, SomeException, evaluate, fromException, try)
+import Data.Functor.Identity (Identity (..), runIdentity)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Int (Int8)
 import System.Timeout (timeout)
@@ -645,6 +646,163 @@ enumerationBoundaryOk =
         && map ($ minBound) int8Sample == [False, False]
         && map ($ maxBound) int8Sample == [False, True]
 
+-- * Output structure: Functor, Foldable, Traversable
+
+-- These are the laws under test, so the simplifications HLint would make on
+-- @fmap id@ and on @foldMap@ after @fmap@ are the witnesses, not noise.
+{- HLINT ignore "Functor law" -}
+{- HLINT ignore "Fuse foldMap/fmap" -}
+{- HLINT ignore "Use map once" -}
+
+-- | A container-returning arrow for the output-structure fixture.
+--
+-- The output instances constrain @Foldable (arr (t ch i))@ — the arrow's
+-- *result*.  'K m' cannot serve that: @K m (t ch i)@ is
+-- @(t ch i) -> m (t' ch' o)@, a function type, and @Foldable ((->) x)@ does
+-- not exist.  @Bag m@ ignores its input and returns @m b@, so @Bag []@ gives a
+-- real payload to fold and traverse.
+newtype Bag m a b = Bag (m b)
+
+instance (Functor m) => Functor (Bag m a) where
+  fmap f (Bag xs) = Bag (fmap f xs)
+
+instance (Foldable m) => Foldable (Bag m a) where
+  foldMap f (Bag xs) = foldMap f xs
+
+instance (Traversable m) => Traversable (Bag m a) where
+  traverse f (Bag xs) = Bag <$> traverse f xs
+
+-- | A function-corner step used by the Functor laws: @(c, i) -> (c + i, c * 2)@.
+stepF :: Step (,) (,) Int Int (->) Int Int
+stepF = Step (\(c, i) -> (c + i, c * 2))
+
+-- | A function-corner body used by the Channel laws: commit @(c,i) -> c + i@,
+-- emit @c -> (c, c * 10)@.
+channelF :: Body (,) (,) Int Int (->) Int Int
+channelF = Channel (uncurry (+)) (\c -> (c, c * 10))
+
+-- | A step whose arrow result is a list of observations (@Bag []@), so the
+-- fold and traverse instances have a payload to act on.
+bagStep :: Step (,) (,) () () (Bag []) () Int
+bagStep = Step (Bag [((), 1), ((), 2), ((), 3)])
+
+-- | A body over the same container arrow. Commit carries a payload too, so a
+-- mutation that folds or maps commit is observable.
+bagChannel :: Channel (,) (,) () Int () () (Bag []) () Int
+bagChannel = Channel (Bag [10]) (Bag [((), 1), ((), 2)])
+
+stepFunctorLaws :: Bool
+stepFunctorLaws =
+  let run st = case st of Step h -> h (3, 4)
+      idLaw = run (fmap id stepF) == run stepF
+      compLaw =
+        run (fmap ((+ 1) . (* 2)) stepF)
+          == run (fmap (+ 1) (fmap (* 2) stepF))
+      channelKept = fst (run (fmap (+ 100) stepF)) == 7
+      observationMapped = snd (run (fmap (+ 100) stepF)) == 106
+   in idLaw && compLaw && channelKept && observationMapped
+
+channelFunctorLaws :: Bool
+channelFunctorLaws =
+  let run ch = case ch of Channel c e -> (c (3, 4), e 3)
+      idLaw = run (fmap id channelF) == run channelF
+      compLaw =
+        run (fmap ((+ 1) . (* 2)) channelF)
+          == run (fmap (+ 1) (fmap (* 2) channelF))
+      commitKept = fst (run (fmap (+ 100) channelF)) == 7
+      emitMapped = snd (run (fmap (+ 100) channelF)) == (3, 130)
+   in idLaw && compLaw && commitKept && emitMapped
+
+-- | @Body@, @Moore@, @Lens@ and @Poles@ all reach the one @Channel@ instance;
+-- their channels and commit legs stay put while the observation moves.
+inheritedCorners :: Bool
+inheritedCorners =
+  let moore = fmap (* 2) (Channel (uncurry (+)) (\c -> (c, c)) :: Moore (,) Int (->) Int Int)
+      lensOut = fmap not (lens even (\n c -> replicate n c) :: Lens Int String (->) Char Bool)
+      polesOut = fmap (+ 1) (Channel (const ()) (const (Const (42 :: Int))) :: Poles () (->) () Int)
+   in case (moore, lensOut, polesOut) of
+        (Channel mc me, Channel _ le, Channel _ pe) ->
+          scanM 0 moore [1, 2] == [0, 2, 6]
+            && mc (0, 1) == 1
+            && me 3 == (3, 6)
+            && le 3 == (3, True)
+            && case pe () of Const n -> n == 43
+
+-- | The fold meets the emitted tensor: @foldMap@ over the step equals folding
+-- the emitted observations directly, and never sees the commit payload.
+foldObservesOutput :: Bool
+foldObservesOutput =
+  let direct = foldMap (foldMap (: [])) [((), 1), ((), 2), ((), 3)] :: [Int]
+      viaStep = foldMap (: []) bagStep
+      viaBody = foldMap (: []) bagChannel
+      viaMapped = foldMap (: []) (fmap (+ 100) bagChannel)
+      commitPayload =
+        case commit bagChannel of
+          Bag xs -> xs == [10]
+   in viaStep == direct
+        && viaBody == [1, 2]
+        && viaMapped == [101, 102]
+        && commitPayload
+
+-- | Traversal sequences effects inside the observations: identity is the
+-- identity, effects compose in visit order, and the emitted channel and commit
+-- are preserved.
+traverseObservesOutput :: Bool
+traverseObservesOutput =
+  let identityLaw =
+        foldMap (: []) (runIdentity (traverse Identity bagStep)) == foldMap (: []) bagStep
+      order =
+        map (foldMap (: [])) (traverse (\x -> [x, x * 10]) bagStep)
+          == [ [1, 2, 3],
+               [1, 2, 30],
+               [1, 20, 3],
+               [1, 20, 30],
+               [10, 2, 3],
+               [10, 2, 30],
+               [10, 20, 3],
+               [10, 20, 30]
+             ]
+      composes =
+        map (foldMap (: [])) (map (fmap (+ 1)) (traverse (\x -> [x, x * 10]) bagStep))
+          == map (foldMap (: [])) (traverse (\x -> [x + 1, x * 10 + 1]) bagStep)
+      channelPreserved =
+        let results = traverse (\x -> [x, x + 100]) bagChannel
+            commits = [c | Channel (Bag c) _ <- results]
+            payloads = [e | Channel _ (Bag e) <- results]
+         in length results == 4
+              && commits == replicate 4 [10]
+              && payloads
+                == [ [((), 1), ((), 2)],
+                     [((), 1), ((), 102)],
+                     [((), 101), ((), 2)],
+                     [((), 101), ((), 102)]
+                   ]
+   in identityLaw && order && composes && channelPreserved
+
+-- | The named mutations: mapping the channel lane, mapping commit, dropping
+-- observations, and substituting input traversal for output traversal each
+-- differ from the honest reading at a concrete point.
+outputStructureMutations :: Bool
+outputStructureMutations =
+  let runStep st = case st of Step h -> h (3, 4)
+      mapChannelInstead =
+        case stepF of
+          Step h -> Step (fmap (\(c, i) -> (c + 100, i)) h)
+      runChannel ch = case ch of Channel c e -> (c (3, 4), e 3)
+      mapEmitChannelInstead =
+        case channelF of
+          Channel c e -> Channel c (\x -> let (ch, o) = e x in (ch + 100, o))
+      dropObservations = foldMap (const []) bagStep == ([] :: [Int])
+      inputTraversalDiffers =
+        case (fmap (+ 1) (Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int), tape (Step (\(c, i) -> (c + i, c + i)) :: Step (,) (,) Int Int (->) Int Int)) of
+          (Step mapped, Step taped) ->
+            mapped (0, 1) == (1, 2)
+              && taped (0, [1, 2, 3 :: Int]) == (6, [1, 3, 6])
+   in runStep mapChannelInstead /= runStep (fmap (+ 1) stepF)
+        && runChannel mapEmitChannelInstead /= runChannel (fmap (+ 1) channelF)
+        && dropObservations
+        && inputTraversalDiffers
+
 machineAxioms :: [Axiom]
 machineAxioms =
   [ assert "body fusion composes commit then emit" fusion,
@@ -668,6 +826,12 @@ machineAxioms =
     assertIO "foldM and foldAsStep raise on a demanded bottoming intermediate commit" bottomingFoldCheck,
     assert "allBoolFns handles negative-based and singleton enums plus Int8 boundaries lazily" enumerationBoundaryOk,
     assert "tape threads the shared channel: composition gives [1,2,3], reseeding gives [3,3,3]" tapeSharedPaired,
+    assert "Step fmap: identity and composition hold and only the observation moves" stepFunctorLaws,
+    assert "Channel fmap: identity and composition hold; commit and channel stay" channelFunctorLaws,
+    assert "Body, Moore, Lens and Poles inherit the single Channel Functor" inheritedCorners,
+    assert "foldMap observes only the emitted tensor and agrees with folding it directly" foldObservesOutput,
+    assert "traverse sequences output effects, preserves order, and keeps commit and channel" traverseObservesOutput,
+    assert "output-structure mutations are observable: channel map, commit map, dropped observations, input traversal" outputStructureMutations,
     assert "swapLanes is an involution and only one lane choice Body-factorises f" laneSwap,
     assert "a link slides between commit and emit without changing fusion" linkSliding,
     assertIO "emit repeats without running commit" repeatedEmission,

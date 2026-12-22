@@ -83,6 +83,13 @@ tensor structure, and channel-based machines.
   `seal` as their `Step` corollaries. `circuits-axioma -- machine` witnesses
   non-boolean fused/separated, old/fresh observation, productive/unproductive
   feedback, Step/Knot trace, and effectful `K IO` behaviour.
+- `Step` and `Channel` gain `Functor`, `Foldable` and `Traversable` in the
+  observation `o`. The instances act through the arrow's result and the emitted
+  tensor, so the first exists wherever those are functors and the last two only
+  where they are containers; `fmap` leaves commit and the emitted channel alone.
+  `Const` gains the payload `Functor`/`Foldable`/`Traversable` instances that
+  the `Poles` corner needs. The `tape` operator is unchanged and remains the
+  input-side traversal, distinct from output `traverse`.
 - `Circuit.Category` gains the interface objects `Uniform i o` (positions
   `o`, directions `i`), `Pos` / `Dir`, and the Day-× `Dirichlet` product
   `Dirichlet (Uniform i o) (Uniform j p) = Uniform (i, j) (o, p)`; the

@@ -237,7 +237,11 @@ Core representations:
   positions and no order imposed between them.
 - `Step` (`Circuit.Channel`) — the fused two-lane arrow `arr (t ch i) (t' ch'
   o)`; at `(,)`/`(->)` it is `(ch, i) -> (ch', o)`, a Mealy machine. Its
-  diagonal `Category` composes on one shared channel.
+  diagonal `Category` composes on one shared channel. Both `Step` and
+  `Channel` are `Functor` in the observation `o`: `fmap` moves the output only,
+  never commit, `ch'`, or the input lane. `Foldable`/`Traversable` follow where
+  the arrow's result and the emitted tensor are containers; `tape` is the
+  separate input-side traversal.
 - `Body` (`Circuit.Channel`) — the diagonal `Channel` alias where commit
   produces the fresh channel that emit consumes and returns; `fuse = emit .
   commit` is the one exported body-to-step conversion. It is a retraction:
