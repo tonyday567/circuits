@@ -309,6 +309,73 @@ import Prelude hiding (id, init, (.))
 -- retraction pair @φ@\/@ψ@ on the channel (@channelMap@, documented above and
 -- unexported for want of a client).
 --
+-- == Why @Body@, and what the symmetry does not buy
+--
+-- @Body@ is the diagonal factorisation: commit produces the channel emit reads,
+-- and emit echoes it. It is privileged by availability, not by nature —
+-- 'padIn' gives every step a body factorisation by making the fresh channel the
+-- whole input package, 'padOut' the mirror — so a body is a normal form every
+-- step can be brought to. 'fuse' is surjective onto steps and not injective:
+-- different bodies fuse to the same step, and what a step lacks is a
+-- channel-preserving factorisation, not a body. So the body is a chosen
+-- factorisation, and 'fuse' forgets the choice.
+--
+-- The lens/machine question has a narrow true answer and a false wide one. At
+-- the pair/function corner a 'Moore' at @(,)@ is, by definition, a 'Lens' at
+-- @ch ch@: commit @(ch, i) -> ch@ is put, emit @ch -> (ch, o)@ is get beside
+-- the echo. That is the same corner, not a symmetry argument. The symmetry
+-- ('braid') exchanges the lanes of a step, and the transposed arrow need not
+-- have a channel-preserving factorisation at all — the padding discussion above
+-- gives the counterexample — so a machine is not a lens by exchange, and a lens
+-- is not a machine in general.
+--
+-- == Monadic and comonadic readings
+--
+-- Both are shapes, not instances: no @Monad@ is declared for @Channel@, and its
+-- legs are arrows rather than monadic values, which is exactly what lets them be
+-- fused, padded and traced.
+--
+-- * 'Body' — commit is @(ch, i) -> ch'@, a state action: the shape a monad's
+--   bind gives when the channel is threaded from one commit into the next.
+-- * 'Lens' — emit is @ch -> (ch', o)@, which is @Circuit.Category.State ch ch' o@
+--   exactly, a step of a state read that also hands back the observation. That
+--   is why the legs read as put and get: commit @(ch, i) -> ch@ is put, emit's
+--   view is get beside the fresh channel.
+-- * The comonadic reading is the same view held differently: keep the old
+--   channel together with a function from the fresh one
+--   (@Circuit.Category.Store ch ch' o@) and observations compose with 'extend'.
+--   The vocabulary ('Comonad', 'CoK', 'Dist') and its laws live in
+--   @Circuit.Category@ and the axioms; nothing here wires a channel into them,
+--   because a channel's legs are arrows, which is what lets them fuse and trace.
+-- == Is fusion a source of bugs?
+--
+-- Searched, 23 Dec: the tree's history has no repair trail for @fuse@. What it
+-- has is a set of named hazards, each pinned by a law or an axiom row: @fuse@ is
+-- surjective and not injective; there is no inverse, because an unfused emit is
+-- blind to the tick input; the closed runners and 'tape' are fused-only; and
+-- @fuse (glue b1 b2) = fuse b1 .> fuse b2@ is the square a body pair has to
+-- satisfy. The commits that touched fusion in this tree were clarifications
+-- (@unfuse@ is 'padIn'; the missing factorisation is channel-preserving), not
+-- fixes.
+--
+-- The fair statement is therefore a cost, not a verdict: fusion drops the seam
+-- that two-leg code would inspect, so the laws carry the burden that the types
+-- would otherwise carry. That is why the retraction pair and the glue square are
+-- axioms rather than prose — but nothing in the record supports "fusion is a
+-- major source of bugs" as a description of this library.
+--
+-- == Cutting a Step
+--
+-- A step at fully general tensors is one arrow
+-- @arr (t ch i) (t' ch' o)@. Two inputs and two outputs in a diagram are
+-- projections of that one arrow, not independent arrows in lockstep: the tensor
+-- is what makes them look simultaneous. Cutting a step means naming which slots
+-- pair with which and producing the legs — commit @(ch, i) -> ch'@ and
+-- emit @ch' -> (ch', o)@ for a body, or the 'Pro' split @pre@, @pmap@, @post@
+-- for a serial cut. Every box in a box-and-wire picture is a body precisely when
+-- its channel can be named; where it cannot, the box stays a step and the cut is
+-- unavailable, which is the padding asymmetry above in diagram form.
+--
 -- A state is privilege; a channel is a commonality.
 --
 -- In the channel account, a state value is just the payload carried on the
