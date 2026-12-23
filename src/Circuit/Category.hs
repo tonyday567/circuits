@@ -33,6 +33,7 @@
 -- (1,0)
 module Circuit.Category
   ( Category (..),
+    Profunctor (..),
     (.>),
     (<.),
     (|>),
@@ -98,6 +99,40 @@ infixl 1 |>
 instance Category (->) where
   id x = x
   (f . g) x = f (g x)
+
+-- | A profunctor: contravariant in its input and covariant in its output.
+--
+-- The laws are
+--
+-- > dimap id id = id
+-- > dimap (f . g) (h . i) = dimap g h . dimap f i
+--
+-- >>> dimap (+ 1) (* 2) (+ 3) 4
+-- 16
+--
+-- 'lmap' and 'rmap' are the one-sided maps. Supply either 'dimap' or both
+-- one-sided maps; the defaults define each spelling through the other. As with
+-- 'Category', the laws are checked by the axioma oracles rather than discharged
+-- here.
+class Profunctor p where
+  -- | Map the input contravariantly and the output covariantly.
+  dimap :: (a -> b) -> (c -> d) -> p b c -> p a d
+  dimap f g = lmap f . rmap g
+
+  -- | Map only the input.
+  lmap :: (a -> b) -> p b c -> p a c
+  lmap f = dimap f id
+
+  -- | Map only the output.
+  rmap :: (b -> c) -> p a b -> p a c
+  rmap = dimap id
+
+  {-# MINIMAL dimap | lmap, rmap #-}
+
+-- | Functions are profunctors by pre- and post-composition.
+instance Profunctor (->) where
+  dimap f g h = g . h . f
+  {-# INLINE dimap #-}
 
 -- | Kleisli arrows of a monad, named locally.
 newtype K m a b = K {runK :: a -> m b}

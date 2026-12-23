@@ -9,9 +9,9 @@ where
 
 import Axioma.Enum (allBoolFns)
 import Axioma.Run (runAxiomRow)
-import Circuit.Axioma.Test (Axiom, assert, assertIO)
+import Circuit.Axioma.Test (Axiom, assert, assertIO, axiom)
 import Circuit.Bimonoid (Copy (..), Discard (..))
-import Circuit.Category (Category, K (..), runK, (.>))
+import Circuit.Category (Category, K (..), Profunctor (..), runK, (.>))
 import Circuit.Category qualified as Cat
 import Circuit.Channel (Body, Channel (..), Lens, Moore, Optic (..), Poles, Pro (..), Step (..), applyLens, fold, fuse, lens, scan, seal, sealChannel, seed, seedChannel, tape)
 import Circuit.Knot (Knot (..))
@@ -808,6 +808,151 @@ outputStructureMutations =
         && dropObservations
         && inputTraversalDiffers
 
+-- * Profunctor witnesses
+
+profunctorPoints :: [(Int, Int)]
+profunctorPoints = [(0, 0), (3, 4), (-2, 5)]
+
+-- | The second-lane tensor action at a second base preserves identity.
+tensorLaneIdentityK :: (Int, Int) -> Bool
+tensorLaneIdentityK p =
+  runK (tensor Cat.id Cat.id :: K [] (Int, Int) (Int, Int)) p
+    == runK Cat.id p
+
+-- | The second-lane tensor action at a second base preserves composition, with
+-- a concrete expected result as an anchor.
+tensorLaneCompositionK :: (Int, Int) -> Bool
+tensorLaneCompositionK p =
+  runK direct p == runK staged p
+    && runK direct p == [(fst p, g (f (snd p)))]
+  where
+    direct = tensor Cat.id (Cat.function (g . f)) :: K [] (Int, Int) (Int, Int)
+    staged =
+      (tensor Cat.id (Cat.function f) .> tensor Cat.id (Cat.function g)) ::
+        K [] (Int, Int) (Int, Int)
+    f = (+ 1) :: Int -> Int
+    g = (* 2) :: Int -> Int
+
+-- | A branching Kleisli body: both legs have multiple results, so the profunctor
+-- laws are exercised at a base other than functions.
+kProfunctorBody :: Body (,) (,) Int Int (K []) Int Int
+kProfunctorBody =
+  Channel
+    (K (\(c, i) -> [c + i, c * i]))
+    (K (\c -> [(c, c + 1), (c, c * 2)]))
+
+runKProfunctorBody :: Body (,) (,) Int Int (K []) Int Int -> Int -> Int -> ([Int], [(Int, Int)])
+runKProfunctorBody (Channel c e) ch i = (runK c (ch, i), runK e ch)
+
+channelProfunctorLaws :: (Int, Int) -> Bool
+channelProfunctorLaws (c, x) =
+  runKProfunctorBody (dimap id id kProfunctorBody) c x
+    == runKProfunctorBody kProfunctorBody c x
+    && runKProfunctorBody (dimap (f . g) (h . j) kProfunctorBody) c x
+      == runKProfunctorBody (dimap g h (dimap f j kProfunctorBody)) c x
+    && runKProfunctorBody (lmap f kProfunctorBody) c x
+      == runKProfunctorBody (dimap f id kProfunctorBody) c x
+    && runKProfunctorBody (rmap h kProfunctorBody) c x
+      == runKProfunctorBody (dimap id h kProfunctorBody) c x
+  where
+    f = (+ 1) :: Int -> Int
+    g = (* 2) :: Int -> Int
+    h = (+ 3) :: Int -> Int
+    j = (* 4) :: Int -> Int
+
+-- | Input mapping happens before commit and output mapping after emit. These
+-- exact branching results would change if either map were dropped or reversed.
+channelProfunctorAnchor :: Bool
+channelProfunctorAnchor =
+  runKProfunctorBody (dimap (+ 1) (* 2) kProfunctorBody) 3 4
+    == ([8, 15], [(3, 8), (3, 12)])
+
+kProfunctorStep :: Step (,) (,) Int Int (K []) Int Int
+kProfunctorStep = fuse kProfunctorBody
+
+runKProfunctorStep :: Step (,) (,) Int Int (K []) Int Int -> Int -> Int -> [(Int, Int)]
+runKProfunctorStep (Step s) c i = runK s (c, i)
+
+stepProfunctorLaws :: (Int, Int) -> Bool
+stepProfunctorLaws (c, x) =
+  runKProfunctorStep (dimap id id kProfunctorStep) c x
+    == runKProfunctorStep kProfunctorStep c x
+    && runKProfunctorStep (dimap (f . g) (h . j) kProfunctorStep) c x
+      == runKProfunctorStep (dimap g h (dimap f j kProfunctorStep)) c x
+    && runKProfunctorStep (lmap f kProfunctorStep) c x
+      == runKProfunctorStep (dimap f id kProfunctorStep) c x
+    && runKProfunctorStep (rmap h kProfunctorStep) c x
+      == runKProfunctorStep (dimap id h kProfunctorStep) c x
+  where
+    f = (+ 1) :: Int -> Int
+    g = (* 2) :: Int -> Int
+    h = (+ 3) :: Int -> Int
+    j = (* 4) :: Int -> Int
+
+-- | The fused step runs both branching legs and maps only the interface.
+stepProfunctorAnchor :: Bool
+stepProfunctorAnchor =
+  runKProfunctorStep (dimap (+ 1) (* 2) kProfunctorStep) 3 4
+    == [(8, 18), (8, 32), (15, 32), (15, 60)]
+
+profunctorOptic :: Optic (,) Int Int (->) Int Int
+profunctorOptic = Optic (\c -> (c, c * 2)) (uncurry (+))
+
+runProfunctorOptic :: Optic (,) Int Int (->) Int Int -> Int -> Int -> (Int, Int)
+runProfunctorOptic o c i = case opticAsStep o of
+  Step f -> f (c, i)
+
+opticProfunctorLaws :: (Int, Int) -> Bool
+opticProfunctorLaws (c, x) =
+  runProfunctorOptic (dimap id id profunctorOptic) c x
+    == runProfunctorOptic profunctorOptic c x
+    && runProfunctorOptic (dimap (f . g) (h . j) profunctorOptic) c x
+      == runProfunctorOptic (dimap g h (dimap f j profunctorOptic)) c x
+    && runProfunctorOptic (lmap f profunctorOptic) c x
+      == runProfunctorOptic (dimap f id profunctorOptic) c x
+    && runProfunctorOptic (rmap h profunctorOptic) c x
+      == runProfunctorOptic (dimap id h profunctorOptic) c x
+  where
+    f = (+ 1) :: Int -> Int
+    g = (* 2) :: Int -> Int
+    h = (+ 3) :: Int -> Int
+    j = (* 4) :: Int -> Int
+
+-- | Focus maps the old output and rebuild maps the new input back to the old
+-- input: @(3, 4)@ maps to a fresh channel @8@ and output @12@.
+opticProfunctorAnchor :: Bool
+opticProfunctorAnchor =
+  runProfunctorOptic (dimap (+ 1) (* 2) profunctorOptic) 3 4 == (8, 12)
+
+profunctorPro :: Pro (,) Int Int (->) Int Int
+profunctorPro = Pro (uncurry (+)) (* 10) (+ 1)
+
+runProfunctorPro :: Pro (,) Int Int (->) Int Int -> Int -> Int -> Int
+runProfunctorPro p c i = case proAsStep p of
+  Step f -> payload (f (c, i))
+
+proProfunctorLaws :: (Int, Int) -> Bool
+proProfunctorLaws (c, x) =
+  runProfunctorPro (dimap id id profunctorPro) c x
+    == runProfunctorPro profunctorPro c x
+    && runProfunctorPro (dimap (f . g) (h . j) profunctorPro) c x
+      == runProfunctorPro (dimap g h (dimap f j profunctorPro)) c x
+    && runProfunctorPro (lmap f profunctorPro) c x
+      == runProfunctorPro (dimap f id profunctorPro) c x
+    && runProfunctorPro (rmap h profunctorPro) c x
+      == runProfunctorPro (dimap id h profunctorPro) c x
+  where
+    f = (+ 1) :: Int -> Int
+    g = (* 2) :: Int -> Int
+    h = (+ 3) :: Int -> Int
+    j = (* 4) :: Int -> Int
+
+-- | Pre maps the input, post maps the output, and pmap stays in the middle:
+-- @(3 + (4 + 1)) * 10 + 1 = 81@, then the output map gives @162@.
+proProfunctorAnchor :: Bool
+proProfunctorAnchor =
+  runProfunctorPro (dimap (+ 1) (* 2) profunctorPro) 3 4 == 162
+
 machineAxioms :: [Axiom]
 machineAxioms =
   [ assert "body fusion composes commit then emit" fusion,
@@ -837,6 +982,16 @@ machineAxioms =
     assert "foldMap observes only the emitted tensor and agrees with folding it directly" foldObservesOutput,
     assert "traverse sequences output effects, preserves order, and keeps commit and channel" traverseObservesOutput,
     assert "output-structure mutations are observable: channel map, commit map, dropped observations, input traversal" outputStructureMutations,
+    axiom "K [] tensor lane identity" "tensor id id == id at a second base" tensorLaneIdentityK profunctorPoints,
+    axiom "K [] tensor lane composition" "tensor id (g . f) == tensor id f .> tensor id g, with a concrete result" tensorLaneCompositionK profunctorPoints,
+    axiom "Channel profunctor laws over branching K []" "identity, composition, and lmap/rmap defaults hold on both legs" channelProfunctorLaws profunctorPoints,
+    assert "Channel profunctor maps commit input and emit output in the expected direction" channelProfunctorAnchor,
+    axiom "Step profunctor laws over branching K []" "identity, composition, and lmap/rmap defaults hold on the fused body" stepProfunctorLaws profunctorPoints,
+    assert "Step profunctor maps the fused input and output in the expected direction" stepProfunctorAnchor,
+    axiom "Optic profunctor laws through its fused step" "identity, composition, and lmap/rmap defaults preserve the residual wiring" opticProfunctorLaws profunctorPoints,
+    assert "Optic profunctor maps focus output and rebuild input in the expected direction" opticProfunctorAnchor,
+    axiom "Pro profunctor laws through its fused step" "identity, composition, and lmap/rmap defaults preserve pmap" proProfunctorLaws profunctorPoints,
+    assert "Pro profunctor maps pre input and post output in the expected direction" proProfunctorAnchor,
     assert "swapLanes is an involution and only one lane choice Body-factorises f" laneSwap,
     assert "a link slides between commit and emit without changing fusion" linkSliding,
     assertIO "emit repeats without running commit" repeatedEmission,

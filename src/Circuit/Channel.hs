@@ -199,7 +199,7 @@ module Circuit.Channel
 where
 
 import Circuit.Bimonoid (Copy (..), Discard (..))
-import Circuit.Category (Category (..), (.>))
+import Circuit.Category (Category (..), FunctionLike (..), Profunctor (..), (.>))
 import Circuit.Knot (Knot (..))
 import Circuit.Tensor (Const (..), ConstInject (..), SemiTensor (..), Symmetric (..), Unital (..), innerSwap, unitl)
 import Circuit.Trace (OuterSwap (..))
@@ -281,20 +281,19 @@ import Prelude hiding (id, init, (.))
 --
 -- == Relation to profunctors
 --
--- A @Profunctor@ in the usual sense has one operation, @dimap@: it moves the
--- input contravariantly and the output covariantly, and says nothing about
--- what sits between them. That is the interface lane here, @i@\/@o@, at fixed
--- @t@, @t'@, @ch@, @ch'@ and arrow: a @Step@ is profunctor-shaped in
--- @(i, o)@, and the shape has nothing to say about the channel lane.
+-- 'Circuit.Category.Profunctor' supplies the local @dimap@\/@lmap@\/@rmap@:
+-- they move the input contravariantly and the output covariantly, and say
+-- nothing about what sits between them. That is the interface lane here,
+-- @i@\/@o@, at fixed @t@, @t'@, @ch@, @ch'@ and arrow. 'Step', 'Channel',
+-- 'Optic' and 'Pro' all have instances. The pure maps enter the base arrow
+-- through 'Circuit.Category.FunctionLike'; the existing 'SemiTensor' actions
+-- carry them past the channel wires. No @profunctors@ dependency is needed.
 --
 -- What @dimap@ cannot see is the middle: the channel slot and the tensor that
--- entangles it with the interface. This library keeps that tensor in the type —
--- @t@ and @t'@ are parameters, not a fixed @(,)@ — so one arrow can be read at
--- the pair, the sum, @Const@ or @K m@, and which slot counts as the channel
--- stays a packaging decision rather than a fact of the arrow. A @dimap@-only
--- presentation fixes the tensor in the instance: it commits once to the split
--- between @(,)@ and @Either@ and then has nowhere to put the residual that
--- carries the change of state.
+-- entangles it with the interface. The instances keep both visible in their
+-- parameters rather than fixing @(,)@ or 'Either', so one arrow can still be
+-- read at the pair, the sum, @Const@ or @K m@, and which slot counts as the
+-- channel stays a packaging decision rather than a fact of the arrow.
 --
 -- The residual is the middle bit, and it is what this library names three ways:
 -- as an internal hom at the cut (@Optic@ — curry places a hom in an output slot
@@ -304,9 +303,8 @@ import Prelude hiding (id, init, (.))
 -- crosses the cut.
 --
 -- So: the profunctor shape with the tensor kept in the type and the middle
--- named. It is not a @Profunctor@ instance over the channel lane, and no
--- interface-lane @dimap@ is exported — the only alignment offered is the
--- retraction pair @φ@\/@ψ@ on the channel (@channelMap@, documented above and
+-- named. There is no @Profunctor@ instance over the channel lane; its separate
+-- alignment is the retraction pair @φ@\/@ψ@ (@channelMap@, documented above and
 -- unexported for want of a client).
 --
 -- == Why @Body@, and what the symmetry does not buy
@@ -755,6 +753,16 @@ import Prelude hiding (id, init, (.))
 -- (1,0)
 newtype Step t t' ch ch' arr i o = Step {step :: arr (t ch i) (t' ch' o)}
 
+-- | Map a step's input and output interface without changing its channel or
+-- tensor parameters.
+instance
+  (FunctionLike arr, SemiTensor t arr, SemiTensor t' arr) =>
+  Profunctor (Step t t' ch ch' arr)
+  where
+  dimap f g (Step s) =
+    Step (tensor (function id) (function f) .> s .> tensor (function id) (function g))
+  {-# INLINE dimap #-}
+
 instance (Category arr) => Category (Step t t ch ch arr) where
   id :: forall a. Step t t ch ch arr a a
   id = Step id
@@ -772,6 +780,19 @@ data Channel t t' prei posti preo posto arr i o = Channel
   { commit :: arr (t prei i) posti,
     emit :: arr preo (t' posto o)
   }
+
+-- | Map a channel's input and output interface without touching its channel
+-- positions. 'FunctionLike' lifts the pure maps into the base arrow; the tensor
+-- actions carry them past the pre-input and post-output channel wires.
+instance
+  (FunctionLike arr, SemiTensor t arr, SemiTensor t' arr) =>
+  Profunctor (Channel t t' prei posti preo posto arr)
+  where
+  dimap f g (Channel c e) =
+    Channel
+      (tensor (function id) (function f) .> c)
+      (e .> tensor (function id) (function g))
+  {-# INLINE dimap #-}
 
 -- * Output structure
 
@@ -1060,6 +1081,18 @@ asVanLaarhoven l p s = (\b -> commit l (s, b)) <$> p (snd (emit l s))
 data Optic t ch ch' arr i o
   = forall r. Optic (arr ch (t r o)) (arr (t r i) ch')
 
+-- | Map an optic's interface by post-mapping focus and pre-mapping rebuild.
+-- The existential residual and both channel positions stay unchanged.
+instance
+  (FunctionLike arr, SemiTensor t arr) =>
+  Profunctor (Optic t ch ch' arr)
+  where
+  dimap f g (Optic focus rebuild) =
+    Optic
+      (focus .> tensor (function id) (function g))
+      (tensor (function id) (function f) .> rebuild)
+  {-# INLINE dimap #-}
+
 -- | A serial factorisation with an explicit morphism between old and fresh
 -- channels. The output is produced after that navigation.
 --
@@ -1077,6 +1110,16 @@ data Pro t ch ch' arr i o = Pro
     pmap :: arr ch ch',
     post :: arr ch' o
   }
+
+-- | Map a pro's interface at its two outer legs. The explicit channel
+-- navigation is untouched.
+instance
+  (FunctionLike arr, SemiTensor t arr) =>
+  Profunctor (Pro t ch ch' arr)
+  where
+  dimap f g (Pro a n o) =
+    Pro (tensor (function id) (function f) .> a) n (o .> function g)
+  {-# INLINE dimap #-}
 
 -- | The memoryless @(Const, Const)@ @Channel@ alias: one write leg and one
 -- read leg, with no previous channel entering either operation.

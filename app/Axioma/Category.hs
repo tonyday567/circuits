@@ -125,6 +125,25 @@ functionLikeComposition a =
     && runK (function ((+ 1) . (* 2)) :: K [] Int Int) a
       == runK (function (+ 1) . function (* 2)) a
 
+profunctorFunctionIdentity :: Int -> Bool
+profunctorFunctionIdentity a =
+  dimap id id functionF a == functionF a
+    && lmap id functionF a == functionF a
+    && rmap id functionF a == functionF a
+    && lmap (+ 1) functionF a == dimap (+ 1) id functionF a
+    && rmap (* 2) functionF a == dimap id (* 2) functionF a
+    && dimap (+ 1) (* 2) (+ 3) a == (a + 4) * 2
+
+profunctorFunctionComposition :: Int -> Bool
+profunctorFunctionComposition a =
+  dimap (f . g) (h . j) functionF a
+    == dimap g h (dimap f j functionF) a
+  where
+    f = (+ 1) :: Int -> Int
+    g = (* 2) :: Int -> Int
+    h = (+ 3) :: Int -> Int
+    j = (* 4) :: Int -> Int
+
 categoryAxioms :: [Axiom]
 categoryAxioms =
   [ axiom "function right identity" "f . id == f" functionRightIdentity [-2, 0, 3],
@@ -153,7 +172,13 @@ functionLikeAxioms =
     axiom "function composition" "function (f . g) == function f . function g" functionLikeComposition [-2, 0, 3]
   ]
 
+profunctorAxioms :: [Axiom]
+profunctorAxioms =
+  [ axiom "function profunctor identity and one-sided defaults" "dimap id id == id; lmap/rmap agree with dimap; a concrete map has the expected value" profunctorFunctionIdentity [-2, 0, 3],
+    axiom "function profunctor composition" "dimap (f . g) (h . j) == dimap g h . dimap f j" profunctorFunctionComposition [-2, 0, 3]
+  ]
+
 categoryTopic :: IO [Bool]
 categoryTopic = do
-  putStrLn "Category oracles: base arrows, comonads, and FunctionLike"
-  mapM runAxiomRow $ categoryAxioms <> comonadAxioms <> functionLikeAxioms
+  putStrLn "Category oracles: base arrows, comonads, FunctionLike, and Profunctor"
+  mapM runAxiomRow $ categoryAxioms <> comonadAxioms <> functionLikeAxioms <> profunctorAxioms
