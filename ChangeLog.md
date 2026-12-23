@@ -124,6 +124,12 @@ tensor structure, and channel-based machines.
 
 *Removals and migration*
 
+- `Circuit.Post` (the post/name provenance graph, `PostGraph` set semantics,
+  open-post replies) moves to the `bus` package as `Bus.Post` (`node :: Maybe
+  stamp`, `unStamped`/`stamp`/`restamp`, and the dense `Store`). The `post`
+  Axioma topic is retired with the module; its two finite-enumeration rows
+  moved to a new `enum` topic, and `containers` leaves the library dependency
+  set.
 - `Post` no longer carries a separate `channel` field or `mkChannelPost`
   constructor. Seat and channel subscriptions are audience names in `to`;
   `deliversTo` (audience intersection) lives in free-agent.

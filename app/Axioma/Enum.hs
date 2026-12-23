@@ -9,9 +9,12 @@ module Axioma.Enum
     allBoolFns,
     pairBoolFns,
     pairDoubleFns,
+    enumTopic,
   )
 where
 
+import Axioma.Run (runAxiomRow)
+import Circuit.Axioma.Test (Axiom, assert)
 import Control.Monad (replicateM)
 import Data.Maybe (fromMaybe)
 
@@ -80,3 +83,32 @@ pairBoolFns bs = enumFunctions (enumCartesian bs bs) [False, True]
 -- | Boolean-valued pair functions rendered as {0,1}-valued 'Double' functions.
 pairDoubleFns :: (Eq b) => [b] -> [(b, b) -> Double]
 pairDoubleFns bs = map (\k p -> if k p then 1 else 0) (pairBoolFns bs)
+
+-- | The finite-enumeration oracles: cardinality @|codomain|^|domain|@ and the
+-- empty-domain contract @0^0 = 1@. These rows moved here from @Axioma.Post@,
+-- which held them while the enum helpers had no topic of their own; they do
+-- not test posts.
+enumAxioms :: [Axiom]
+enumAxioms =
+  [ assert
+      "enumFunctions cardinality is |codomain|^|domain|, including one empty-domain function and 0^0 = 1"
+      ( length (enumFunctions ([] :: [Int]) [True, False]) == 1
+          && length (enumFunctions ([] :: [Int]) ([] :: [Int])) == 1
+          && length (enumFunctions [False, True] ([] :: [Int])) == 0
+          && length (enumFunctions [()] [True, False]) == 2
+          && length (enumFunctions [False, True] [False, True]) == 4
+      ),
+    assert
+      "pair function enumerators follow the empty-domain cardinality (0 -> 1)"
+      ( length (pairBoolFns ([] :: [Int])) == 1
+          && length (pairDoubleFns ([] :: [Int])) == 1
+          && length (pairBoolFns "a") == 2
+          && length (pairBoolFns "ac") == 16
+          && length (pairDoubleFns "ac") == 16
+      )
+  ]
+
+enumTopic :: IO [Bool]
+enumTopic = do
+  putStrLn "Enum oracles: finite function enumeration cardinality"
+  mapM runAxiomRow enumAxioms

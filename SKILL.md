@@ -193,10 +193,11 @@ example).
 name/claim/check, `axiom`/`assert`/`assertIO`, `runAxiom`, `printCircle`);
 the executables own topic dispatch, rendering and CLI parsing.
 
-Supporting vocabulary, not core circuit structure: `Circuit.Post`
-(post/name provenance graphs) and `Circuit.Uncons` (token-stream
-`Uncons`/`Cons`/`Snoc`/`Stream` interfaces with `These` boundaries;
-independent of channel runners). The interface vocabulary `Uniform`,
+Supporting vocabulary, not core circuit structure: `Circuit.Uncons`
+(token-stream `Uncons`/`Cons`/`Snoc`/`Stream` interfaces with `These`
+boundaries; independent of channel runners). The post/name provenance graph
+lives in the `bus` package (`Bus.Post`, `Bus.Log`). The interface vocabulary
+`Uniform`,
 `Pos`/`Dir` and `Dirichlet` lives in `Circuit.Category` beside the category
 and comonad names. The `State`/`Store`/
 internal-hom currying and `Pro` presentations in `Circuit.Channel` are
