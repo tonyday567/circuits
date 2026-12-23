@@ -54,6 +54,12 @@ tensor structure, and channel-based machines.
   `Comonad`, `Dist`, and `FunctionLike`, with composition and application
   operators. `Circuit.Hyper` generalises hyperfunctions to `HyperA arr`, adds
   the Kleisli operation family, and provides `encode` / `encodeK` bridges.
+- `Circuit.Category` also adds a local `Profunctor` class (`dimap`, `lmap`,
+  `rmap`) without a `profunctors` dependency. `(->)`, `Step`, `Channel`,
+  `Optic`, and `Pro` map only their interface parameters; the generic instances
+  lift pure maps through `FunctionLike` and carry them over channel wires with
+  `SemiTensor`. Axioma witnesses cover identity, composition, one-sided defaults,
+  and the tensor lane laws at branching `K []` as well as functions.
 
 *Machines and public interfaces*
 
